@@ -124,7 +124,11 @@ async function api(url, options={}) {
   if(response.status===304&&url==='/api/map'&&app.map)return app.map;
   const value=await response.json();
   if(response.ok&&url==='/api/map')app.mapTag=response.headers.get('ETag');
-  if(!response.ok) { if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal(); throw new Error(value.error || t("app.the_request_could_not_be_completed.2b13bd")); }
+  if(!response.ok) {
+   if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal();
+   const code=value.error||'',message=code.startsWith('update_')&&typeof updateUploadMessage==='function'?updateUploadMessage(code):code||t("app.the_request_could_not_be_completed.2b13bd");
+   const error=new Error(message);error.code=code;throw error;
+  }
   return value;
 }
 function changePage(page) {

@@ -20,7 +20,7 @@ vm.runInContext('zigmaI18n.current={"missing.key":"Only German"}',context);
 assert.equal(lookup('t("missing.key")'),'missing.key');
 vm.runInContext('zigmaI18n.english={template:"Hello {0}"};zigmaI18n.current={}',context);
 assert.equal(lookup('tf("template","Ada")'),'Hello Ada');
-for(const name of ['app.js','nor.js']){
+for(const name of ['app.js','nor.js','update.js']){
  const source=fs.readFileSync(path.join(web,name),'utf8');
  for(const [,quote,key] of source.matchAll(/\btf?\((['"])([^'"\n]+)\1\s*[,)]/g))assert.equal(typeof english[key],'string',`${name}: ${key}`);
 }

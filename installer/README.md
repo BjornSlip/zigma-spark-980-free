@@ -141,6 +141,49 @@ in the new upgrade session and the component inventory.
 
 ## Installer / updater version
 
+Under **Settings → Zigma updates**, next to the version check, select a deployment
+ZIP and choose **Upload and install**. This requires an existing full installation
+with this feature; install its first version using the PC upgrader. Older archives
+without `update-manifest.json` must be rebuilt with the current packaging tool.
+No package signature or publisher restriction is required.
+
+The browser unpacks the ZIP locally and transfers only managed runtime files in
+small authenticated fragments. The robot verifies the manifest and every received
+file against `SHA256SUMS`, checks the firmware and idle state, and prepares verified
+backups before replacing changed files. Maps, settings, credentials and the factory
+firmware are preserved. An independent supervisor verifies service health and the
+web API; the transaction restores previous files if verification fails within its
+240-second acceptance window. Keep the robot powered; no reboot is requested.
+
+**View installer log** and **Download installer log** work on success and failure,
+including metadata rejection. Logs are written to
+`/tmp/zigma-upgrade.XXXXXX/installer.log`, alongside the transaction backups, and
+remain accessible after the web agent restarts. They contain no web passwords or
+tokens. Download the log before rebooting: `/tmp` is RAM-backed and a reboot or
+power loss removes both logs and rollback copies. As with the SSH transaction,
+this is not recovery protection against a power cut during file replacement.
+Keep the original PC installation session and flash backup for recovery.
+
+The upload can be cancelled before installation starts. After a reload, an unfinished
+upload can be cancelled and sent again. ZIPs are limited to 64 MiB, selected runtime
+files to 48 MiB in total and 20 MiB per file; space checks can impose lower limits.
+
+Manifest format 1 lists package-relative sources, logical destinations and octal
+permission strings. `destination_roots` defines `runtime`, `web` and `bin`.
+`compatible_profiles` uses the firmware catalog identifiers; consumers must still
+verify the installed firmware. `SHA256SUMS` covers the manifest and package files
+and detects corruption; packages are unsigned and can be rebuilt by anyone.
+Consumers should replace only listed files whose content differs (and apply the
+declared permissions), preserving unlisted files. `requires: "telegram"` means
+the entry applies only to installations with that optional transport enabled;
+unknown requirements or format versions must be rejected. `remove` is empty:
+absence from the manifest never requests deletion.
+
+The manifest also carries generated `components` metadata. The updater merges it
+into the installed component inventory as part of the same rollback transaction.
+The file list excludes credentials, maps, settings and firmware-specific boot
+migrations. Boot migrations remain the responsibility of the PC upgrader.
+
 You can check the installed version in **About** in the web interface or over
 SSH in `/root/zigma-free/installer-version.txt`.
 

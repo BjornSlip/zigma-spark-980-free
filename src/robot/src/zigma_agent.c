@@ -49,6 +49,7 @@ static volatile sig_atomic_t running = 1;
 static cJSON *state;
 static time_t action_at;
 static char activity[32] = "charging";
+static bool wu_installing(void);
 
 static void fatal(const char *s) {
     perror(s);
@@ -360,8 +361,8 @@ static cJSON *cron_health(bool ensure) {
 static bool direct_control(cJSON *job) {
     const char *action = str(job, "action", "clean");
     return strcmp(mode, "demo") && control_bin &&
-           (!strcmp(action, "reboot") || !strcmp(action, "clean") ||
-            !strcmp(action, "dock") || schedule_extra(job));
+           (!strcmp(action, "reboot") || !strcmp(action, "clean") || !strcmp(action, "dock") ||
+            schedule_extra(job));
 }
 
 static cJSON *validate_jobs(cJSON *input, char *error, size_t cap) {
@@ -819,8 +820,7 @@ static cJSON *status_json(void) {
     cJSON_AddNumberToObject(caps, "area_clean_max", area_clean_max(o));
     /* Only reviewed app/navigation pairs have this IPC contract. */
     cJSON_AddBoolToObject(caps, "rooms",
-                          !reset_waiting() && zones_bin && strcmp(mode, "demo") &&
-                              room_pair(o));
+                          !reset_waiting() && zones_bin && strcmp(mode, "demo") && room_pair(o));
     cJSON_AddBoolToObject(caps, "zone_restriction_classes",
                           strcmp(str(o, "app_server_profile", ""), "robojet-issue08") != 0 &&
                               strcmp(str(o, "app_server_profile", ""), "okami-issue15") != 0 &&
@@ -1424,6 +1424,10 @@ static bool issue_option(cJSON *body, char *err, size_t cap) {
 #include "zigma_rooms_api.h"
 
 static bool issue(const char *action, cJSON *body, char *err, size_t cap) {
+    if (wu_installing()) {
+        snprintf(err, cap, "update_busy");
+        return false;
+    }
     if (!strcmp(action, "setoption"))
         return issue_option(body, err, cap);
 
@@ -2028,15 +2032,13 @@ static bool proxy_host(const char *host) {
     if (!*configured || !valid_proxy_host(configured))
         return false;
     size_t n = strlen(configured);
-    return (!strncasecmp(host, configured, n) &&
-            (!host[n] || !strcmp(host + n, ":443")));
+    return (!strncasecmp(host, configured, n) && (!host[n] || !strcmp(host + n, ":443")));
 }
 
 static bool allowed_origin(const char *host, const char *origin) {
     char expected[180];
     if (proxy_host(host))
-        snprintf(expected, sizeof(expected), "https://%s",
-                 str(state, "https_proxy_host", ""));
+        snprintf(expected, sizeof(expected), "https://%s", str(state, "https_proxy_host", ""));
     else
         snprintf(expected, sizeof(expected), "http://%s", host);
     return !strcmp(origin, expected);
@@ -2104,11 +2106,15 @@ static bool recent_local_link(cJSON *status) {
 
 static bool schedule_state_recent(cJSON *status, bool restoring, bool reboot,
                                   bool native_idle_verified) {
-    return cJSON_IsTrue(get(status, "fresh")) ||
-           (restoring && recent_local_link(status)) || (reboot && native_idle_verified);
+    return cJSON_IsTrue(get(status, "fresh")) || (restoring && recent_local_link(status)) ||
+           (reboot && native_idle_verified);
 }
 
 static void scheduled_run(int fd, int id) {
+    if (wu_installing()) {
+        error_response(fd, 409, "update_busy");
+        return;
+    }
     cJSON *j = NULL, *v;
     cJSON_ArrayForEach(v, get(state, "schedules")) if (num(v, "id", 0) == id) j = v;
     if (!j) {
@@ -2192,8 +2198,7 @@ static void scheduled_run(int fd, int id) {
         return;
     }
     if (restoring) {
-        setstr(j, "last_state_check",
-               fresh ? "fresh_report" : "cache_and_active_link");
+        setstr(j, "last_state_check", fresh ? "fresh_report" : "cache_and_active_link");
     } else if (reboot) {
         setstr(j, "last_state_check",
                native_idle_verified ? "native_idle_cache_and_active_link" : "fresh_idle_report");
@@ -2345,16 +2350,14 @@ static bool language_file(const char *name) {
 }
 
 static bool language_available(const char *code) {
-    if (strlen(code) != 2 || code[0] < 'a' || code[0] > 'z' || code[1] < 'a' ||
-        code[1] > 'z')
+    if (strlen(code) != 2 || code[0] < 'a' || code[0] > 'z' || code[1] < 'a' || code[1] > 'z')
         return false;
     char file[16], path[1024];
     snprintf(file, sizeof(file), "lang-%s.json", code);
     if (snprintf(path, sizeof(path), "%s/%s", web_dir, file) >= (int)sizeof(path))
         return false;
     struct stat st;
-    return !lstat(path, &st) && S_ISREG(st.st_mode) && st.st_size >= 0 &&
-           st.st_size <= 1024 * 1024;
+    return !lstat(path, &st) && S_ISREG(st.st_mode) && st.st_size >= 0 && st.st_size <= 1024 * 1024;
 }
 
 static bool settings_apply(cJSON *input, char *error, size_t cap) {
@@ -2395,10 +2398,11 @@ static bool settings_apply(cJSON *input, char *error, size_t cap) {
             }
         }
         if (changed)
-            event("settings", enabled ? "Automatic update checks enabled"
-                                      : "Automatic update checks disabled");
+            event("settings",
+                  enabled ? "Automatic update checks enabled" : "Automatic update checks disabled");
         if (!save_state()) {
-            snprintf(error, cap, "Update check setting could not be saved; refresh before retrying");
+            snprintf(error, cap,
+                     "Update check setting could not be saved; refresh before retrying");
             return false;
         }
         return true;
@@ -2429,9 +2433,9 @@ static bool settings_apply(cJSON *input, char *error, size_t cap) {
     }
 
     bool language = !strcmp(action, "language");
-    bool local = language || !strcmp(action, "area_unit"), option = !strcmp(action, "volume") ||
-                                                        !strcmp(action, "over_ridge") ||
-                                                        !strcmp(action, "continue_clean");
+    bool local = language || !strcmp(action, "area_unit"),
+         option = !strcmp(action, "volume") || !strcmp(action, "over_ridge") ||
+                  !strcmp(action, "continue_clean");
     if (strcmp(action, "name") && strcmp(action, "timezone") && strcmp(action, "ntp_server") &&
         strcmp(action, "ntp_sync") && !local && !option) {
         snprintf(error, cap, "Unknown setting; the clock uses automatic NTP");
@@ -3288,8 +3292,8 @@ static bool deleted_map_absent(cJSON *deletion, cJSON *catalog, const char *acti
         !strcmp(active, id))
         return false;
     cJSON *candidate;
-    cJSON_ArrayForEach(candidate, get(catalog, "items")) if (!strcmp(str(candidate, "id", ""), id))
-        return false;
+    cJSON_ArrayForEach(
+        candidate, get(catalog, "items")) if (!strcmp(str(candidate, "id", ""), id)) return false;
     return true;
 }
 
@@ -3506,9 +3510,22 @@ static void nor_download(int fd) {
 }
 
 #include "zigma_manual_web.h"
+#include "zigma_web_update.h"
 
 static void api(int fd, const char *method, const char *url, const char *body,
                 const char *request) {
+    if (!strcmp(method, "GET") && !strcmp(url, "/api/update/upload")) {
+        json_response(fd, 200, wu_status());
+        return;
+    }
+    if (!strcmp(method, "GET") && !strcmp(url, "/api/update/log")) {
+        wu_download_log(fd);
+        return;
+    }
+    if (wu_installing() && strcmp(method, "GET")) {
+        error_response(fd, 409, "update_busy");
+        return;
+    }
     if (!strcmp(method, "GET") && !strcmp(url, "/api/backup/nor")) {
         nor_download(fd);
         return;
@@ -3642,6 +3659,11 @@ static void api(int fd, const char *method, const char *url, const char *body,
     cJSON *input = strict_json(body);
     if (!input) {
         error_response(fd, 400, "Invalid JSON or duplicate keys");
+        return;
+    }
+    if (!strcmp(method, "POST") && !strncmp(url, "/api/update/upload/", 19)) {
+        wu_api(fd, url + 19, input);
+        cJSON_Delete(input);
         return;
     }
     if (!strcmp(method, "POST") && !strncmp(url, "/api/manual/", 12)) {
@@ -3880,8 +3902,11 @@ static void handle(int fd) {
                 char *end;
                 length = strtol(len, &end, 10);
                 if (*end || length < 0 || length > 716800 ||
-                    (length > 16384 && strncmp(req, "PUT /api/voices HTTP/1.1\r\n",
-                                               strlen("PUT /api/voices HTTP/1.1\r\n")))) {
+                    (length > 16384 &&
+                     strncmp(req, "PUT /api/voices HTTP/1.1\r\n",
+                             strlen("PUT /api/voices HTTP/1.1\r\n")) &&
+                     strncmp(req, "POST /api/update/upload/start HTTP/1.1\r\n",
+                             strlen("POST /api/update/upload/start HTTP/1.1\r\n")))) {
                     error_response(fd, 413, "Request too large");
                     return;
                 }
@@ -3914,12 +3939,11 @@ static void handle(int fd) {
     /* Public documentation contains no robot data or credentials. A browser
      * navigation cannot attach the web app's sessionStorage Bearer header. */
     if (!strcmp(method, "GET") &&
-        (!strcmp(url, "/api") || !strcmp(url, "/api/") ||
-         !strcmp(url, "/api/openapi.json"))) {
+        (!strcmp(url, "/api") || !strcmp(url, "/api/") || !strcmp(url, "/api/openapi.json"))) {
         bool spec = !strcmp(url, "/api/openapi.json");
         char p[1024];
-        if (snprintf(p, sizeof(p), "%s/%s", web_dir,
-                     spec ? "openapi.json" : "api.html") >= (int)sizeof(p)) {
+        if (snprintf(p, sizeof(p), "%s/%s", web_dir, spec ? "openapi.json" : "api.html") >=
+            (int)sizeof(p)) {
             error_response(fd, 404, "Documentation unavailable");
             return;
         }
@@ -3928,8 +3952,8 @@ static void handle(int fd) {
             error_response(fd, 404, "Documentation unavailable");
             return;
         }
-        response(fd, 200, spec ? "application/json; charset=utf-8" :
-                            "text/html; charset=utf-8", document, strlen(document));
+        response(fd, 200, spec ? "application/json; charset=utf-8" : "text/html; charset=utf-8",
+                 document, strlen(document));
         free(document);
         return;
     }
@@ -3983,6 +4007,9 @@ static void handle(int fd) {
         type = "text/javascript; charset=utf-8";
     } else if (!strcmp(url, "/app.js")) {
         file = "app.js";
+        type = "text/javascript; charset=utf-8";
+    } else if (!strcmp(url, "/update.js")) {
+        file = "update.js";
         type = "text/javascript; charset=utf-8";
     } else if (!strcmp(url, "/i18n.js")) {
         file = "i18n.js";
@@ -4066,6 +4093,8 @@ static void stop(int sig) {
 int zigma_nor_main(int argc, char **argv);
 
 int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--web-update-health"))
+        return wu_health(argv[2]);
     if (argc == 2 && !strcmp(argv[1], "--nor-stream")) {
         char *args[] = {argv[0], "--stream", NULL};
         return zigma_nor_main(2, args);
@@ -4329,6 +4358,7 @@ int main(int argc, char **argv) {
         if (!mw_pid)
             tg_tick();
         update_tick();
+        wu_reap();
         fd_set rd;
         FD_ZERO(&rd);
         FD_SET(listener, &rd);

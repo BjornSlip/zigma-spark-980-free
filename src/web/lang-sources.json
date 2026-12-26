@@ -265,5 +265,11 @@
   "New version available": "html.new_version_available",
   "New version available — open the release on GitHub": "html.update_release_title",
   "New version available. Open the Zigma Free release on GitHub": "html.update_release_aria",
-  "When enabled, an update notice appears in the sidebar and on the About page. When disabled, automatic checks stop and older notices are hidden. Check now runs a one-time check.": "html.update_check_disabled_note"
+  "When enabled, an update notice appears in the sidebar and on the About page. When disabled, automatic checks stop and older notices are hidden. Check now runs a one-time check.": "html.update_check_disabled_note",
+  "Update package (.zip)": "html.update_package",
+  "Upload a deployment ZIP with update-manifest.json. Only changed runtime files are replaced; maps and settings are preserved. Keep the robot idle and powered during installation.": "html.update_upload_hint",
+  "Upload and install": "html.update_upload_start",
+  "Cancel upload": "html.update_upload_cancel",
+  "View installer log": "html.update_log_view",
+  "Download installer log": "html.update_log_download"
 }

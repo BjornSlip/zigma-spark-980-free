@@ -1,0 +1,54 @@
+#!/bin/sh
+# Runs from a private /tmp stage, independently of the web agent being replaced.
+set -eu
+umask 077
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/root/bin
+export PATH
+stage=$1
+base=/root/zigma-free
+cd "$stage"
+exec >>installer.log 2>&1
+stamp() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+finish() { printf '%s\n' "$1" > result.new; mv result.new result; stamp; echo "Result: $1"; }
+worker=
+trap 'rc=$?; if test "$rc" -ne 0 && test ! -f result; then if test -n "$worker"; then : > rollback.now; wait "$worker" || :; finish "$(cat state 2>/dev/null || echo failed)"; else finish failed; fi; fi' 0
+stamp; echo 'Checking firmware and local control before installation'
+if test -e "$base/activation/pending-boot" || test -e /root/.zigma-install/pending; then
+ echo 'Another installation or activation trial is pending'; finish unhealthy; exit 1
+fi
+if ! sh firmware-check.sh; then finish incompatible; exit 1; fi
+if ! "$base/zigma-free-service" status || ! /root/bin/zigmactl check-control || ! ./probe --web-update-health "$stage"; then
+ finish unhealthy; exit 1
+fi
+echo 'Starting verified transaction; previous files are retained in this /tmp folder'
+sh transaction.sh "$stage" run &
+worker=$!
+accepted=false
+n=0
+while test "$n" -lt 235; do
+ state=$(cat state 2>/dev/null || echo starting)
+ case "$state" in
+  failed|rolled-back|rollback-failed) wait "$worker" || :; finish "$state"; exit 1;;
+  accepted)
+   if test -f done; then wait "$worker"; finish success; exit 0; fi;;
+  ready)
+   # Each helper is bounded; transaction retains its independent 240s rollback timer.
+   if "$base/zigma-free-service" status &&
+      "$base/zigma-core-arm" --check-health /tmp/zigma-core/health.json --check-exe "$base/zigma-core-arm" &&
+      "$base/zigma-core-arm" --check-health /tmp/zigma-network/status.json --check-exe "$base/zigma-network-arm" &&
+      /root/bin/zigmactl check-control && ./probe --web-update-health "$stage"; then
+    echo 'Services and control verified; accepting transaction'
+    if sh transaction.sh "$stage" accept; then accepted=true; fi
+   fi;;
+ esac
+ sleep 2; n=$((n+2))
+done
+if test "$accepted" = true; then
+ wait "$worker"; finish success
+else
+ echo 'Verification deadline reached; requesting rollback'
+ : > rollback.now
+ wait "$worker" || :
+ finish "$(cat state 2>/dev/null || echo failed)"
+ exit 1
+fi

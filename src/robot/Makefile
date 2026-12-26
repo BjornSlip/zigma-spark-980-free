@@ -40,6 +40,11 @@ $(ARM_BINARIES) $(OUTPUT)/zigma-nor-backup-arm: $(HEADERS) src/zigma_versions_ge
 src/zigma_versions_generated.h: versions.json tools/generate-version-catalog.py
 	python3 tools/generate-version-catalog.py
 
+src/zigma_update_scripts_generated.h: tools/generate-update-scripts.py ../../installer/computer/upgrade.py ../../installer/computer/installer.py ../../installer/computer/upgrade-transaction.sh ../../installer/computer/known-firmware.json ../../installer/robot/src/zigma-web-update
+	python3 tools/generate-update-scripts.py
+
+$(OUTPUT)/free-zigma-agent-arm: src/zigma_update_scripts_generated.h
+
 .PHONY: transport
 transport: $(SDK)/.ready
 	sh telegram/build-transport.sh $(OUTPUT)/transport "$(ARM_PREFIX)"
@@ -186,6 +191,12 @@ test-update:
 	mkdir -p build/tests
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_update.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-update
 	build/tests/test-update
+
+.PHONY: test-web-update
+test-web-update: src/zigma_update_scripts_generated.h
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_web_update.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-web-update
+	build/tests/test-web-update
 
 .PHONY: test-telegram-language
 test-telegram-language:

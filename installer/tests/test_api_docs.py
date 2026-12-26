@@ -105,6 +105,7 @@ class ApiDocumentation(unittest.TestCase):
             ('POST', '/api/schedules/'): [('/api/schedules/{id}/run', 'post')],
             ('POST', '/api/manual/'): [('/api/manual/' + name, 'post') for name in literal_actions(function('manual_web_api', (SRC / 'zigma_manual_web.h').read_text())) - {'status'}],
             ('POST', '/api/map-library/'): [('/api/map-library/' + name, 'post') for name in ('save','rename','trash','restore','purge')],
+            ('POST', '/api/update/upload/'): [('/api/update/upload/' + op, 'post') for op in literal_actions(function('wu_api', (SRC / 'zigma_web_update.h').read_text()), 'op')],
         }
         self.assertEqual(set(prefixes), set(mapping), 'A new dynamic route needs an inventory rule')
         for prefix in prefixes:
