@@ -79,8 +79,9 @@ function updateUploadRender(data){
  if(data.id&&data.id!==updateUpload.data?.id){$('update-log-content').hidden=true;$('update-log-content').textContent='';}
  updateUpload.data=data;updateUpload.id=data.id||updateUpload.id;
  const active=['uploading','preparing','installing','rollback-failed'].includes(data.phase),running=['preparing','installing'].includes(data.phase);
- const phases={none:'app.update_phase_none',uploading:'app.update_phase_uploading',preparing:'app.update_phase_preparing',installing:'app.update_phase_installing',success:'app.update_phase_success',failed:'app.update_phase_failed',incompatible:'app.update_phase_incompatible',unhealthy:'app.update_phase_unhealthy','rolled-back':'app.update_phase_rollback','rollback-failed':'app.update_phase_rollback_failed',cancelled:'app.update_phase_cancelled'};
- $('update-upload-result').textContent=t(phases[data.phase]||'app.update_phase_failed')+(data.version?' · '+data.version:'');
+ const phases={uploading:'app.update_phase_uploading',preparing:'app.update_phase_preparing',installing:'app.update_phase_installing',success:'app.update_phase_success',failed:'app.update_phase_failed',incompatible:'app.update_phase_incompatible',unhealthy:'app.update_phase_unhealthy','rolled-back':'app.update_phase_rollback','rollback-failed':'app.update_phase_rollback_failed',cancelled:'app.update_phase_cancelled'};
+ $('update-upload-result').textContent=data.phase==='none'?'':t(phases[data.phase]||'app.update_phase_failed')+(data.version?' · '+data.version:'');
+ $('update-log-actions').hidden=!data.log_available;
  $('update-upload-start').disabled=active||updateUpload.busy;$('update-package').disabled=active||updateUpload.busy;
  $('update-upload-cancel').hidden=data.phase!=='uploading';$('update-upload-cancel').disabled=updateUpload.cancel;
  for(const id of ['update-log-view','update-log-download'])$(id).hidden=!data.log_available;
