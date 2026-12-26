@@ -138,6 +138,12 @@ test-report-history:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_report_history.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-report-history
 	build/tests/test-report-history
 
+.PHONY: test-core-retention
+test-core-retention:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_core_retention.c src/zigma_local_ipc.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-core-retention
+	build/tests/test-core-retention
+
 .PHONY: test-wake
 test-wake:
 	mkdir -p build/tests

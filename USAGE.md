@@ -92,6 +92,27 @@ The pages are labelled in the interface. Here's what you'll find on each one.
 - **Settings** covers the robot's name, time, audio, SSH keys, web password, and Telegram. [Desktop screenshot](images/zigma-free-settings-desktop.png) · [Mobile screenshot](images/zigma-free-settings-mobile.png)
 - **About** shows a Software versions table with the Zigma Free version and the `app_server` and `app.afw` values recorded in `/root/app_server/version`. It also links to the API documentation on the robot and lists installed components.
 
+### Cleaning history retention
+
+Native cleaning reports and local summaries expire 365 days after receipt or creation.
+Maintenance runs at startup, hourly, and when adding reports. A valid system clock is
+required for age-based expiration; unknown timestamps and future dates are not expired.
+
+The native event archive has a 2 MiB budget. When a new report needs space, Zigma removes
+the oldest historical maps first and keeps their recent summaries. The saved navigation
+maps in `/root/hoslam/` and master-map library are separate and are never removed by
+report retention. Removing a historical map does not recover maps that failed to save
+before this policy was installed.
+
+The previous 128-event ceiling is replaced by an 8,192-event safety bound, and local
+summaries no longer have a 256-entry ceiling. Local summaries have a separate 512 KiB
+budget. If summaries alone exhaust a budget, or storage cannot be written, existing
+recent summaries are preserved and new archival may be refused. Live feedback reception
+continues. Native storage usage, removed-map and expired-event counts, and rejection
+counts are available in `/tmp/zigma-core/health.json` under `storage`; diagnostics also
+persist in `data/core-records/storage-status.json`. Local-history write failures appear
+in the agent log. Export important history before upgrading or deleting reports.
+
 ## Telegram
 
 To set up Telegram notifications and remote control, follow [Telegram setup in the installation guide](installer/README.md#telegram-setup).

@@ -1,45 +1,75 @@
 /* Metadata-only archive: bounded flash usage, independent of Telegram delivery.
  * Repeated persistence of the same session replaces its snapshot. */
+#include "zigma_report_retention.h"
+
 static bool report_archive(cJSON *report) {
     double id = num(report, "session_id", 0);
     if (id <= 0)
         id = num(report, "created", 0);
-    if (id <= 0)
+    if (report && id <= 0)
         return false;
     char file[1024];
     path(file, sizeof file, "cleaning-reports.json");
-    cJSON *all = tg_read(file, 512 * 1024);
-    if (!all)
+    cJSON *all = tg_read(file, ZREPORT_LOCAL_BYTES);
+    if (!all) {
+        /* Never replace an unreadable existing archive with an empty history. */
+        struct stat st;
+        if (!lstat(file, &st) || errno != ENOENT)
+            return false;
+        if (!report)
+            return true;
         all = cJSON_CreateArray();
+    }
     if (!cJSON_IsArray(all)) {
         cJSON_Delete(all);
         return false;
     }
-    cJSON *entry;
+    bool changed = false;
+    time_t now = time(NULL);
+    for (int i = cJSON_GetArraySize(all) - 1; i >= 0; i--) {
+        cJSON *row = cJSON_GetArrayItem(all, i);
+        if (zr_expired(num(row, "created", 0), now)) {
+            cJSON_DeleteItemFromArray(all, i);
+            changed = true;
+        }
+    }
+    cJSON *entry = NULL;
     int index = 0;
     cJSON_ArrayForEach(entry, all) {
         double prior = num(entry, "session_id", 0);
         if (prior <= 0)
             prior = num(entry, "created", 0);
-        if (prior == id)
+        if (report && prior == id)
             break;
         index++;
     }
-    if (entry && cJSON_Compare(entry, report, 1)) {
+    if ((!report || (entry && cJSON_Compare(entry, report, 1))) && !changed) {
         cJSON_Delete(all);
         return true;
     }
-    if (entry)
+    if (report && !zr_expired(num(report, "created", 0), now) && entry)
         cJSON_ReplaceItemInArray(all, index, cJSON_Duplicate(report, 1));
-    else
+    else if (report && !zr_expired(num(report, "created", 0), now))
         cJSON_AddItemToArray(all, cJSON_Duplicate(report, 1));
-    while (cJSON_GetArraySize(all) > 256)
-        cJSON_DeleteItemFromArray(all, 0);
     char *json = cJSON_PrintUnformatted(all);
-    bool ok = json && atomic_write(file, json);
+    /* Keep recent summaries: if metadata alone reaches its independent safety
+     * bound, preserve the old archive instead of silently evicting recent runs. */
+    bool ok = json && strlen(json) <= ZREPORT_LOCAL_BYTES && atomic_write(file, json);
     free(json);
     cJSON_Delete(all);
     return ok;
+}
+
+static void report_maintenance(void) {
+    static double checked = -3600;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    double now = ts.tv_sec + ts.tv_nsec / 1e9;
+    if (now - checked < 3600 && now >= checked)
+        return;
+    checked = now;
+    if (!report_archive(NULL))
+        fprintf(stderr, "Could not maintain local cleaning report history\n");
 }
 
 /* Keep only the latest generated report. Alternate image slots so a failed
@@ -104,8 +134,13 @@ static bool tg_report_enqueue(void) {
     const char *separator = strstr(body, " · ");
     if (separator && (!strncmp(separator + 4, "Cleaning finished", 17) ||
                       !strncmp(separator + 4, "Partial cleaning report", 23) ||
-                      !strncmp(separator + 4, tg_phrase("Cleaning finished"), strlen(tg_phrase("Cleaning finished"))) ||
-                      !strncmp(separator + 4, tg_phrase("Partial cleaning report · Returning to dock / charging; completion not confirmed"), strlen(tg_phrase("Partial cleaning report · Returning to dock / charging; completion not confirmed")))))
+                      !strncmp(separator + 4, tg_phrase("Cleaning finished"),
+                               strlen(tg_phrase("Cleaning finished"))) ||
+                      !strncmp(separator + 4,
+                               tg_phrase("Partial cleaning report · Returning to dock / charging; "
+                                         "completion not confirmed"),
+                               strlen(tg_phrase("Partial cleaning report · Returning to dock / "
+                                                "charging; completion not confirmed")))))
         body = separator + 4;
     char compact[1000];
     cJSON *area = get(report, "clean_area_m2"), *seconds = get(report, "clean_time_s");
@@ -117,22 +152,25 @@ static bool tg_report_enqueue(void) {
     }
     if (cJSON_IsNumber(area) && cJSON_IsNumber(seconds)) {
         bool feet = !strcmp(str(state, "area_unit", "m2"), "ft2");
-        const char *title = cJSON_IsTrue(get(report, "partial_report"))
-                                ? "Partial cleaning report · Returning to dock / charging; completion not confirmed"
-                                : "Cleaning finished";
+        const char *title =
+            cJSON_IsTrue(get(report, "partial_report"))
+                ? "Partial cleaning report · Returning to dock / charging; completion not confirmed"
+                : "Cleaning finished";
         if (battery >= 0 && battery <= 100)
             snprintf(compact, sizeof compact, tg_phrase("%s\n%.1f %s · %.0f min · Battery %d%%"),
                      tg_phrase(title), area->valuedouble * (feet ? 10.7639104 : 1),
                      feet ? "ft²" : "m²", seconds->valuedouble / 60, battery);
         else
-            snprintf(compact, sizeof compact, tg_phrase("%s\n%.1f %s · %.0f min"),
-                     tg_phrase(title), area->valuedouble * (feet ? 10.7639104 : 1),
-                     feet ? "ft²" : "m²", seconds->valuedouble / 60);
+            snprintf(compact, sizeof compact, tg_phrase("%s\n%.1f %s · %.0f min"), tg_phrase(title),
+                     area->valuedouble * (feet ? 10.7639104 : 1), feet ? "ft²" : "m²",
+                     seconds->valuedouble / 60);
     } else if (strstr(body, "Statistics unavailable"))
         snprintf(compact, sizeof compact, "%s\n%s",
                  tg_phrase(cJSON_IsTrue(get(report, "partial_report"))
-                               ? "Partial cleaning report · Returning to dock / charging; completion not confirmed"
-                               : "Cleaning finished"), tg_phrase("Statistics unavailable"));
+                               ? "Partial cleaning report · Returning to dock / charging; "
+                                 "completion not confirmed"
+                               : "Cleaning finished"),
+                 tg_phrase("Statistics unavailable"));
     else
         snprintf(compact, sizeof compact, "%s", body);
     char footer[100];

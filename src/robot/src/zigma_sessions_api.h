@@ -100,8 +100,10 @@ static void sessions_times(cJSON *catalog) {
 static void sessions_local(cJSON *catalog) {
     char file[1024];
     path(file, sizeof file, "cleaning-reports.json");
-    cJSON *all = tg_read(file, 512 * 1024), *report;
+    cJSON *all = tg_read(file, ZREPORT_LOCAL_BYTES), *report;
     cJSON_ArrayForEach(report, all) {
+        if (zr_expired(num(report, "created", 0), time(NULL)))
+            continue;
         time_t end = num(report, "finish_at", 0);
         if (end <= 0)
             end = num(report, "created", 0);

@@ -74,9 +74,13 @@ int main(void) {
     char folder[] = "/tmp/report-history-XXXXXX";
     assert(mkdtemp(folder));
     snprintf(data_dir, sizeof data_dir, "%s", folder);
+    time_t now = time(NULL);
     cJSON *r =
         cJSON_Parse("{\"session_id\":1795598706,\"created\":1795601357,\"finish_at\":1795601352,"
                     "\"text\":\"Cleaning finished\",\"clean_time_s\":1980,\"clean_area_m2\":34}");
+    setnum(r, "session_id", (double)now - 2000);
+    setnum(r, "created", (double)now);
+    setnum(r, "finish_at", (double)now - 1);
     assert(report_archive(r));
     assert(report_archive(r));
     cJSON *cat = cJSON_CreateObject();
@@ -103,8 +107,51 @@ int main(void) {
     char file[1024];
     path(file, sizeof file, "cleaning-reports.json");
     unlink(file);
+
+    /* A year of daily local summaries survives the former 256-entry limit. */
+    cJSON *history = cJSON_CreateArray();
+    for (unsigned i = 0; i < 400; i++) {
+        cJSON *e = cJSON_CreateObject();
+        setnum(e, "session_id", (double)now - 10000 - i);
+        setnum(e, "created", (double)now - 9000 - i);
+        cJSON_AddItemToArray(history, e);
+    }
+    cJSON *expired = cJSON_CreateObject();
+    setnum(expired, "session_id", (double)now - ZREPORT_YEAR_SECONDS - 100);
+    setnum(expired, "created", (double)now - ZREPORT_YEAR_SECONDS - 1);
+    cJSON_AddItemToArray(history, expired);
+    char *raw = cJSON_PrintUnformatted(history);
+    assert(raw && atomic_write(file, raw));
+    free(raw);
+    cJSON_Delete(history);
+    assert(report_archive(NULL));
+    history = tg_read(file, ZREPORT_LOCAL_BYTES);
+    assert(cJSON_GetArraySize(history) == 400);
+    cJSON_Delete(history);
+    r = cJSON_CreateObject();
+    setnum(r, "session_id", (double)now);
+    setnum(r, "created", (double)now);
+    assert(report_archive(r));
+    history = tg_read(file, ZREPORT_LOCAL_BYTES);
+    assert(cJSON_GetArraySize(history) == 401);
+    cJSON_Delete(history);
+    /* Metadata pressure cannot silently evict recent summaries or corrupt history. */
+    char *large = malloc(ZREPORT_LOCAL_BYTES + 1);
+    assert(large);
+    memset(large, 'x', ZREPORT_LOCAL_BYTES);
+    large[ZREPORT_LOCAL_BYTES] = 0;
+    setstr(r, "text", large);
+    free(large);
+    assert(!report_archive(r));
+    cJSON_Delete(r);
+    history = tg_read(file, ZREPORT_LOCAL_BYTES);
+    assert(cJSON_GetArraySize(history) == 401);
+    cJSON_Delete(history);
+    assert(atomic_write(file, "invalid JSON"));
+    assert(!report_archive(NULL));
+    assert(!unlink(file));
     rmdir(folder);
     puts("report history PASS: persistence, idempotency, native deduplication, partial status, "
-         "report time zones");
+         "report time zones, 365-day expiration, 400 summaries, capacity/corruption preservation");
     return 0;
 }

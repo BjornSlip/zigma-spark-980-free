@@ -4352,6 +4352,7 @@ int main(int argc, char **argv) {
     printf("Zigma Free · %s · %s\nhttp://%s:%d\n", robot, mode, bind_ip, port);
     fflush(stdout);
     while (running) {
+        report_maintenance();
         manual_web_tick();
         if (nor_pid > 0 && waitpid(nor_pid, NULL, WNOHANG) == nor_pid)
             nor_pid = 0;
