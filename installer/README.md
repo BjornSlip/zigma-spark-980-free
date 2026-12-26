@@ -147,6 +147,18 @@ with this feature; install its first version using the PC upgrader. Older archiv
 without `update-manifest.json` must be rebuilt with the current packaging tool.
 No package signature or publisher restriction is required.
 
+Older installations may lack `/root/zigma-free/installer-firmware`. A missing
+record is treated as legacy metadata, not as evidence of incompatible firmware.
+Before any installed file changes, the updater verifies the actual firmware hashes
+and requires the detected profile to appear in the package manifest. Existing
+unreadable, empty or nonmatching records are still refused. If RC55 or RC56 rejects
+an upload because this record is absent, either use the PC upgrader once to install
+the corrected agent or restore the record after the trusted firmware checker has
+verified the actual profile and Wi-Fi paths. The record is one line containing
+`<firmware-profile> <wifi-bin-directory> <wifi-library-paths>`. Never guess these
+values from the robot hostname or select an arbitrary manifest profile; the old
+receiver cannot update itself through a rejected upload.
+
 The browser unpacks the ZIP locally and transfers only managed runtime files in
 small authenticated fragments. The robot verifies the manifest and every received
 file against `SHA256SUMS`, checks the firmware and idle state, and prepares verified

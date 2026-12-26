@@ -891,7 +891,7 @@
 </section>
 <section class="operation" id="post-api-update-upload-start"><h3><span class="method post">POST</span> <code>/api/update/upload/start</code></h3>
 <p class="summary">Start an update upload</p>
-<p>Validates unsigned format-1 metadata and the installed firmware profile, creates a private /tmp/zigma-upgrade.* session and returns the ordered files to transfer. The browser decodes the ZIP locally; PC installer files are not uploaded. Alternatively, failure records a client-side ZIP rejection in a downloadable log. Does not modify installed files. Allows up to 48 MiB of selected runtime content and 64 files; unknown destinations, requirements and deletion requests are refused.</p>
+<p>Validates unsigned format-1 metadata and the installed firmware profile, creates a private /tmp/zigma-upgrade.* session and returns the ordered files to transfer. The browser decodes the ZIP locally; PC installer files are not uploaded. Alternatively, failure records a client-side ZIP rejection in a downloadable log. Does not modify installed files. Allows up to 48 MiB of selected runtime content and 64 files; unknown destinations, requirements and deletion requests are refused. A missing installer-firmware record is accepted as legacy metadata; unreadable, empty or nonmatching existing records are refused. Actual firmware hashes and the detected profile are checked before any installed file changes.</p>
 <h4>Parameters</h4>
 <p><code>X-Zigma-Request</code> (header): Required for write requests.</p>
 <h4>JSON request</h4>
@@ -947,7 +947,7 @@
 </section>
 <section class="operation" id="post-api-update-upload-install"><h3><span class="method post">POST</span> <code>/api/update/upload/install</code></h3>
 <p class="summary">Install the received update</p>
-<p>Starts independent verification and backup preparation, then uses the existing detached transaction with its 240-second acceptance/rollback window. Checks firmware, file hashes, service health, web API and idle robot state before accepting. Only changed managed files are replaced; maps, credentials and settings remain outside the transaction. Logs and backups are in /tmp, so power must be maintained; no automatic reboot occurs.</p>
+<p>Starts independent verification and backup preparation, then uses the existing detached transaction with its 240-second acceptance/rollback window. Checks firmware, file hashes, service health, web API and idle robot state before accepting. Only changed managed files are replaced; maps, credentials and settings remain outside the transaction. Logs and backups are in /tmp, so power must be maintained; no automatic reboot occurs. The profile detected by the trusted firmware hash check must exactly match a compatible_profiles entry, including for legacy installations without an installer-firmware record.</p>
 <h4>Parameters</h4>
 <p><code>X-Zigma-Request</code> (header): Required for write requests.</p>
 <h4>JSON request</h4>

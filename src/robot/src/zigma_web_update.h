@@ -364,8 +364,17 @@ static void wu_start(int fd, cJSON *input) {
     }
     char profile_file[512];
     snprintf(profile_file, sizeof profile_file, "%s/installer-firmware", wu_base);
+    errno = 0;
     char *profile = read_file(profile_file, 1024);
+    bool legacy = !profile && errno == ENOENT, record_read = profile != NULL;
     bool compatible = false;
+    cJSON *profile_name;
+    cJSON_ArrayForEach(profile_name, get(manifest, "compatible_profiles")) {
+        if (!cJSON_IsString(profile_name) || !update_tag_valid(profile_name->valuestring)) {
+            free(profile);
+            goto fail;
+        }
+    }
     if (profile) {
         profile[strcspn(profile, " \r\n\t")] = 0;
         cJSON *v;
@@ -375,10 +384,16 @@ static void wu_start(int fd, cJSON *input) {
             compatible = true;
     }
     free(profile);
-    if (!compatible) {
+    if (!compatible && !legacy) {
+        wu_log(stage, record_read
+                          ? "Installed firmware profile is not listed in the package manifest."
+                          : "Cannot read the installed firmware profile record.");
         error = "update_incompatible";
         goto fail;
     }
+    if (legacy)
+        wu_log(stage, "Legacy installation: installer-firmware is absent. Firmware hashes and "
+                      "the detected profile will be checked before any installed file changes.");
     char *inventory_raw = read_file(release_file, 65536);
     cJSON *inventory = inventory_raw ? strict_json(inventory_raw) : NULL;
     free(inventory_raw);
@@ -442,13 +457,14 @@ static void wu_start(int fd, cJSON *input) {
     cJSON_AddItemToObject(session, "files", plan);
     plan = NULL;
     cJSON_AddItemToObject(session, "components", cJSON_Duplicate(get(manifest, "components"), 1));
+    cJSON_AddItemToObject(session, "compatible_profiles",
+                          cJSON_Duplicate(get(manifest, "compatible_profiles"), 1));
     if (!wu_save(stage, session)) {
         error = "update_storage";
         goto fail;
     }
-    wu_log(
-        stage,
-        "Manifest, compatibility record and metadata checksum verified; receiving runtime files.");
+    wu_log(stage, "Manifest and metadata checksum verified; receiving runtime files. "
+                  "Firmware hashes will be checked before installation.");
     cJSON_Delete(manifest);
     cJSON_Delete(session);
     cJSON *out = wu_status(), *saved_session = wu_read(stage);
@@ -754,6 +770,25 @@ static bool wu_inventory(const char *stage, cJSON *j) {
     return ok;
 }
 
+static bool wu_allowed_profiles(const char *stage, cJSON *j) {
+    cJSON *profiles = get(j, "compatible_profiles"), *entry;
+    if (!cJSON_IsArray(profiles) || !cJSON_GetArraySize(profiles) ||
+        cJSON_GetArraySize(profiles) > 64)
+        return false;
+    char text[64 * 65 + 1], p[256];
+    size_t used = 0;
+    cJSON_ArrayForEach(entry, profiles) {
+        if (!cJSON_IsString(entry) || !update_tag_valid(entry->valuestring))
+            return false;
+        int n = snprintf(text + used, sizeof text - used, "%s\n", entry->valuestring);
+        if (n < 0 || (size_t)n >= sizeof text - used)
+            return false;
+        used += (size_t)n;
+    }
+    snprintf(p, sizeof p, "%s/allowed-profiles", stage);
+    return atomic_write(p, text);
+}
+
 static void wu_install(const char *stage, cJSON *j) {
     const char *error = "update_checksum";
     char p[512], target[512], hash[65];
@@ -847,6 +882,8 @@ static void wu_install(const char *stage, cJSON *j) {
         goto fail;
     snprintf(p, sizeof p, "%s/firmware-check.sh", stage);
     if (!atomic_write(p, web_update_firmware))
+        goto fail;
+    if (!wu_allowed_profiles(stage, j))
         goto fail;
     snprintf(p, sizeof p, "%s/supervisor.sh", stage);
     if (!atomic_write(p, web_update_supervisor))

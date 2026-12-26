@@ -1,5 +1,6 @@
 """Exercise the detached controller with synthetic services and transaction state."""
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ SOURCE = Path(__file__).resolve().parents[1] / 'robot/src/zigma-web-update'
 
 
 class WebUpdateSupervisor(unittest.TestCase):
-    def run_case(self, firmware=True, health=True, rollback=True):
+    def run_case(self, firmware=True, health=True, rollback=True, detected='fixture', allowed=('fixture',)):
         with tempfile.TemporaryDirectory(prefix='zigma-supervisor-') as directory:
             root = Path(directory)
             base = root / 'runtime'
@@ -19,7 +20,9 @@ class WebUpdateSupervisor(unittest.TestCase):
             for name in ('zigma-free-service', 'zigma-core-arm', 'zigmactl'):
                 script(base / name, 'exit 0\n')
             script(root / 'probe', 'test ! -f installed || test ! -f fail-health\n')
-            script(root / 'firmware-check.sh', f'exit {0 if firmware else 1}\n')
+            detection = '' if detected is None else f"printf '%s\\n' {shlex.quote(detected)} > detected-profile\n"
+            script(root / 'firmware-check.sh', detection + f'exit {0 if firmware else 1}\n')
+            (root / 'allowed-profiles').write_text('\n'.join(allowed) + '\n')
             if not health:
                 (root / 'fail-health').touch()
             script(root / 'transaction.sh', '''
@@ -54,6 +57,22 @@ esac
 
     def test_bad_firmware_keeps_log_without_installation(self):
         code, result, log = self.run_case(firmware=False)
+        self.assertEqual((code, result), (1, 'incompatible'))
+        self.assertNotIn('Starting verified transaction', log)
+
+    def test_detected_profile_must_be_in_manifest(self):
+        code, result, log = self.run_case(detected='different')
+        self.assertEqual((code, result), (1, 'incompatible'))
+        self.assertIn('not included in this package manifest', log)
+        self.assertNotIn('Starting verified transaction', log)
+
+    def test_profile_match_is_exact(self):
+        code, result, log = self.run_case(allowed=('fixture-other',))
+        self.assertEqual((code, result), (1, 'incompatible'))
+        self.assertNotIn('Starting verified transaction', log)
+
+    def test_missing_detection_is_refused(self):
+        code, result, log = self.run_case(detected=None)
         self.assertEqual((code, result), (1, 'incompatible'))
         self.assertNotIn('Starting verified transaction', log)
 

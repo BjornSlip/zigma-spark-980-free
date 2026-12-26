@@ -17,6 +17,11 @@ if test -e "$base/activation/pending-boot" || test -e /root/.zigma-install/pendi
  echo 'Another installation or activation trial is pending'; finish unhealthy; exit 1
 fi
 if ! sh firmware-check.sh; then finish incompatible; exit 1; fi
+if ! IFS= read -r detected < detected-profile || ! grep -Fxq -- "$detected" allowed-profiles; then
+ echo 'Detected firmware profile is not included in this package manifest'
+ finish incompatible; exit 1
+fi
+echo "Detected firmware profile accepted: $detected"
 if ! "$base/zigma-free-service" status || ! /root/bin/zigmactl check-control || ! ./probe --web-update-health "$stage"; then
  finish unhealthy; exit 1
 fi
