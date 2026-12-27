@@ -198,3 +198,5 @@
 #update-upload-progress{width:100%;accent-color:var(--green)}
 #update-upload-result:empty{display:none}
 #update-log-content{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f1;padding:12px;border-radius:10px;font-size:12px}
+
+.schedule-rejection{color:var(--red);font-size:11px;margin-top:5px}

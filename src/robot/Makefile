@@ -234,6 +234,12 @@ test-schedule-dock:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_schedule_dock.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-schedule-dock
 	build/tests/test-schedule-dock
 
+.PHONY: test-schedule-feedback
+test-schedule-feedback:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_schedule_feedback.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-schedule-feedback
+	build/tests/test-schedule-feedback
+
 .PHONY: test-xstyle-issue16
 test-xstyle-issue16:
 	mkdir -p build/tests

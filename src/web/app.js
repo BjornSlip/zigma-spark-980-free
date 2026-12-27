@@ -321,6 +321,7 @@ function daySummary(days) {
 }
 async function loadSchedules() { const data=await api('/api/schedules');app.schedules=data.items;app.scheduleSongs=data.songs||[];renderSchedules(data); }
 function scheduleActionLabel(job){return job.action==='random_song'?t("app.random_song.e0bf4b"):job.action==='play_song'?tf("app.play_song.b056a5", job.song):job.action==='custom_command'?tf("app.custom_command.736dfd", job.command):job.action==='dock'?t("app.return_to_dock.66ed40"):job.action==='reboot'?t("app.reboot_robot.4213d2"):job.action==='restore_master'?tf("app.restore_master.3facea", job.master_name||t("app.unavailable_copy.bd0a28")):tf("app.full_clean_fan.832c78", job.fan_power??3);}
+function scheduleRejectionReason(code){return ({outside_due_minute:t('app.schedule_outside_due_minute'),already_processed_today:t('app.schedule_already_processed_today'),clock_moved_backwards:t('app.schedule_clock_moved_backwards'),clock_unconfirmed:t('app.schedule_clock_unconfirmed'),crontab_pending:t('app.schedule_crontab_pending')})[code]||code.replaceAll('_',' ');}
 function renderExternalCron(data){
  const list=$('external-cron-list');list.replaceChildren();
  $('external-cron-status').textContent=data.external_available?tf("app.entries_outside_read_only.9d55a0", data.external_entries.length, appName(), data.external_truncated?t("app.more_entries_are_available_in_the_raw_ta.4dfcd4"):''):(data.external_error||t("app.robot_crontab_is_unavailable.afa7ce"));
@@ -339,6 +340,7 @@ function renderSchedules(data) {
   const row=document.createElement('article');row.className=`schedule-row${job.enabled?'':' off'}`;
   const hour=document.createElement('div');hour.className='schedule-hour';hour.textContent=job.time;
   const info=document.createElement('div'),title=document.createElement('h3'),days=document.createElement('p');title.textContent=job.label;days.textContent=`${daySummary(job.days)} · ${scheduleActionLabel(job)}${job.execution_method==='direct_control'?t("app.direct_cron_command.237244"):job.last_result?tf("app.last.f6a929", job.last_result.replaceAll('_',' ')):''}`;info.append(title,days);
+  if(job.execution_method==='agent'&&job.last_rejected_reason){const rejected=document.createElement('p');rejected.className='schedule-rejection';rejected.textContent=tf('app.schedule_rejected_at',scheduleRejectionReason(job.last_rejected_reason),job.last_rejected_at?dateFormat.format(new Date(job.last_rejected_at*1000)):t('app.unavailable.e9b46b'));info.append(rejected);}
   const next=document.createElement('div');next.className='schedule-next';const small=document.createElement('small');small.textContent=t("app.next_run.05f41e");next.append(small,document.createTextNode(job.next_run?dateFormat.format(new Date(job.next_run*1000)):t("app.disabled.55c91b")));
   const actions=document.createElement('div');actions.className='schedule-row-actions';
   const toggle=document.createElement('button');toggle.className=`switch${job.enabled?' on':''}`;toggle.role='switch';toggle.setAttribute('aria-checked',String(job.enabled));toggle.setAttribute('aria-label',`${job.enabled?t("app.desactivar.31dcfb"):t("app.activar.0131d8")} ${job.label}`);

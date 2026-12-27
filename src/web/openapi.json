@@ -3838,6 +3838,22 @@
           "confirm_action": {
             "type": "boolean",
             "description": "Required true for reboot and restore_master."
+          },
+          "last_started_date": {
+            "type": "string",
+            "description": "Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change."
+          },
+          "last_result": {
+            "type": "string",
+            "description": "Read-only result of the last agent-executed attempt."
+          },
+          "last_rejected_at": {
+            "type": "integer",
+            "description": "Read-only Unix timestamp of a rejected agent-executed cron callback."
+          },
+          "last_rejected_reason": {
+            "type": "string",
+            "description": "Read-only rejection code shown on the Schedules page."
           }
         },
         "required": [
@@ -3846,7 +3862,7 @@
           "days",
           "enabled"
         ],
-        "description": "Robot-local weekly schedule. Maximum 24 items."
+        "description": "Robot-local weekly schedule. Maximum 24 items. Agent-executed schedule runs are recorded in the bounded private scheduler.log; direct cron commands do not provide agent feedback."
       },
       "Telegram": {
         "type": "object",
