@@ -43,6 +43,13 @@ int main(void) {
     assert(!update_version_newer("v1.1-rc51", "v1.1-rc54"));
     assert(update_version_newer("v1.1-rc10", "v1.1-rc9"));
     assert(update_version_newer("v1.2-rc1", "v1.1-rc54"));
+    assert(update_version_newer("v1.2.0", "v1.1-rc54"));
+    assert(update_version_newer("v1.2.0", "v1.1-rc57"));
+    assert(update_version_newer("v1.2.0", "v1.1.0"));
+    assert(update_version_newer("v1.2.0", "v1.2-rc1"));
+    assert(!update_version_newer("v1.2.0", "v1.2.0"));
+    assert(!update_version_newer("v1.2.0", "v1.2"));
+    assert(!update_version_newer("v1.2.0", "v1.3.0"));
     assert(update_version_newer("1.1.1", "1.1"));
     assert(!update_version_newer("1.1", "1.1.0"));
     assert(!update_version_newer("not-a-version", "v1.1-rc51"));
@@ -306,6 +313,28 @@ int main(void) {
     assert(!cJSON_IsTrue(get(view, "notice")));
     cJSON_Delete(view);
     put_text(version_file, "v1.1-rc51\n");
+
+    /* A stable 1.2 release is advertised to existing RC57 installations, and
+     * disappears as an update once that exact stable version is installed. */
+    put_text(version_file, "v1.1-rc57\n");
+    fake_response("{\"tag_name\":\"v1.2.0\",\"html_url\":"
+                  "\"https://github.com/bultza/zigma-spark-980-free/releases/tag/v1.2.0\","
+                  "\"draft\":false,\"prerelease\":false}");
+    view = update_manual_check();
+    cJSON_Delete(view);
+    wait_update();
+    view = update_view();
+    assert(!strcmp(str(view, "latest_version", ""), "v1.2.0"));
+    assert(cJSON_IsTrue(get(view, "update_available")));
+    assert(cJSON_IsTrue(get(view, "notice")));
+    assert(!strcmp(str(view, "release_url", ""),
+                   "https://github.com/bultza/zigma-spark-980-free/releases/tag/v1.2.0"));
+    cJSON_Delete(view);
+    put_text(version_file, "v1.2.0\n");
+    view = update_view();
+    assert(!cJSON_IsTrue(get(view, "update_available")));
+    assert(!cJSON_IsTrue(get(view, "notice")));
+    cJSON_Delete(view);
 
     /* Manual check when the transport is unavailable returns the view unchanged. */
     telegram_curl = NULL;

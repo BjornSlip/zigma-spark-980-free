@@ -68,6 +68,6 @@ async function startI18n(){
    }
   });
  }
- await loadScript('/nor.js');await loadScript('/app.js');
+ await loadScript('/nor.js');await loadScript('/app.js');await loadScript('/update.js');
 }
 startI18n().catch(error=>console.error(error));

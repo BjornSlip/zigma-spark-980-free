@@ -3,6 +3,7 @@
 /* Rebuildable projection over immutable private events. No IPC or cloud access. */
 #include <dirent.h>
 #include "mbedtls/sha256.h"
+#include "zigma_report_retention.h"
 
 static const cJSON *zs_get(const cJSON *o, const char *k) {
     return cJSON_GetObjectItemCaseSensitive(o, k);
@@ -166,7 +167,7 @@ static cJSON *zs_catalog(const char *dir) {
                 strlen(entry->d_name) != prefix + 69 ||
                 strcmp(entry->d_name + prefix + 64, ".json"))
                 continue;
-            if (++total > 128) {
+            if (++total > ZREPORT_EVENT_LIMIT) {
                 bad++;
                 break;
             }

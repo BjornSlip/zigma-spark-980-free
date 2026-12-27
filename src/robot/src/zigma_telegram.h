@@ -552,6 +552,7 @@ static bool tg_error_enqueue(const char *message, cJSON *status, time_t now) {
     return true;
 }
 
+#include "zigma_local_report_maps.h"
 #include "zigma_telegram_report.h"
 #include "zigma_telegram_control.h"
 
@@ -749,11 +750,12 @@ static bool tg_clean_report(cJSON *s, bool partial) {
         partial ? "Partial cleaning report · Returning to dock / charging; completion not confirmed"
                 : "Cleaning finished";
     if (stats)
-        snprintf(message, sizeof message, tg_phrase("%s\n%.1f %s · %.0f min · Battery %d%%"), tg_phrase(title),
-                 area * (feet ? 10.7639104 : 1), feet ? "ft²" : "m²", seconds / 60,
-                 num(s, "battery_level", 0));
+        snprintf(message, sizeof message, tg_phrase("%s\n%.1f %s · %.0f min · Battery %d%%"),
+                 tg_phrase(title), area * (feet ? 10.7639104 : 1), feet ? "ft²" : "m²",
+                 seconds / 60, num(s, "battery_level", 0));
     else
-        snprintf(message, sizeof message, "%s\n%s", tg_phrase(title), tg_phrase("Statistics unavailable"));
+        snprintf(message, sizeof message, "%s\n%s", tg_phrase(title),
+                 tg_phrase("Statistics unavailable"));
     if (tg_enqueue(message, tg_session)) {
         int last = cJSON_GetArraySize(tg_queue) - 1;
         cJSON *job = cJSON_GetArrayItem(tg_queue, last);
@@ -869,9 +871,12 @@ static void tg_observe(cJSON *s, time_t now) {
     if (error >= 0)
         tg_error = error;
     if (finish > tg_last_finish && finish >= tg_since && finish <= now && !reset_waiting()) {
-        if (!tg_finish_already_reported(s, finish) && !tg_clean_report(s, false)) {
-            tg_session_checkpoint();
-            return;
+        if (!tg_finish_already_reported(s, finish)) {
+            int upgraded = tg_upgrade_partial(s, finish);
+            if (upgraded < 0 || (!upgraded && !tg_clean_report(s, false))) {
+                tg_session_checkpoint();
+                return;
+            }
         }
         tg_wait_clean_exit = clean;
         tg_session_reported = true;

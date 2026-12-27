@@ -227,9 +227,11 @@ static cJSON *stamp(void) {
 
 static void session_projection(void) {
     if (data_dir) {
-        cJSON *o = zs_catalog(data_dir), *old = zs_load(data_dir, "sessions.json", 262144);
-        if (!o || (!cJSON_Compare(o, old, 1) && !durable_write("sessions.json", o)))
-            io_failed = true;
+        cJSON *o = zs_catalog(data_dir), *old = zs_load(data_dir, "sessions.json", 2 * 1024 * 1024);
+        if (!o || (!cJSON_Compare(o, old, 1) && !durable_write("sessions.json", o))) {
+            store_state = "io_error";
+            store_status();
+        }
         cJSON_Delete(old);
         cJSON_Delete(o);
     }
@@ -641,6 +643,8 @@ static void health(const char *phase) {
     cJSON_AddNumberToObject(o, "unhandled", unknown);
     cJSON_AddNumberToObject(o, "records", history_count);
     cJSON_AddStringToObject(o, "last_kind", last_kind);
+    if (data_dir)
+        cJSON_AddItemToObject(o, "storage", store_health());
     cJSON *counts = cJSON_AddObjectToObject(o, "message_types");
     for (unsigned i = 1; i < 18; i++)
         if (types[i]) {
@@ -910,8 +914,15 @@ int main(int argc, char **argv) {
         return 1;
     }
     bool failed = false;
-    long long last_health = 0;
+    long long last_health = 0, last_maintenance = monotonic_ms();
     while (!stop_requested && selected()) {
+        if (monotonic_ms() - last_maintenance >= 3600000) {
+            unsigned long before = store_revision;
+            store_maintenance(time(NULL));
+            if (before != store_revision)
+                session_projection();
+            last_maintenance = monotonic_ms();
+        }
         if (monotonic_ms() - last_health >= 1000) {
             int owner = rival();
             if (owner != 0) {

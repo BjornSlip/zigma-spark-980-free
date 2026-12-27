@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import re
 import runpy
 import shutil
@@ -24,8 +25,58 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def write_update_manifest(root, label, components=None):
+    """Describe package-owned runtime files; never include device state or boot migrations."""
+    files = []
+
+    def add(source, destination, mode, requires=None):
+        path = root / source
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f'Missing regular update input: {source}')
+        row = {'source': source, 'destination': destination, 'mode': mode}
+        if requires:
+            row['requires'] = requires
+        files.append(row)
+
+    for name in (*ARM_OUTPUTS, 'zigma-curl-arm'):
+        destination = 'bin/zigmactl' if name == 'zigmactl' else 'runtime/' + name
+        add('robot/build/' + name, destination, '0700',
+            'telegram' if name == 'zigma-curl-arm' else None)
+    for name in ('zigma-mode', 'zigma-mode-backend', 'zigma-free-service',
+                 'zigma-cron', 'zigma-settings', 'zigma-time-sync'):
+        destination = 'bin/' if name == 'zigma-time-sync' else 'runtime/'
+        add('robot/src/' + name, destination + name, '0700')
+    add('robot/activate.sh', 'runtime/activate', '0700')
+    add('robot/src/firmware-profile.sh', 'runtime/firmware-profile.sh', '0644')
+    add('robot/build/telegram-ca.pem', 'runtime/telegram-ca.pem', '0644', 'telegram')
+    add('robot/build/telegram-licenses.txt', 'runtime/licenses/transport.txt', '0644', 'telegram')
+    for path in sorted((root / 'web/src').iterdir()):
+        add('web/src/' + path.name, 'web/' + path.name, '0644')
+
+    catalog = json.loads((root / 'computer/known-firmware.json').read_text())
+    profiles = set(catalog['variants'])
+    for variant in catalog['variants'].values():
+        profiles.update(component['name'] for component in variant.get('component_profiles', []))
+    manifest = {
+        'format_version': 1,
+        'project': 'zigma-free',
+        'version': label,
+        'compatible_profiles': sorted(profiles),
+        'checksums': 'SHA256SUMS',
+        'destination_roots': {'runtime': '/root/zigma-free',
+                              'web': '/root/zigma-free/src', 'bin': '/root/bin'},
+        'files': sorted(files, key=lambda row: row['destination']),
+        'components': components or [],
+        'remove': [],
+    }
+    (root / 'update-manifest.json').write_text(
+        json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+
+
 def stage_package(root, label="dev"):
     subprocess.run([sys.executable, str(REPO / 'src/web/generate-api-docs.py'), '--check'],
+                   check=True)
+    subprocess.run([sys.executable, str(REPO / 'src/robot/tools/generate-update-scripts.py'), '--check'],
                    check=True)
     def copy(source, destination):
         if not source.is_file() or source.is_symlink():
@@ -91,7 +142,7 @@ def stage_package(root, label="dev"):
         relative = Path('vendor') / name / 'LICENSE'
         copy(robot / relative, Path('robot') / relative)
     copy(robot / 'versions.json', 'robot/versions.json')
-    for name in ('app.js', 'favicon.svg', 'index.html', 'api.html', 'api.css', 'openapi.json', 'nor.js', 'style.css', 'i18n.js', 'lang-sources.json', 'lang-en.json', 'lang-de.json', 'lang-es.json', 'lang-ru.json', 'credits.json'):
+    for name in ('app.js', 'update.js', 'favicon.svg', 'index.html', 'api.html', 'api.css', 'openapi.json', 'nor.js', 'style.css', 'i18n.js', 'lang-sources.json', 'lang-en.json', 'lang-de.json', 'lang-es.json', 'lang-ru.json', 'credits.json'):
         copy(REPO / 'src/web' / name, Path('web/src') / name)
 
     copy(REPO / 'LICENSE', 'LICENSE')
@@ -125,6 +176,8 @@ def stage_package(root, label="dev"):
     installer = runpy.run_path(str(root / 'computer/installer.py'))
     installer['build']('full', 'ecdsa-sha2-nistp256 fixture', 'http://192.0.2.1:8000',
                        'Vacuum', telegram=True)
+    incoming = installer['files_for']('full', telegram=True)
+    write_update_manifest(root, label, json.loads(incoming['stack/release.json'][0])['items'])
     files = sorted(path for path in root.rglob('*') if path.is_file())
     (root / 'SHA256SUMS').write_text(''.join(
         f'{sha256(path)}  {path.relative_to(root).as_posix()}\n' for path in files

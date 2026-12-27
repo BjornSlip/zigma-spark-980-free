@@ -88,9 +88,59 @@ The pages are labelled in the interface. Here's what you'll find on each one.
 - **My robot** shows the current status, cleaning controls, and map views. [Desktop screenshot](images/zigma-free-dashboard-desktop.png) · [Mobile screenshot](images/zigma-free-dashboard-mobile.png)
 - **Saved maps** lets you view robot maps and manage master copies. [Desktop screenshot](images/zigma-free-saved-maps-desktop.png) · [Mobile screenshot](images/zigma-free-saved-maps-mobile.png)
 - **Schedules** lets you set weekly cleaning routines. [Desktop screenshot](images/zigma-free-schedules-desktop.png) · [Mobile screenshot](images/zigma-free-schedules-mobile.png)
+
+For agent-executed schedules, changing the time, weekdays, action or its parameters resets that schedule's once-per-day attempt guard. Renaming it keeps the guard. If cron calls a schedule outside its due minute or after it was already attempted that day, the reason appears on the schedule card and in Activity. A bounded diagnostic log is kept privately at `/root/zigma-free/data/scheduler.log` (with one rotated `.1` file); it records timestamps, schedule IDs and result codes, not command output or credentials. Direct cron commands run without agent feedback.
 - **Activity** shows recent events and cleaning reports. [Desktop screenshot](images/zigma-free-activity-desktop.png) · [Mobile screenshot](images/zigma-free-activity-mobile.png)
 - **Settings** covers the robot's name, time, audio, SSH keys, web password, and Telegram. [Desktop screenshot](images/zigma-free-settings-desktop.png) · [Mobile screenshot](images/zigma-free-settings-mobile.png)
 - **About** shows a Software versions table with the Zigma Free version and the `app_server` and `app.afw` values recorded in `/root/app_server/version`. It also links to the API documentation on the robot and lists installed components.
+
+### Cleaning history retention
+
+Activity presents overlapping reports for the same map as one cleaning report.
+Shared entries keep the usual color and have no source suffix; native-only entries
+use a darker shade and `by zigma`, while local-only entries use a soft orange shade
+and `by zigma-free`. Intervals are compared after timezone normalization. Unknown
+timezones or conflicting map identities remain separate. Legacy local reports
+without map IDs are joined only when their overlapping native candidates agree on
+one map. Disjoint intervals stay separate; cumulative statistics are never added.
+Conflicting completion signals remain indicated in the combined entry.
+
+Each new local summary attempts to capture a compact JSON floor grid and recorded
+route, independently of Telegram's PNG setting. Activity prefers a valid native
+map and falls back to this local snapshot when needed. Local snapshots use
+`data/report-maps/`, expire after 365 days and have a separate 1 MiB budget with
+oldest-map eviction and a 1 MiB filesystem free-space reserve. Recent summary
+metadata is preserved if a map cannot be stored. Native retention remains at 2 MiB.
+Original reports remain available as evidence even when Activity groups them.
+This does not reconstruct missing maps for earlier cleanings.
+
+When a matching completion signal follows a local partial report, the existing
+local summary is updated to finished, retaining its original image and session.
+Matching requires a nearby finish with consistent area and duration and no newly
+observed cleaning session. If completion notifications are enabled, a follow-up
+completion message is queued; an already sent Telegram message is not edited.
+Later continuations and ambiguous reports remain separate. This does not rebuild
+old history from native reports or guarantee that the firmware emits a completion
+signal the observer can detect.
+
+Native cleaning reports and local summaries expire 365 days after receipt or creation.
+Maintenance runs at startup, hourly, and when adding reports. A valid system clock is
+required for age-based expiration; unknown timestamps and future dates are not expired.
+
+The native event archive has a 2 MiB budget. When a new report needs space, Zigma removes
+the oldest historical maps first and keeps their recent summaries. The saved navigation
+maps in `/root/hoslam/` and master-map library are separate and are never removed by
+report retention. Removing a historical map does not recover maps that failed to save
+before this policy was installed.
+
+The previous 128-event ceiling is replaced by an 8,192-event safety bound, and local
+summaries no longer have a 256-entry ceiling. Local summaries have a separate 512 KiB
+budget. If summaries alone exhaust a budget, or storage cannot be written, existing
+recent summaries are preserved and new archival may be refused. Live feedback reception
+continues. Native storage usage, removed-map and expired-event counts, and rejection
+counts are available in `/tmp/zigma-core/health.json` under `storage`; diagnostics also
+persist in `data/core-records/storage-status.json`. Local-history write failures appear
+in the agent log. Export important history before upgrading or deleting reports.
 
 ## Telegram
 

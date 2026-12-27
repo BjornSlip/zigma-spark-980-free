@@ -74,7 +74,7 @@
 </section>
 <section class="operation" id="get-api-sessions"><h3><span class="method get">GET</span> <code>/api/sessions</code></h3>
 <p class="summary">List cleaning reports</p>
-<p>Lists cleaning sessions retained on the robot; maps may be unavailable.</p>
+<p>Lists retained cleaning reports. Local and native reports with overlapping normalized intervals and a compatible map identity are presented as one entry; non-overlapping reports remain separate. Legacy local map identity is inferred only when overlapping native candidates agree. Sources are combined_report, local_report, or native_report. Original evidence is retained, statistics are selected rather than added, and completion disagreements remain visible.</p>
 <h4>Responses</h4><ul>
 <li><code>200</code> List cleaning reports.</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
@@ -85,7 +85,7 @@
 </section>
 <section class="operation" id="get-api-sessions--id"><h3><span class="method get">GET</span> <code>/api/sessions/{id}</code></h3>
 <p class="summary">Read a cleaning report</p>
-<p>The report ID is a 64-digit hexadecimal identifier.</p>
+<p>The report ID is a 64-digit hexadecimal identifier. Original member IDs continue to resolve to their grouped report.</p>
 <h4>Parameters</h4>
 <p><code>id</code> (path): 64 hexadecimal characters.</p>
 <h4>Responses</h4><ul>
@@ -99,7 +99,7 @@
 </section>
 <section class="operation" id="get-api-sessions--id--map"><h3><span class="method get">GET</span> <code>/api/sessions/{id}/map</code></h3>
 <p class="summary">Read a report map</p>
-<p>Historical map for the specified cleaning report when unambiguously decodable.</p>
+<p>Returns a historical floor grid and recorded route. A valid native map is preferred; if unavailable or undecodable, an associated local JSON snapshot is used. Local snapshots are captured at report creation and retained separately within a bounded budget. This is not a live robot position.</p>
 <h4>Parameters</h4>
 <p><code>id</code> (path): 64 hexadecimal characters.</p>
 <h4>Responses</h4><ul>
@@ -627,7 +627,7 @@
 <li><code>403</code> Host or Origin not allowed.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>songs</code></td><td>array of string</td><td>No</td><td></td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>songs</code></td><td>array of string</td><td>No</td><td></td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
 </section>
 <section class="operation" id="put-api-schedules"><h3><span class="method put">PUT</span> <code>/api/schedules</code></h3>
 <p class="summary">Replace weekly schedules</p>
@@ -635,7 +635,7 @@
 <h4>Parameters</h4>
 <p><code>X-Zigma-Request</code> (header): Set to 1 for every write request.</p>
 <h4>JSON request</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>Yes</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>Yes</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr></tbody></table></div>
 <pre><code>{
   &quot;items&quot;: []
 }</code></pre>
@@ -646,7 +646,7 @@
 <li><code>400</code> Invalid schedule or unsupported action.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
 </section>
 <section class="operation" id="post-api-schedules--id--run"><h3><span class="method post">POST</span> <code>/api/schedules/{id}/run</code></h3>
 <p class="summary">Run a due schedule from cron</p>
@@ -866,6 +866,124 @@
 </ul>
 <h4>200 response fields</h4>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>installed_version</code></td><td>string</td><td>No</td><td>Installer version label, or null when unavailable.</td></tr><tr><td><code>enabled</code></td><td>boolean</td><td>No</td><td>Whether automatic daily checks are enabled.</td></tr><tr><td><code>available</code></td><td>boolean</td><td>No</td><td>Whether the bundled HTTPS transport and CA bundle are present.</td></tr><tr><td><code>checking</code></td><td>boolean</td><td>No</td><td>Whether a background check is running.</td></tr><tr><td><code>last_checked</code></td><td>number</td><td>No</td><td>Unix timestamp of the last attempt, or 0 before the first check.</td></tr><tr><td><code>manual</code></td><td>boolean</td><td>No</td><td>Whether a manual result may show its notice while automatic checks are off.</td></tr><tr><td><code>latest_version</code></td><td>string</td><td>No</td><td>Tag name of the last known release, or null.</td></tr><tr><td><code>release_url</code></td><td>string</td><td>No</td><td>Trusted GitHub releases page for latest_version, or null.</td></tr><tr><td><code>update_available</code></td><td>boolean</td><td>No</td><td>Whether the last known release is newer than installed_version.</td></tr><tr><td><code>notice</code></td><td>boolean</td><td>No</td><td>Whether the UI should show the update notice.</td></tr><tr><td><code>error</code></td><td>string</td><td>No</td><td>Empty, or unavailable, network, invalid_response, or start_failed for the last attempt.</td></tr><tr><td><code>last_success</code></td><td>number</td><td>No</td><td>Unix timestamp of the last successful GitHub check, or 0 before the first success. Retained after failed attempts.</td></tr></tbody></table></div>
+</section>
+<section class="operation" id="get-api-update-upload"><h3><span class="method get">GET</span> <code>/api/update/upload</code></h3>
+<p class="summary">Read upload and installation status</p>
+<p>Returns the latest private /tmp session, including terminal failure or success and log availability. Poll after install, including after the web agent restarts. A robot reboot clears /tmp and its logs.</p>
+<h4>Responses</h4><ul>
+<li><code>200</code> Current transfer or installation state.</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+<li><code>409</code> Another installation is active, the session is stale or the robot is not idle.</li>
+</ul>
+<h4>200 response fields</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>phase</code></td><td>none / uploading / preparing / installing / success / failed / incompatible / unhealthy / rolled-back / rollback-failed / cancelled</td><td>Yes</td><td></td></tr><tr><td><code>id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>version</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>log_available</code></td><td>boolean</td><td>No</td><td></td></tr><tr><td><code>log_path</code></td><td>string</td><td>No</td><td>Installer log path in the private /tmp staging directory.</td></tr><tr><td><code>files</code></td><td>array of object</td><td>No</td><td>Present in the start response. Transfer in this order; optional transport entries can be omitted by the robot.</td></tr><tr><td><code>files[].source</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].size</code></td><td>integer</td><td>No</td><td></td></tr><tr><td><code>files[].sha256</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].unchanged</code></td><td>boolean</td><td>No</td><td>Already matches the installed bytes: skip sending this entry. The robot rechecks it before accepting the installation.</td></tr></tbody></table></div>
+</section>
+<section class="operation" id="get-api-update-log"><h3><span class="method get">GET</span> <code>/api/update/log</code></h3>
+<p class="summary">Read the installer log</p>
+<p>Returns up to 1 MiB of plain text from the latest session, on success and failure. Requires the same Bearer password as the other robot APIs. No passwords or tokens are written to this log.</p>
+<h4>Responses</h4><ul>
+<li><code>200</code> Installer log.</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+<li><code>409</code> Another installation is active, the session is stale or the robot is not idle.</li>
+</ul>
+</section>
+<section class="operation" id="post-api-update-upload-start"><h3><span class="method post">POST</span> <code>/api/update/upload/start</code></h3>
+<p class="summary">Start an update upload</p>
+<p>Validates unsigned format-1 metadata and the installed firmware profile, creates a private /tmp/zigma-upgrade.* session and returns the ordered files to transfer. The browser decodes the ZIP locally; PC installer files are not uploaded. Alternatively, failure records a client-side ZIP rejection in a downloadable log. Does not modify installed files. Allows up to 48 MiB of selected runtime content and 64 files; unknown destinations, requirements and deletion requests are refused. A missing installer-firmware record is accepted as legacy metadata; unreadable, empty or nonmatching existing records are refused. Actual firmware hashes and the detected profile are checked before any installed file changes.</p>
+<h4>Parameters</h4>
+<p><code>X-Zigma-Request</code> (header): Required for write requests.</p>
+<h4>JSON request</h4>
+<h5><code>Request</code></h5>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>manifest</code></td><td>string</td><td>Yes</td><td>Exact UTF-8 update-manifest.json bytes decoded as text.</td></tr><tr><td><code>checksums</code></td><td>string</td><td>Yes</td><td>Exact SHA256SUMS text; must include the manifest and every listed source.</td></tr><tr><td><code>sizes</code></td><td>object</td><td>Yes</td><td>Uncompressed byte length of each manifest source.</td></tr></tbody></table></div>
+<pre><code>{
+  &quot;manifest&quot;: &quot;{}&quot;,
+  &quot;checksums&quot;: &quot;0000000000000000000000000000000000000000000000000000000000000000  update-manifest.json\n&quot;,
+  &quot;sizes&quot;: {
+    &quot;web/src/app.js&quot;: 7
+  }
+}</code></pre>
+<h5><code>Request</code></h5>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>failure</code></td><td>update_zip / update_manifest / update_checksum / update_browser</td><td>Yes</td><td></td></tr></tbody></table></div>
+<pre><code>{
+  &quot;failure&quot;: &quot;update_zip&quot;
+}</code></pre>
+<pre><code>{
+  &quot;failure&quot;: &quot;update_zip&quot;
+}</code></pre>
+<h4>Responses</h4><ul>
+<li><code>200</code> Current transfer or installation state.</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+<li><code>409</code> Another installation is active, the session is stale or the robot is not idle.</li>
+<li><code>400</code> Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix.</li>
+</ul>
+<h4>200 response fields</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>phase</code></td><td>none / uploading / preparing / installing / success / failed / incompatible / unhealthy / rolled-back / rollback-failed / cancelled</td><td>Yes</td><td></td></tr><tr><td><code>id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>version</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>log_available</code></td><td>boolean</td><td>No</td><td></td></tr><tr><td><code>log_path</code></td><td>string</td><td>No</td><td>Installer log path in the private /tmp staging directory.</td></tr><tr><td><code>files</code></td><td>array of object</td><td>No</td><td>Present in the start response. Transfer in this order; optional transport entries can be omitted by the robot.</td></tr><tr><td><code>files[].source</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].size</code></td><td>integer</td><td>No</td><td></td></tr><tr><td><code>files[].sha256</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].unchanged</code></td><td>boolean</td><td>No</td><td>Already matches the installed bytes: skip sending this entry. The robot rechecks it before accepting the installation.</td></tr></tbody></table></div>
+</section>
+<section class="operation" id="post-api-update-upload-chunk"><h3><span class="method post">POST</span> <code>/api/update/upload/chunk</code></h3>
+<p class="summary">Send a runtime file fragment</p>
+<p>Append at the declared byte offset of the indexed source. An identical already-written fragment can be retried after a lost response. Every completed file is rehashed before installation.</p>
+<h4>Parameters</h4>
+<p><code>X-Zigma-Request</code> (header): Required for write requests.</p>
+<h4>JSON request</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>Yes</td><td>Session id returned by start.</td></tr><tr><td><code>index</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>offset</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>data</code></td><td>string</td><td>Yes</td><td>At most 6144 bytes encoded as lowercase hexadecimal.</td></tr></tbody></table></div>
+<pre><code>{
+  &quot;id&quot;: &quot;abc123&quot;,
+  &quot;index&quot;: 0,
+  &quot;offset&quot;: 0,
+  &quot;data&quot;: &quot;7061796c6f6164&quot;
+}</code></pre>
+<h4>Responses</h4><ul>
+<li><code>200</code> Current transfer or installation state.</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+<li><code>409</code> Another installation is active, the session is stale or the robot is not idle.</li>
+<li><code>400</code> Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix.</li>
+</ul>
+<h4>200 response fields</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>offset</code></td><td>integer</td><td>Yes</td><td>End offset of the accepted fragment.</td></tr></tbody></table></div>
+</section>
+<section class="operation" id="post-api-update-upload-install"><h3><span class="method post">POST</span> <code>/api/update/upload/install</code></h3>
+<p class="summary">Install the received update</p>
+<p>Starts independent verification and backup preparation, then uses the existing detached transaction with its 240-second acceptance/rollback window. Checks firmware, file hashes, service health, web API and idle robot state before accepting. Only changed managed files are replaced; maps, credentials and settings remain outside the transaction. Logs and backups are in /tmp, so power must be maintained; no automatic reboot occurs. The profile detected by the trusted firmware hash check must exactly match a compatible_profiles entry, including for legacy installations without an installer-firmware record.</p>
+<h4>Parameters</h4>
+<p><code>X-Zigma-Request</code> (header): Required for write requests.</p>
+<h4>JSON request</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>Yes</td><td>Session id returned by start.</td></tr></tbody></table></div>
+<pre><code>{
+  &quot;id&quot;: &quot;abc123&quot;
+}</code></pre>
+<h4>Responses</h4><ul>
+<li><code>200</code> Current transfer or installation state.</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+<li><code>409</code> Another installation is active, the session is stale or the robot is not idle.</li>
+<li><code>400</code> Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix.</li>
+</ul>
+<h4>200 response fields</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>phase</code></td><td>none / uploading / preparing / installing / success / failed / incompatible / unhealthy / rolled-back / rollback-failed / cancelled</td><td>Yes</td><td></td></tr><tr><td><code>id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>version</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>log_available</code></td><td>boolean</td><td>No</td><td></td></tr><tr><td><code>log_path</code></td><td>string</td><td>No</td><td>Installer log path in the private /tmp staging directory.</td></tr><tr><td><code>files</code></td><td>array of object</td><td>No</td><td>Present in the start response. Transfer in this order; optional transport entries can be omitted by the robot.</td></tr><tr><td><code>files[].source</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].size</code></td><td>integer</td><td>No</td><td></td></tr><tr><td><code>files[].sha256</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].unchanged</code></td><td>boolean</td><td>No</td><td>Already matches the installed bytes: skip sending this entry. The robot rechecks it before accepting the installation.</td></tr></tbody></table></div>
+</section>
+<section class="operation" id="post-api-update-upload-cancel"><h3><span class="method post">POST</span> <code>/api/update/upload/cancel</code></h3>
+<p class="summary">Cancel an unfinished upload</p>
+<p>Cancels only the receiving phase and releases its received content. Preserves its installer log. An installation already preparing or running cannot be cancelled through this endpoint.</p>
+<h4>Parameters</h4>
+<p><code>X-Zigma-Request</code> (header): Required for write requests.</p>
+<h4>JSON request</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>Yes</td><td>Session id returned by start.</td></tr></tbody></table></div>
+<pre><code>{
+  &quot;id&quot;: &quot;abc123&quot;
+}</code></pre>
+<h4>Responses</h4><ul>
+<li><code>200</code> Current transfer or installation state.</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+<li><code>409</code> Another installation is active, the session is stale or the robot is not idle.</li>
+<li><code>400</code> Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix.</li>
+</ul>
+<h4>200 response fields</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>phase</code></td><td>none / uploading / preparing / installing / success / failed / incompatible / unhealthy / rolled-back / rollback-failed / cancelled</td><td>Yes</td><td></td></tr><tr><td><code>id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>version</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>log_available</code></td><td>boolean</td><td>No</td><td></td></tr><tr><td><code>log_path</code></td><td>string</td><td>No</td><td>Installer log path in the private /tmp staging directory.</td></tr><tr><td><code>files</code></td><td>array of object</td><td>No</td><td>Present in the start response. Transfer in this order; optional transport entries can be omitted by the robot.</td></tr><tr><td><code>files[].source</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].size</code></td><td>integer</td><td>No</td><td></td></tr><tr><td><code>files[].sha256</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>files[].unchanged</code></td><td>boolean</td><td>No</td><td>Already matches the installed bytes: skip sending this entry. The robot rechecks it before accepting the installation.</td></tr></tbody></table></div>
 </section>
 <h2 id="tag-voices">Voices</h2>
 <section class="operation" id="get-api-voices"><h3><span class="method get">GET</span> <code>/api/voices</code></h3>

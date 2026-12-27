@@ -40,6 +40,11 @@ $(ARM_BINARIES) $(OUTPUT)/zigma-nor-backup-arm: $(HEADERS) src/zigma_versions_ge
 src/zigma_versions_generated.h: versions.json tools/generate-version-catalog.py
 	python3 tools/generate-version-catalog.py
 
+src/zigma_update_scripts_generated.h: tools/generate-update-scripts.py ../../installer/computer/upgrade.py ../../installer/computer/installer.py ../../installer/computer/upgrade-transaction.sh ../../installer/computer/known-firmware.json ../../installer/robot/src/zigma-web-update
+	python3 tools/generate-update-scripts.py
+
+$(OUTPUT)/free-zigma-agent-arm: src/zigma_update_scripts_generated.h
+
 .PHONY: transport
 transport: $(SDK)/.ready
 	sh telegram/build-transport.sh $(OUTPUT)/transport "$(ARM_PREFIX)"
@@ -133,6 +138,24 @@ test-report-history:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_report_history.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-report-history
 	build/tests/test-report-history
 
+.PHONY: test-core-retention
+test-core-retention:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_core_retention.c src/zigma_local_ipc.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-core-retention
+	build/tests/test-core-retention
+
+.PHONY: test-partial-completion
+test-partial-completion:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_partial_completion.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-partial-completion
+	build/tests/test-partial-completion
+
+.PHONY: test-history-maps
+test-history-maps:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_history_maps.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-history-maps
+	build/tests/test-history-maps
+
 .PHONY: test-wake
 test-wake:
 	mkdir -p build/tests
@@ -187,6 +210,12 @@ test-update:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_update.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-update
 	build/tests/test-update
 
+.PHONY: test-web-update
+test-web-update: src/zigma_update_scripts_generated.h
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_web_update.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-web-update
+	build/tests/test-web-update
+
 .PHONY: test-telegram-language
 test-telegram-language:
 	mkdir -p build/tests
@@ -222,6 +251,12 @@ test-schedule-dock:
 	mkdir -p build/tests
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_schedule_dock.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-schedule-dock
 	build/tests/test-schedule-dock
+
+.PHONY: test-schedule-feedback
+test-schedule-feedback:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_schedule_feedback.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-schedule-feedback
+	build/tests/test-schedule-feedback
 
 .PHONY: test-xstyle-issue16
 test-xstyle-issue16:

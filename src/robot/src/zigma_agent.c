@@ -49,6 +49,7 @@ static volatile sig_atomic_t running = 1;
 static cJSON *state;
 static time_t action_at;
 static char activity[32] = "charging";
+static bool wu_installing(void);
 
 static void fatal(const char *s) {
     perror(s);
@@ -182,6 +183,53 @@ static void event(const char *kind, const char *message) {
     cJSON_InsertItemInArray(events, 0, e);
     while (cJSON_GetArraySize(events) > 80)
         cJSON_DeleteItemFromArray(events, 80);
+}
+
+/* Small local diagnostic for cron runs, including failures before the web
+ * agent can answer. Never log the token, request body or command output. */
+static void schedule_log(int id, int http_status, const char *reason) {
+    char log_path[1024], old_path[1030], lock_path[1030], line[256], stamp[40];
+    path(log_path, sizeof log_path, "scheduler.log");
+    if (snprintf(old_path, sizeof old_path, "%s.1", log_path) >= (int)sizeof old_path ||
+        snprintf(lock_path, sizeof lock_path, "%s.lock", log_path) >= (int)sizeof lock_path)
+        return;
+    int lock = open(lock_path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    struct stat st;
+    if (lock < 0)
+        return;
+    if (fstat(lock, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+        st.st_nlink != 1 || flock(lock, LOCK_EX | LOCK_NB)) {
+        close(lock);
+        return;
+    }
+    time_t now = time(NULL);
+    struct tm local;
+    localtime_r(&now, &local);
+    strftime(stamp, sizeof stamp, "%Y-%m-%dT%H:%M:%S%z", &local);
+    char code[81];
+    size_t i = 0;
+    for (; reason && reason[i] && i < sizeof code - 1; i++)
+        code[i] = isalnum((unsigned char)reason[i]) || reason[i] == '_' ? reason[i] : '_';
+    code[i] = 0;
+    int n = snprintf(line, sizeof line, "%s schedule=%d http=%d reason=%s\n", stamp, id,
+                     http_status, code);
+    int fd = open(log_path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+        st.st_nlink == 1 && n > 0 && n < (int)sizeof line) {
+        if (st.st_size + n > 65536) {
+            close(fd);
+            fd = -1;
+            if (!rename(log_path, old_path))
+                fd = open(log_path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+        }
+        if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+            st.st_nlink == 1 && write(fd, line, (size_t)n) == n)
+            fsync(fd);
+    }
+    if (fd >= 0)
+        close(fd);
+    flock(lock, LOCK_UN);
+    close(lock);
 }
 
 static bool safe_path(const char *s) {
@@ -360,8 +408,47 @@ static cJSON *cron_health(bool ensure) {
 static bool direct_control(cJSON *job) {
     const char *action = str(job, "action", "clean");
     return strcmp(mode, "demo") && control_bin &&
-           (!strcmp(action, "reboot") || !strcmp(action, "clean") ||
-            !strcmp(action, "dock") || schedule_extra(job));
+           (!strcmp(action, "reboot") || !strcmp(action, "clean") || !strcmp(action, "dock") ||
+            schedule_extra(job));
+}
+
+/* A label edit keeps the day's duplicate guard. A changed execution gets a
+ * new chance at its new due time, including when that time is later today. */
+static bool same_schedule_execution(cJSON *a, cJSON *b) {
+    const char *action = str(a, "action", "clean");
+    if (strcmp(str(a, "time", ""), str(b, "time", "")) ||
+        strcmp(action, str(b, "action", "clean")))
+        return false;
+    for (int day = 0; day < 7; day++)
+        if (has_day(a, day) != has_day(b, day))
+            return false;
+    if (!strcmp(action, "clean"))
+        return fan_power(a) == fan_power(b);
+    if (!strcmp(action, "play_song"))
+        return !strcmp(str(a, "song", ""), str(b, "song", ""));
+    if (!strcmp(action, "custom_command"))
+        return !strcmp(str(a, "command", ""), str(b, "command", ""));
+    if (!strcmp(action, "restore_master"))
+        return !strcmp(str(a, "master_uid", ""), str(b, "master_uid", "")) &&
+               !strcmp(str(a, "master_revision", ""), str(b, "master_revision", ""));
+    return true;
+}
+
+static void carry_schedule_history(cJSON *jobs, cJSON *previous) {
+    cJSON *j, *before;
+    cJSON_ArrayForEach(j, jobs) cJSON_ArrayForEach(before, previous) {
+        if (num(j, "id", 0) != num(before, "id", 0) || !same_schedule_execution(j, before))
+            continue;
+        const char *keys[] = {"last_started_date", "last_result", "last_run_at",
+                              "last_state_check", "last_working_status", "last_report_fresh",
+                              "last_local_link_active", "last_observed_at", "last_rejected_at",
+                              "last_rejected_reason", NULL};
+        for (int i = 0; keys[i]; i++) {
+            cJSON *value = get(before, keys[i]);
+            if (value)
+                cJSON_AddItemToObject(j, keys[i], cJSON_Duplicate(value, 1));
+        }
+    }
 }
 
 static cJSON *validate_jobs(cJSON *input, char *error, size_t cap) {
@@ -819,8 +906,7 @@ static cJSON *status_json(void) {
     cJSON_AddNumberToObject(caps, "area_clean_max", area_clean_max(o));
     /* Only reviewed app/navigation pairs have this IPC contract. */
     cJSON_AddBoolToObject(caps, "rooms",
-                          !reset_waiting() && zones_bin && strcmp(mode, "demo") &&
-                              room_pair(o));
+                          !reset_waiting() && zones_bin && strcmp(mode, "demo") && room_pair(o));
     cJSON_AddBoolToObject(caps, "zone_restriction_classes",
                           strcmp(str(o, "app_server_profile", ""), "robojet-issue08") != 0 &&
                               strcmp(str(o, "app_server_profile", ""), "okami-issue15") != 0 &&
@@ -1424,6 +1510,10 @@ static bool issue_option(cJSON *body, char *err, size_t cap) {
 #include "zigma_rooms_api.h"
 
 static bool issue(const char *action, cJSON *body, char *err, size_t cap) {
+    if (wu_installing()) {
+        snprintf(err, cap, "update_busy");
+        return false;
+    }
     if (!strcmp(action, "setoption"))
         return issue_option(body, err, cap);
 
@@ -1812,7 +1902,8 @@ static cJSON *schedule_json(void) {
         setstr(j, "execution_method", direct ? "direct_control" : "agent");
         if (direct) {
             const char *keys[] = {"last_result", "last_started_date", "last_run_at",
-                                  "last_state_check", NULL};
+                                  "last_state_check", "last_rejected_at", "last_rejected_reason",
+                                  NULL};
             for (int i = 0; keys[i]; i++)
                 cJSON_DeleteItemFromObjectCaseSensitive(j, keys[i]);
             setstr(j, "execution_note",
@@ -2028,15 +2119,13 @@ static bool proxy_host(const char *host) {
     if (!*configured || !valid_proxy_host(configured))
         return false;
     size_t n = strlen(configured);
-    return (!strncasecmp(host, configured, n) &&
-            (!host[n] || !strcmp(host + n, ":443")));
+    return (!strncasecmp(host, configured, n) && (!host[n] || !strcmp(host + n, ":443")));
 }
 
 static bool allowed_origin(const char *host, const char *origin) {
     char expected[180];
     if (proxy_host(host))
-        snprintf(expected, sizeof(expected), "https://%s",
-                 str(state, "https_proxy_host", ""));
+        snprintf(expected, sizeof(expected), "https://%s", str(state, "https_proxy_host", ""));
     else
         snprintf(expected, sizeof(expected), "http://%s", host);
     return !strcmp(origin, expected);
@@ -2104,15 +2193,33 @@ static bool recent_local_link(cJSON *status) {
 
 static bool schedule_state_recent(cJSON *status, bool restoring, bool reboot,
                                   bool native_idle_verified) {
-    return cJSON_IsTrue(get(status, "fresh")) ||
-           (restoring && recent_local_link(status)) || (reboot && native_idle_verified);
+    return cJSON_IsTrue(get(status, "fresh")) || (restoring && recent_local_link(status)) ||
+           (reboot && native_idle_verified);
+}
+
+static void schedule_reject(int fd, cJSON *job, int id, int status, const char *reason,
+                            const char *message) {
+    schedule_log(id, status, reason);
+    if (job) {
+        setnum(job, "last_rejected_at", time(NULL));
+        setstr(job, "last_rejected_reason", reason);
+        char detail[200];
+        snprintf(detail, sizeof detail, "Schedule %d: %s", id, message);
+        event("schedule", detail);
+        save_state();
+    }
+    error_response(fd, status, message);
 }
 
 static void scheduled_run(int fd, int id) {
+    if (wu_installing()) {
+        schedule_reject(fd, NULL, id, 409, "update_busy", "update_busy");
+        return;
+    }
     cJSON *j = NULL, *v;
     cJSON_ArrayForEach(v, get(state, "schedules")) if (num(v, "id", 0) == id) j = v;
     if (!j) {
-        error_response(fd, 404, "Schedule not found");
+        schedule_reject(fd, NULL, id, 404, "not_found", "Schedule not found");
         return;
     }
     struct tm tm;
@@ -2123,30 +2230,37 @@ static void scheduled_run(int fd, int id) {
     strftime(date, sizeof(date), "%Y-%m-%d", &tm);
     if (!cJSON_IsTrue(get(j, "enabled")) || !has_day(j, tm.tm_wday) ||
         strcmp(hh, str(j, "time", ""))) {
-        error_response(fd, 409, "Schedule disabled or outside its due minute");
+        schedule_reject(fd, j, id, 409, "outside_due_minute",
+                        "Schedule disabled or outside its due minute");
         return;
     }
     if (!strcmp(str(j, "last_started_date", ""), date)) {
-        error_response(fd, 409, "This schedule has already been processed today");
+        schedule_reject(fd, j, id, 409, "already_processed_today",
+                        "This schedule has already been processed today");
         return;
     }
     if (now < num(j, "last_run_at", 0)) {
-        error_response(fd, 409, "Clock moved backwards; schedule not repeated");
+        schedule_reject(fd, j, id, 409, "clock_moved_backwards",
+                        "Clock moved backwards; schedule not repeated");
         return;
     }
     if (now < 1767225600) {
-        error_response(fd, 409, "Clock unconfirmed; schedule not executed");
+        schedule_reject(fd, j, id, 409, "clock_unconfirmed",
+                        "Clock unconfirmed; schedule not executed");
         return;
     }
     if (cron_dir && !cJSON_IsTrue(get(state, "cron_applied"))) {
-        error_response(fd, 409, "Crontab installation pending");
+        schedule_reject(fd, j, id, 409, "crontab_pending", "Crontab installation pending");
         return;
     }
     // Consume the local date before every attempt, including skips and failures.
+    cJSON_DeleteItemFromObjectCaseSensitive(j, "last_rejected_at");
+    cJSON_DeleteItemFromObjectCaseSensitive(j, "last_rejected_reason");
     setstr(j, "last_started_date", date);
     setnum(j, "last_run_at", now);
     setstr(j, "last_result", "attempt_recorded");
     if (!save_state()) {
+        schedule_log(id, 500, "record_failed");
         error_response(fd, 500, "Cannot record execution; no command sent");
         return;
     }
@@ -2188,12 +2302,12 @@ static void scheduled_run(int fd, int id) {
         event("schedule", message);
         cJSON_Delete(st);
         save_state();
+        schedule_log(id, 409, reason);
         error_response(fd, 409, reason);
         return;
     }
     if (restoring) {
-        setstr(j, "last_state_check",
-               fresh ? "fresh_report" : "cache_and_active_link");
+        setstr(j, "last_state_check", fresh ? "fresh_report" : "cache_and_active_link");
     } else if (reboot) {
         setstr(j, "last_state_check",
                native_idle_verified ? "native_idle_cache_and_active_link" : "fresh_idle_report");
@@ -2210,6 +2324,7 @@ static void scheduled_run(int fd, int id) {
             event("schedule",
                   "Scheduled master restore skipped: copy or native identity unavailable");
             save_state();
+            schedule_log(id, 409, "skipped_master_unavailable");
             error_response(fd, 409, "Scheduled master copy is unavailable or changed");
             return;
         }
@@ -2228,6 +2343,7 @@ static void scheduled_run(int fd, int id) {
                 cJSON_Delete(request);
                 setstr(j, "last_result", "failed_random_source");
                 save_state();
+                schedule_log(id, 500, "failed_random_source");
                 error_response(fd, 500, "Restore not sent: random source unavailable");
                 return;
             }
@@ -2238,6 +2354,8 @@ static void scheduled_run(int fd, int id) {
         setstr(j, "last_result",
                ok ? "restore_dispatched_awaiting_confirmation" : "restore_failed_or_uncertain");
         save_state();
+        schedule_log(id, ok ? 200 : 502,
+                     ok ? "restore_dispatched_awaiting_confirmation" : "restore_failed_or_uncertain");
         return;
     }
     char err[200] = {0};
@@ -2246,6 +2364,7 @@ static void scheduled_run(int fd, int id) {
         event("schedule", "Scheduled reboot dispatched through zigmactl (AM380 and Linux)");
         setstr(j, "last_result", "reboot_dispatch_recorded");
         if (!save_state()) {
+            schedule_log(id, 500, "reboot_record_failed");
             error_response(fd, 500, "Cannot record reboot; no command sent");
             return;
         }
@@ -2257,6 +2376,7 @@ static void scheduled_run(int fd, int id) {
     if (!ok)
         event("error", *err ? err : "Scheduled action failed or its result is uncertain; no retry");
     save_state();
+    schedule_log(id, ok ? 200 : 502, ok ? "dispatched" : "failed_or_uncertain");
     cJSON *o = cJSON_CreateObject();
     cJSON_AddBoolToObject(o, "accepted", ok);
     cJSON_AddStringToObject(o, "action", action);
@@ -2345,16 +2465,14 @@ static bool language_file(const char *name) {
 }
 
 static bool language_available(const char *code) {
-    if (strlen(code) != 2 || code[0] < 'a' || code[0] > 'z' || code[1] < 'a' ||
-        code[1] > 'z')
+    if (strlen(code) != 2 || code[0] < 'a' || code[0] > 'z' || code[1] < 'a' || code[1] > 'z')
         return false;
     char file[16], path[1024];
     snprintf(file, sizeof(file), "lang-%s.json", code);
     if (snprintf(path, sizeof(path), "%s/%s", web_dir, file) >= (int)sizeof(path))
         return false;
     struct stat st;
-    return !lstat(path, &st) && S_ISREG(st.st_mode) && st.st_size >= 0 &&
-           st.st_size <= 1024 * 1024;
+    return !lstat(path, &st) && S_ISREG(st.st_mode) && st.st_size >= 0 && st.st_size <= 1024 * 1024;
 }
 
 static bool settings_apply(cJSON *input, char *error, size_t cap) {
@@ -2395,10 +2513,11 @@ static bool settings_apply(cJSON *input, char *error, size_t cap) {
             }
         }
         if (changed)
-            event("settings", enabled ? "Automatic update checks enabled"
-                                      : "Automatic update checks disabled");
+            event("settings",
+                  enabled ? "Automatic update checks enabled" : "Automatic update checks disabled");
         if (!save_state()) {
-            snprintf(error, cap, "Update check setting could not be saved; refresh before retrying");
+            snprintf(error, cap,
+                     "Update check setting could not be saved; refresh before retrying");
             return false;
         }
         return true;
@@ -2429,9 +2548,9 @@ static bool settings_apply(cJSON *input, char *error, size_t cap) {
     }
 
     bool language = !strcmp(action, "language");
-    bool local = language || !strcmp(action, "area_unit"), option = !strcmp(action, "volume") ||
-                                                        !strcmp(action, "over_ridge") ||
-                                                        !strcmp(action, "continue_clean");
+    bool local = language || !strcmp(action, "area_unit"),
+         option = !strcmp(action, "volume") || !strcmp(action, "over_ridge") ||
+                  !strcmp(action, "continue_clean");
     if (strcmp(action, "name") && strcmp(action, "timezone") && strcmp(action, "ntp_server") &&
         strcmp(action, "ntp_sync") && !local && !option) {
         snprintf(error, cap, "Unknown setting; the clock uses automatic NTP");
@@ -3288,8 +3407,8 @@ static bool deleted_map_absent(cJSON *deletion, cJSON *catalog, const char *acti
         !strcmp(active, id))
         return false;
     cJSON *candidate;
-    cJSON_ArrayForEach(candidate, get(catalog, "items")) if (!strcmp(str(candidate, "id", ""), id))
-        return false;
+    cJSON_ArrayForEach(
+        candidate, get(catalog, "items")) if (!strcmp(str(candidate, "id", ""), id)) return false;
     return true;
 }
 
@@ -3506,9 +3625,22 @@ static void nor_download(int fd) {
 }
 
 #include "zigma_manual_web.h"
+#include "zigma_web_update.h"
 
 static void api(int fd, const char *method, const char *url, const char *body,
                 const char *request) {
+    if (!strcmp(method, "GET") && !strcmp(url, "/api/update/upload")) {
+        json_response(fd, 200, wu_status());
+        return;
+    }
+    if (!strcmp(method, "GET") && !strcmp(url, "/api/update/log")) {
+        wu_download_log(fd);
+        return;
+    }
+    if (wu_installing() && strcmp(method, "GET")) {
+        error_response(fd, 409, "update_busy");
+        return;
+    }
     if (!strcmp(method, "GET") && !strcmp(url, "/api/backup/nor")) {
         nor_download(fd);
         return;
@@ -3642,6 +3774,11 @@ static void api(int fd, const char *method, const char *url, const char *body,
     cJSON *input = strict_json(body);
     if (!input) {
         error_response(fd, 400, "Invalid JSON or duplicate keys");
+        return;
+    }
+    if (!strcmp(method, "POST") && !strncmp(url, "/api/update/upload/", 19)) {
+        wu_api(fd, url + 19, input);
+        cJSON_Delete(input);
         return;
     }
     if (!strcmp(method, "POST") && !strncmp(url, "/api/manual/", 12)) {
@@ -3788,15 +3925,7 @@ static void api(int fd, const char *method, const char *url, const char *body,
             error_response(fd, 400, err);
             return;
         }
-        // Carry duplicate-day guards across label/time edits; one execution per local date.
-        cJSON *j, *before;
-        cJSON_ArrayForEach(j, jobs) cJSON_ArrayForEach(
-            before, get(state, "schedules")) if (num(j, "id", 0) == num(before, "id", 0) &&
-                                                 get(before, "last_started_date")) {
-            setstr(j, "last_started_date", str(before, "last_started_date", ""));
-            setstr(j, "last_result", str(before, "last_result", ""));
-            setnum(j, "last_run_at", num(before, "last_run_at", 0));
-        }
+        carry_schedule_history(jobs, get(state, "schedules"));
         cJSON_ReplaceItemInObjectCaseSensitive(state, "schedules", jobs);
         setbool(state, "cron_applied", false);
         event("schedule", "Schedules saved");
@@ -3880,8 +4009,11 @@ static void handle(int fd) {
                 char *end;
                 length = strtol(len, &end, 10);
                 if (*end || length < 0 || length > 716800 ||
-                    (length > 16384 && strncmp(req, "PUT /api/voices HTTP/1.1\r\n",
-                                               strlen("PUT /api/voices HTTP/1.1\r\n")))) {
+                    (length > 16384 &&
+                     strncmp(req, "PUT /api/voices HTTP/1.1\r\n",
+                             strlen("PUT /api/voices HTTP/1.1\r\n")) &&
+                     strncmp(req, "POST /api/update/upload/start HTTP/1.1\r\n",
+                             strlen("POST /api/update/upload/start HTTP/1.1\r\n")))) {
                     error_response(fd, 413, "Request too large");
                     return;
                 }
@@ -3914,12 +4046,11 @@ static void handle(int fd) {
     /* Public documentation contains no robot data or credentials. A browser
      * navigation cannot attach the web app's sessionStorage Bearer header. */
     if (!strcmp(method, "GET") &&
-        (!strcmp(url, "/api") || !strcmp(url, "/api/") ||
-         !strcmp(url, "/api/openapi.json"))) {
+        (!strcmp(url, "/api") || !strcmp(url, "/api/") || !strcmp(url, "/api/openapi.json"))) {
         bool spec = !strcmp(url, "/api/openapi.json");
         char p[1024];
-        if (snprintf(p, sizeof(p), "%s/%s", web_dir,
-                     spec ? "openapi.json" : "api.html") >= (int)sizeof(p)) {
+        if (snprintf(p, sizeof(p), "%s/%s", web_dir, spec ? "openapi.json" : "api.html") >=
+            (int)sizeof(p)) {
             error_response(fd, 404, "Documentation unavailable");
             return;
         }
@@ -3928,8 +4059,8 @@ static void handle(int fd) {
             error_response(fd, 404, "Documentation unavailable");
             return;
         }
-        response(fd, 200, spec ? "application/json; charset=utf-8" :
-                            "text/html; charset=utf-8", document, strlen(document));
+        response(fd, 200, spec ? "application/json; charset=utf-8" : "text/html; charset=utf-8",
+                 document, strlen(document));
         free(document);
         return;
     }
@@ -3984,6 +4115,9 @@ static void handle(int fd) {
     } else if (!strcmp(url, "/app.js")) {
         file = "app.js";
         type = "text/javascript; charset=utf-8";
+    } else if (!strcmp(url, "/update.js")) {
+        file = "update.js";
+        type = "text/javascript; charset=utf-8";
     } else if (!strcmp(url, "/i18n.js")) {
         file = "i18n.js";
         type = "text/javascript; charset=utf-8";
@@ -4029,10 +4163,17 @@ static int cron_client(int id) {
     char p[1024];
     path(p, sizeof(p), "access.token");
     char *t = read_file(p, 128);
-    if (!t)
+    if (!t) {
+        schedule_log(id, 0, "access_token_unavailable");
         return 1;
+    }
     t[strcspn(t, "\r\n")] = 0;
     int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        free(t);
+        schedule_log(id, 0, "socket_unavailable");
+        return 1;
+    }
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((unsigned short)port)};
     inet_pton(AF_INET, bind_ip, &a.sin_addr);
     struct timeval timeout = {5, 0};
@@ -4040,6 +4181,7 @@ static int cron_client(int id) {
     if (connect(fd, (struct sockaddr *)&a, sizeof(a))) {
         free(t);
         close(fd);
+        schedule_log(id, 0, "agent_unreachable");
         return 1;
     }
     char req[1024];
@@ -4053,6 +4195,8 @@ static int cron_client(int id) {
     char res[128] = {0};
     ssize_t n = recv(fd, res, sizeof(res) - 1, 0);
     close(fd);
+    if (n <= 0)
+        schedule_log(id, 0, "response_missing_or_uncertain");
     if (n > 0 && strncmp(res, "HTTP/1.1 200", 12))
         fprintf(stderr, "Schedule dispatch: %.*s\n", (int)strcspn(res, "\r\n"), res);
     return n > 0 && !strncmp(res, "HTTP/1.1 200", 12) ? 0 : 1;
@@ -4066,6 +4210,8 @@ static void stop(int sig) {
 int zigma_nor_main(int argc, char **argv);
 
 int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--web-update-health"))
+        return wu_health(argv[2]);
     if (argc == 2 && !strcmp(argv[1], "--nor-stream")) {
         char *args[] = {argv[0], "--stream", NULL};
         return zigma_nor_main(2, args);
@@ -4323,12 +4469,14 @@ int main(int argc, char **argv) {
     printf("Zigma Free · %s · %s\nhttp://%s:%d\n", robot, mode, bind_ip, port);
     fflush(stdout);
     while (running) {
+        report_maintenance();
         manual_web_tick();
         if (nor_pid > 0 && waitpid(nor_pid, NULL, WNOHANG) == nor_pid)
             nor_pid = 0;
         if (!mw_pid)
             tg_tick();
         update_tick();
+        wu_reap();
         fd_set rd;
         FD_ZERO(&rd);
         FD_SET(listener, &rd);

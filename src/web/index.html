@@ -190,16 +190,33 @@ reboot - Restart the robot</textarea></label><button type="button" id="telegram-
         </section>
         </section>
         <section class="settings-card update-settings" aria-labelledby="update-settings-heading">
-          <h2 id="update-settings-heading" data-i18n="html.update_settings_heading">Zigma updates</h2>
+          <h2 id="update-settings-heading" data-i18n="html.update_settings_heading">Zigma Firmware Upgrade</h2>
           <form id="update-check-form">
-            <label class="option-row"><input type="checkbox" id="settings-update-check" checked><span><span data-i18n="html.update_check_label">Check for new versions on GitHub</span><small data-i18n="html.update_check_hint">The robot checks GitHub Releases at most once a day. Updates are never downloaded or installed automatically.</small></span></label>
-            <p class="settings-hint" data-i18n="html.update_check_disabled_note">When enabled, an update notice appears in the sidebar and on the About page. When disabled, automatic checks stop and the notice is hidden; Check now still runs a one-time check.</p>
+            <label class="option-row"><input type="checkbox" id="settings-update-check" checked><span><span data-i18n="html.update_check_label">Check for new versions on Github</span><small data-i18n="html.update_check_hint">It will check once a day. Use the button below to force now.</small></span></label>
             <div class="setting-row update-actions-row">
               <button type="submit" class="primary-button fit" id="update-check-save" data-i18n="html.save.703f8b">Save</button>
               <button type="button" class="sync-button" id="update-check-now" data-i18n="html.update_check_now">Check now</button>
             </div>
             <p id="update-check-result" class="settings-hint" role="status"></p>
           </form>
+          <div class="update-upload-panel">
+          <form id="update-upload-form">
+            <h3 id="update-upload-heading" data-i18n="html.update_package">Update Zigma-Free</h3>
+            <label class="field"><input id="update-package" type="file" accept=".zip,application/zip" aria-labelledby="update-upload-heading" required></label>
+            <p class="settings-hint" data-i18n="html.update_upload_hint">Maps and settings will be preserved. Keep the robot idle and powered during installation.</p>
+            <div class="setting-row update-actions-row">
+              <button type="submit" class="primary-button fit" id="update-upload-start" data-i18n="html.update_upload_start">Upload and install</button>
+              <button type="button" class="sync-button" id="update-upload-cancel" hidden data-i18n="html.update_upload_cancel">Cancel upload</button>
+            </div>
+            <progress id="update-upload-progress" max="100" value="0" hidden></progress>
+            <p id="update-upload-result" class="settings-hint" role="status" aria-live="polite"></p>
+          </form>
+          <div class="setting-row update-actions-row" id="update-log-actions" hidden>
+            <button type="button" class="sync-button" id="update-log-view" hidden data-i18n="html.update_log_view">View installer log</button>
+            <button type="button" class="sync-button" id="update-log-download" hidden data-i18n="html.update_log_download">Download installer log</button>
+          </div>
+          <pre id="update-log-content" hidden tabindex="0"></pre>
+          </div>
         </section>
       </div><div class="notice hidden" id="settings-result" role="status"></div>
     </section>

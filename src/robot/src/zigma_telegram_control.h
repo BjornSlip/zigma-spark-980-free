@@ -107,7 +107,8 @@ static void tg_command_feedback(cJSON *s, time_t now) {
 
     if (fresh && !reply) {
         if (num(s, "vendor_error_code", 0) > 0) {
-            snprintf(error, sizeof error, tg_phrase("Robot reports an error (code %d) after the command."),
+            snprintf(error, sizeof error,
+                     tg_phrase("Robot reports an error (code %d) after the command."),
                      num(s, "vendor_error_code", 0));
             reply = error;
         } else if (tg_action_dock &&
@@ -325,7 +326,9 @@ static void tg_control_message(cJSON *m) {
     cJSON_Delete(body);
     save_state();
     if (!ok) {
-        tg_reply(tg_language() ? tg_phrase("Command failed. Check robot status in the web.") : error);
+        tg_reply(tg_language() || !strcmp(error, "update_busy")
+                     ? tg_phrase("Command failed. Check robot status in the web.")
+                     : error);
         return;
     }
     if (!strcmp(mode, "demo")) {

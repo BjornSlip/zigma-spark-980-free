@@ -245,7 +245,7 @@
           "Status and reports"
         ],
         "summary": "List cleaning reports",
-        "description": "Lists cleaning sessions retained on the robot; maps may be unavailable.",
+        "description": "Lists retained cleaning reports. Local and native reports with overlapping normalized intervals and a compatible map identity are presented as one entry; non-overlapping reports remain separate. Legacy local map identity is inferred only when overlapping native candidates agree. Sources are combined_report, local_report, or native_report. Original evidence is retained, statistics are selected rather than added, and completion disagreements remain visible.",
         "responses": {
           "200": {
             "description": "List cleaning reports.",
@@ -272,7 +272,7 @@
           "Status and reports"
         ],
         "summary": "Read a cleaning report",
-        "description": "The report ID is a 64-digit hexadecimal identifier.",
+        "description": "The report ID is a 64-digit hexadecimal identifier. Original member IDs continue to resolve to their grouped report.",
         "parameters": [
           {
             "name": "id",
@@ -323,7 +323,7 @@
           "Status and reports"
         ],
         "summary": "Read a report map",
-        "description": "Historical map for the specified cleaning report when unambiguously decodable.",
+        "description": "Returns a historical floor grid and recorded route. A valid native map is preferred; if unavailable or undecodable, an associated local JSON snapshot is used. Local snapshots are captured at report creation and retained separately within a bounded budget. This is not a live robot position.",
         "parameters": [
           {
             "name": "id",
@@ -3083,6 +3083,374 @@
           }
         }
       }
+    },
+    "/api/update/upload": {
+      "get": {
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Read upload and installation status",
+        "description": "Returns the latest private /tmp session, including terminal failure or success and log availability. Poll after install, including after the web agent restarts. A robot reboot clears /tmp and its logs.",
+        "responses": {
+          "200": {
+            "description": "Current transfer or installation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          },
+          "409": {
+            "description": "Another installation is active, the session is stale or the robot is not idle."
+          }
+        }
+      }
+    },
+    "/api/update/log": {
+      "get": {
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Read the installer log",
+        "description": "Returns up to 1 MiB of plain text from the latest session, on success and failure. Requires the same Bearer password as the other robot APIs. No passwords or tokens are written to this log.",
+        "responses": {
+          "200": {
+            "description": "Installer log.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          },
+          "409": {
+            "description": "Another installation is active, the session is stale or the robot is not idle."
+          }
+        }
+      }
+    },
+    "/api/update/upload/start": {
+      "post": {
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Start an update upload",
+        "description": "Validates unsigned format-1 metadata and the installed firmware profile, creates a private /tmp/zigma-upgrade.* session and returns the ordered files to transfer. The browser decodes the ZIP locally; PC installer files are not uploaded. Alternatively, failure records a client-side ZIP rejection in a downloadable log. Does not modify installed files. Allows up to 48 MiB of selected runtime content and 64 files; unknown destinations, requirements and deletion requests are refused. A missing installer-firmware record is accepted as legacy metadata; unreadable, empty or nonmatching existing records are refused. Actual firmware hashes and the detected profile are checked before any installed file changes.",
+        "responses": {
+          "200": {
+            "description": "Current transfer or installation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          },
+          "409": {
+            "description": "Another installation is active, the session is stale or the robot is not idle."
+          },
+          "400": {
+            "description": "Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix."
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Zigma-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required for write requests."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UploadMetadata"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UploadRejection"
+                  }
+                ]
+              },
+              "example": {
+                "failure": "update_zip"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/update/upload/chunk": {
+      "post": {
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Send a runtime file fragment",
+        "description": "Append at the declared byte offset of the indexed source. An identical already-written fragment can be retried after a lost response. Every completed file is rehashed before installation.",
+        "responses": {
+          "200": {
+            "description": "Current transfer or installation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "offset"
+                  ],
+                  "properties": {
+                    "offset": {
+                      "type": "integer",
+                      "description": "End offset of the accepted fragment."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          },
+          "409": {
+            "description": "Another installation is active, the session is stale or the robot is not idle."
+          },
+          "400": {
+            "description": "Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix."
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Zigma-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required for write requests."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "index",
+                  "offset",
+                  "data"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "[A-Za-z0-9]{6}",
+                    "description": "Session id returned by start."
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "data": {
+                    "type": "string",
+                    "maxLength": 12288,
+                    "minLength": 2,
+                    "pattern": "(?:[0-9a-f]{2})+",
+                    "description": "At most 6144 bytes encoded as lowercase hexadecimal."
+                  }
+                }
+              },
+              "example": {
+                "id": "abc123",
+                "index": 0,
+                "offset": 0,
+                "data": "7061796c6f6164"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/update/upload/install": {
+      "post": {
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Install the received update",
+        "description": "Starts independent verification and backup preparation, then uses the existing detached transaction with its 240-second acceptance/rollback window. Checks firmware, file hashes, service health, web API and idle robot state before accepting. Only changed managed files are replaced; maps, credentials and settings remain outside the transaction. Logs and backups are in /tmp, so power must be maintained; no automatic reboot occurs. The profile detected by the trusted firmware hash check must exactly match a compatible_profiles entry, including for legacy installations without an installer-firmware record.",
+        "responses": {
+          "200": {
+            "description": "Current transfer or installation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          },
+          "409": {
+            "description": "Another installation is active, the session is stale or the robot is not idle."
+          },
+          "400": {
+            "description": "Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix."
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Zigma-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required for write requests."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "[A-Za-z0-9]{6}",
+                    "description": "Session id returned by start."
+                  }
+                }
+              },
+              "example": {
+                "id": "abc123"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/update/upload/cancel": {
+      "post": {
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Cancel an unfinished upload",
+        "description": "Cancels only the receiving phase and releases its received content. Preserves its installer log. An installation already preparing or running cannot be cancelled through this endpoint.",
+        "responses": {
+          "200": {
+            "description": "Current transfer or installation state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          },
+          "409": {
+            "description": "Another installation is active, the session is stale or the robot is not idle."
+          },
+          "400": {
+            "description": "Invalid manifest, corrupt file, incompatible firmware or failed preparation. Error codes use the update_ prefix."
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Zigma-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required for write requests."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "[A-Za-z0-9]{6}",
+                    "description": "Session id returned by start."
+                  }
+                }
+              },
+              "example": {
+                "id": "abc123"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3470,6 +3838,22 @@
           "confirm_action": {
             "type": "boolean",
             "description": "Required true for reboot and restore_master."
+          },
+          "last_started_date": {
+            "type": "string",
+            "description": "Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change."
+          },
+          "last_result": {
+            "type": "string",
+            "description": "Read-only result of the last agent-executed attempt."
+          },
+          "last_rejected_at": {
+            "type": "integer",
+            "description": "Read-only Unix timestamp of a rejected agent-executed cron callback."
+          },
+          "last_rejected_reason": {
+            "type": "string",
+            "description": "Read-only rejection code shown on the Schedules page."
           }
         },
         "required": [
@@ -3478,7 +3862,7 @@
           "days",
           "enabled"
         ],
-        "description": "Robot-local weekly schedule. Maximum 24 items."
+        "description": "Robot-local weekly schedule. Maximum 24 items. Agent-executed schedule runs are recorded in the bounded private scheduler.log; direct cron commands do not provide agent feedback."
       },
       "Telegram": {
         "type": "object",
@@ -4477,6 +4861,121 @@
         "example": {
           "action": "update_check",
           "value": "true"
+        }
+      },
+      "UploadState": {
+        "type": "object",
+        "required": [
+          "phase"
+        ],
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "none",
+              "uploading",
+              "preparing",
+              "installing",
+              "success",
+              "failed",
+              "incompatible",
+              "unhealthy",
+              "rolled-back",
+              "rollback-failed",
+              "cancelled"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "log_available": {
+            "type": "boolean"
+          },
+          "log_path": {
+            "type": "string",
+            "description": "Installer log path in the private /tmp staging directory."
+          },
+          "files": {
+            "type": "array",
+            "description": "Present in the start response. Transfer in this order; optional transport entries can be omitted by the robot.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "unchanged": {
+                  "type": "boolean",
+                  "description": "Already matches the installed bytes: skip sending this entry. The robot rechecks it before accepting the installation."
+                }
+              }
+            }
+          }
+        }
+      },
+      "UploadMetadata": {
+        "type": "object",
+        "required": [
+          "manifest",
+          "checksums",
+          "sizes"
+        ],
+        "properties": {
+          "manifest": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Exact UTF-8 update-manifest.json bytes decoded as text."
+          },
+          "checksums": {
+            "type": "string",
+            "maxLength": 262144,
+            "description": "Exact SHA256SUMS text; must include the manifest and every listed source."
+          },
+          "sizes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20971520
+            },
+            "description": "Uncompressed byte length of each manifest source."
+          }
+        },
+        "example": {
+          "manifest": "{}",
+          "checksums": "0000000000000000000000000000000000000000000000000000000000000000  update-manifest.json\n",
+          "sizes": {
+            "web/src/app.js": 7
+          }
+        }
+      },
+      "UploadRejection": {
+        "type": "object",
+        "required": [
+          "failure"
+        ],
+        "properties": {
+          "failure": {
+            "type": "string",
+            "enum": [
+              "update_zip",
+              "update_manifest",
+              "update_checksum",
+              "update_browser"
+            ]
+          }
+        },
+        "example": {
+          "failure": "update_zip"
         }
       }
     }

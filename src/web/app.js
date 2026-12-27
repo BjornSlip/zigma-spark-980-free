@@ -124,7 +124,11 @@ async function api(url, options={}) {
   if(response.status===304&&url==='/api/map'&&app.map)return app.map;
   const value=await response.json();
   if(response.ok&&url==='/api/map')app.mapTag=response.headers.get('ETag');
-  if(!response.ok) { if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal(); throw new Error(value.error || t("app.the_request_could_not_be_completed.2b13bd")); }
+  if(!response.ok) {
+   if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal();
+   const code=value.error||'',message=code.startsWith('update_')&&typeof updateUploadMessage==='function'?updateUploadMessage(code):code||t("app.the_request_could_not_be_completed.2b13bd");
+   const error=new Error(message);error.code=code;throw error;
+  }
   return value;
 }
 function changePage(page) {
@@ -273,10 +277,12 @@ async function refresh() {
   if(error.name!=='AbortError' && !error.message.includes('clave')) console.info('Agent unavailable');
  } finally {app.apiBusy=false;}
 }
+function systemText(value){const text=String(value??'');const key=zigmaI18n.sources[text]||Object.keys(zigmaI18n.english).find(k=>zigmaI18n.english[k]===text);return key?t(key):text;}
+function scheduleResultLabel(code){const key='app.schedule_result_'+code;return Object.hasOwn(zigmaI18n.english,key)?t(key):tf('app.schedule_result_unknown',code);}
 function eventElement(event,compact=false) {
  const row=document.createElement('div');row.className=compact?'recent-event':'activity-row';
  const badge=document.createElement('span');badge.className='event-icon';badge.innerHTML=icon(event.kind==='schedule'?'calendar':event.kind==='map'?'area':event.kind==='error'?'info':'check');
- const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=event.message;time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
+ const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=systemText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
 }
 async function loadCleaningReports() {
  const host=$('cleaning-reports');if(!host)return;
@@ -285,14 +291,15 @@ async function loadCleaningReports() {
  if(!data.items.length){if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.records_are_present_but_none_can_be_asso.9e670b");host.append(note);}return;}
  const title=document.createElement('h2');title.textContent=t("app.cleaning_reports.b88c26");host.append(title);
  for(const report of [...data.items].sort((a,b)=>String(b.started).localeCompare(String(a.started)))){
-  const row=document.createElement('article');row.className='activity-row cleaning-report';
+  const row=document.createElement('article');row.className='activity-row cleaning-report '+(report.source==='combined_report'?'report-combined':report.source==='local_report'?'report-local':'report-native');
   const body=document.createElement('div');body.className='report-content';const heading=document.createElement('strong'),details=document.createElement('p');
-  const outcome={local_finish_reported:t("app.cleaning_finished_local_report.d090f1"),finished_reported:t("app.finish_reported_by_robot.2e2f65"),partial_reported:t("app.partial_cleaning_report.2dc646"),recorded_completion_unknown:t("app.cleaning_record_completion_unknown.0971c8"),conflicting_reports:t("app.conflicting_cleaning_records.2519d0")}[report.outcome]||t("app.cleaning_record.cbcfc4");
-  heading.textContent=outcome;
+  const outcome=['finished_reported','local_finish_reported'].includes(report.outcome)?t('app.report_finish_reported'):report.outcome==='partial_reported'?t('app.report_partial'):report.outcome==='conflicting_reports'?t('app.report_conflicting'):t('app.report_unconfirmed');
+  heading.textContent=t('app.report_title')+(report.source==='combined_report'?'':report.source==='local_report'?' · by zigma-free':' · by zigma');
   const units=app.status?.area_unit==='ft2';const stats=Number.isFinite(report.clean_area_m2)&&Number.isFinite(report.clean_time_s)?`${(report.clean_area_m2*(units?10.7639104:1)).toFixed(1)} ${units?'ft²':'m²'} · ${(report.clean_time_s/60).toFixed(0)} min`:report.source==='local_report'&&report.summary?t("app.statistics_in_saved_report.cbe854"):t("app.statistics_unavailable.e59094");
   details.textContent=`${report.started} → ${report.ended} · ${stats}${report.time_basis==='native_local_time_timezone_unknown'?t("app.robot_local_time_timezone_unknown.11795f"):''}`;
-  body.append(heading,details);
-  if(report.source==='local_report'&&report.summary){const summary=document.createElement('p');summary.textContent=report.summary;body.append(summary);}
+  const result=document.createElement('p');result.className='report-outcome';result.textContent=outcome;
+  if(report.completion_disagreement)result.textContent+=' · '+t('app.report_conflicting');
+  body.append(heading,details,result);
   row.append(body);host.append(row);
   if(report.map_available){
    const button=document.createElement('button');button.className='secondary-button';button.textContent=t("app.view_cleaning_map.5e2190");body.append(button);
@@ -317,9 +324,10 @@ function daySummary(days) {
 }
 async function loadSchedules() { const data=await api('/api/schedules');app.schedules=data.items;app.scheduleSongs=data.songs||[];renderSchedules(data); }
 function scheduleActionLabel(job){return job.action==='random_song'?t("app.random_song.e0bf4b"):job.action==='play_song'?tf("app.play_song.b056a5", job.song):job.action==='custom_command'?tf("app.custom_command.736dfd", job.command):job.action==='dock'?t("app.return_to_dock.66ed40"):job.action==='reboot'?t("app.reboot_robot.4213d2"):job.action==='restore_master'?tf("app.restore_master.3facea", job.master_name||t("app.unavailable_copy.bd0a28")):tf("app.full_clean_fan.832c78", job.fan_power??3);}
+function scheduleRejectionReason(code){return ({outside_due_minute:t('app.schedule_outside_due_minute'),already_processed_today:t('app.schedule_already_processed_today'),clock_moved_backwards:t('app.schedule_clock_moved_backwards'),clock_unconfirmed:t('app.schedule_clock_unconfirmed'),crontab_pending:t('app.schedule_crontab_pending')})[code]||code.replaceAll('_',' ');}
 function renderExternalCron(data){
  const list=$('external-cron-list');list.replaceChildren();
- $('external-cron-status').textContent=data.external_available?tf("app.entries_outside_read_only.9d55a0", data.external_entries.length, appName(), data.external_truncated?t("app.more_entries_are_available_in_the_raw_ta.4dfcd4"):''):(data.external_error||t("app.robot_crontab_is_unavailable.afa7ce"));
+ $('external-cron-status').textContent=data.external_available?tf("app.entries_outside_read_only.9d55a0", data.external_entries.length, appName(), data.external_truncated?t("app.more_entries_are_available_in_the_raw_ta.4dfcd4"):''):(data.external_error?systemText(data.external_error):t("app.robot_crontab_is_unavailable.afa7ce"));
  for(const entry of data.external_entries||[]){const card=document.createElement('article');card.className='external-cron-entry';const label=document.createElement('strong'),raw=document.createElement('pre');label.textContent=entry.label||t("app.custom_command.79a5d5");raw.textContent=entry.raw;card.append(label,raw);list.append(card);}
  if(data.external_available&&!data.external_entries.length)list.textContent=t("app.no_additional_entries.9a4828");
 }
@@ -334,7 +342,8 @@ function renderSchedules(data) {
  for(const job of app.schedules) {
   const row=document.createElement('article');row.className=`schedule-row${job.enabled?'':' off'}`;
   const hour=document.createElement('div');hour.className='schedule-hour';hour.textContent=job.time;
-  const info=document.createElement('div'),title=document.createElement('h3'),days=document.createElement('p');title.textContent=job.label;days.textContent=`${daySummary(job.days)} · ${scheduleActionLabel(job)}${job.execution_method==='direct_control'?t("app.direct_cron_command.237244"):job.last_result?tf("app.last.f6a929", job.last_result.replaceAll('_',' ')):''}`;info.append(title,days);
+  const info=document.createElement('div'),title=document.createElement('h3'),days=document.createElement('p');title.textContent=job.label;days.textContent=`${daySummary(job.days)} · ${scheduleActionLabel(job)}${job.execution_method==='direct_control'?t("app.direct_cron_command.237244"):job.last_result?tf("app.last.f6a929", scheduleResultLabel(job.last_result)):''}`;info.append(title,days);
+  if(job.execution_method==='agent'&&job.last_rejected_reason){const rejected=document.createElement('p');rejected.className='schedule-rejection';rejected.textContent=tf('app.schedule_rejected_at',scheduleRejectionReason(job.last_rejected_reason),job.last_rejected_at?dateFormat.format(new Date(job.last_rejected_at*1000)):t('app.unavailable.e9b46b'));info.append(rejected);}
   const next=document.createElement('div');next.className='schedule-next';const small=document.createElement('small');small.textContent=t("app.next_run.05f41e");next.append(small,document.createTextNode(job.next_run?dateFormat.format(new Date(job.next_run*1000)):t("app.disabled.55c91b")));
   const actions=document.createElement('div');actions.className='schedule-row-actions';
   const toggle=document.createElement('button');toggle.className=`switch${job.enabled?' on':''}`;toggle.role='switch';toggle.setAttribute('aria-checked',String(job.enabled));toggle.setAttribute('aria-label',`${job.enabled?t("app.desactivar.31dcfb"):t("app.activar.0131d8")} ${job.label}`);
