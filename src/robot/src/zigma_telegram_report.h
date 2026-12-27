@@ -203,24 +203,62 @@ static bool tg_report_enqueue(void) {
     return true;
 }
 
-/* A previous partial report suppresses only a completion whose inferred
- * cleaning interval overlaps that reported session, not every future finish. */
+/* A stored partial is not a completed report. Only an already committed finish
+ * suppresses a repeated completion signal. */
 static bool tg_finish_already_reported(cJSON *status, time_t finish) {
+    (void)status;
     char file[1024];
     path(file, sizeof file, "telegram-report.json");
     cJSON *r = tg_read(file, 4096);
-    bool same = num(r, "finish_at", 0) == finish;
-    if (!same && tg_session_reported && cJSON_IsTrue(get(r, "partial_report"))) {
-        time_t start = num(r, "session_id", 0), created = num(r, "created", 0);
-        double seconds = num(status, "clean_time_s", 0);
-        if (start > 0 && created > 0 && finish >= start) {
-            if (seconds > 0 && seconds <= 7 * 86400) {
-                double inferred = finish - seconds;
-                same = inferred >= start - 120 && inferred <= created;
-            } else
-                same = finish >= created && finish - created <= 300;
-        }
-    }
+    bool same = !cJSON_IsTrue(get(r, "partial_report")) && num(r, "finish_at", 0) == finish;
     cJSON_Delete(r);
     return same;
+}
+
+/* Upgrade a nearby finish for the same observed run, not a later continuation.
+ * Vendor durations may be cumulative: overlap alone cannot establish identity.
+ * Missing statistics, a new observed session, or a distant finish remain separate. */
+static int tg_upgrade_partial(cJSON *status, time_t finish) {
+    char file[1024];
+    path(file, sizeof file, "telegram-report.json");
+    cJSON *r = tg_read(file, 4096);
+    time_t start = num(r, "session_id", 0), created = num(r, "created", 0);
+    double area = num(status, "clean_area_m2", -1), seconds = num(status, "clean_time_s", -1),
+           old_area = num(r, "clean_area_m2", -1), old_seconds = num(r, "clean_time_s", -1);
+    bool match = cJSON_IsTrue(get(r, "partial_report")) && start > 0 && created >= start &&
+                 (!tg_session || tg_session == start) && finish >= start &&
+                 difftime(finish, created) >= -60 && difftime(finish, created) <= 300 &&
+                 isfinite(area) && isfinite(seconds) && old_area >= 0 && old_seconds > 0 &&
+                 area == old_area && seconds >= old_seconds && seconds - old_seconds <= 120 &&
+                 seconds <= 7 * 86400 && (double)finish - seconds >= start - 120 &&
+                 (double)finish - seconds <= created;
+    if (!match) {
+        cJSON_Delete(r);
+        return 0;
+    }
+    bool feet = !strcmp(str(state, "area_unit", "m2"), "ft2");
+    int battery = num(status, "battery_level", num(r, "battery_level", 0));
+    char message[900];
+    snprintf(message, sizeof message, tg_phrase("%s\n%.1f %s · %.0f min · Battery %d%%"),
+             tg_phrase("Cleaning finished"), area * (feet ? 10.7639104 : 1), feet ? "ft²" : "m²",
+             seconds / 60, battery);
+    setstr(r, "text", message);
+    setbool(r, "partial_report", false);
+    setnum(r, "finish_at", finish);
+    setnum(r, "clean_area_m2", area);
+    setnum(r, "clean_time_s", seconds);
+    setnum(r, "battery_level", battery);
+    /* Preserve session_id, creation time, image slot and the original image.
+     * The archive replaces this session instead of appending another row. */
+    char *raw = cJSON_PrintUnformatted(r);
+    bool ok = raw && report_archive(r) && atomic_write(file, raw);
+    free(raw);
+    cJSON_Delete(r);
+    if (!ok) {
+        snprintf(tg_result, sizeof tg_result, "Could not save cleaning report; will retry");
+        return -1;
+    }
+    if (cJSON_IsTrue(get(tg_config, "enabled")) && cJSON_IsTrue(get(tg_config, "finished")))
+        tg_report_enqueue();
+    return 1;
 }

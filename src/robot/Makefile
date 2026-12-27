@@ -144,6 +144,12 @@ test-core-retention:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_core_retention.c src/zigma_local_ipc.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-core-retention
 	build/tests/test-core-retention
 
+.PHONY: test-partial-completion
+test-partial-completion:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_partial_completion.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-partial-completion
+	build/tests/test-partial-completion
+
 .PHONY: test-wake
 test-wake:
 	mkdir -p build/tests

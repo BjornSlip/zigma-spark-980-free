@@ -94,6 +94,15 @@ The pages are labelled in the interface. Here's what you'll find on each one.
 
 ### Cleaning history retention
 
+When a matching completion signal follows a local partial report, the existing
+local summary is updated to finished, retaining its original image and session.
+Matching requires a nearby finish with consistent area and duration and no newly
+observed cleaning session. If completion notifications are enabled, a follow-up
+completion message is queued; an already sent Telegram message is not edited.
+Later continuations and ambiguous reports remain separate. This does not rebuild
+old history from native reports or guarantee that the firmware emits a completion
+signal the observer can detect.
+
 Native cleaning reports and local summaries expire 365 days after receipt or creation.
 Maintenance runs at startup, hourly, and when adding reports. A valid system clock is
 required for age-based expiration; unknown timestamps and future dates are not expired.
