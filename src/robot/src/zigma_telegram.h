@@ -552,6 +552,7 @@ static bool tg_error_enqueue(const char *message, cJSON *status, time_t now) {
     return true;
 }
 
+#include "zigma_local_report_maps.h"
 #include "zigma_telegram_report.h"
 #include "zigma_telegram_control.h"
 

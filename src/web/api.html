@@ -74,7 +74,7 @@
 </section>
 <section class="operation" id="get-api-sessions"><h3><span class="method get">GET</span> <code>/api/sessions</code></h3>
 <p class="summary">List cleaning reports</p>
-<p>Lists cleaning sessions retained on the robot; maps may be unavailable.</p>
+<p>Lists retained cleaning reports. Local and native reports with overlapping normalized intervals and a compatible map identity are presented as one entry; non-overlapping reports remain separate. Legacy local map identity is inferred only when overlapping native candidates agree. Sources are combined_report, local_report, or native_report. Original evidence is retained, statistics are selected rather than added, and completion disagreements remain visible.</p>
 <h4>Responses</h4><ul>
 <li><code>200</code> List cleaning reports.</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
@@ -85,7 +85,7 @@
 </section>
 <section class="operation" id="get-api-sessions--id"><h3><span class="method get">GET</span> <code>/api/sessions/{id}</code></h3>
 <p class="summary">Read a cleaning report</p>
-<p>The report ID is a 64-digit hexadecimal identifier.</p>
+<p>The report ID is a 64-digit hexadecimal identifier. Original member IDs continue to resolve to their grouped report.</p>
 <h4>Parameters</h4>
 <p><code>id</code> (path): 64 hexadecimal characters.</p>
 <h4>Responses</h4><ul>
@@ -99,7 +99,7 @@
 </section>
 <section class="operation" id="get-api-sessions--id--map"><h3><span class="method get">GET</span> <code>/api/sessions/{id}/map</code></h3>
 <p class="summary">Read a report map</p>
-<p>Historical map for the specified cleaning report when unambiguously decodable.</p>
+<p>Returns a historical floor grid and recorded route. A valid native map is preferred; if unavailable or undecodable, an associated local JSON snapshot is used. Local snapshots are captured at report creation and retained separately within a bounded budget. This is not a live robot position.</p>
 <h4>Parameters</h4>
 <p><code>id</code> (path): 64 hexadecimal characters.</p>
 <h4>Responses</h4><ul>

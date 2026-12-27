@@ -200,3 +200,7 @@
 #update-log-content{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f1;padding:12px;border-radius:10px;font-size:12px}
 
 .schedule-rejection{color:var(--red);font-size:11px;margin-top:5px}
+/* Provenance is also written in the heading; color is supplementary. */
+.cleaning-report.report-native{background:#e2ebe5;border-left:3px solid #567364}
+.cleaning-report.report-local{background:#fff3e8;border-left:3px solid #ca8249}
+.cleaning-report .report-outcome{font-size:12px;margin-bottom:10px}

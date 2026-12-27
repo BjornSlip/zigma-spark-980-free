@@ -870,5 +870,10 @@
   "app.update_error_busy": "Ya hay otra subida o instalación en curso.",
   "app.update_error_transfer": "No se ha podido completar la transferencia. Comprueba la conexión y el log del instalador antes de reintentar.",
   "app.update_error_prepare": "No se ha podido preparar la instalación. Descarga el log del instalador.",
-  "app.update_error_browser": "Este navegador no puede descomprimir el ZIP. Usa uno compatible con DecompressionStream."
+  "app.update_error_browser": "Este navegador no puede descomprimir el ZIP. Usa uno compatible con DecompressionStream.",
+  "app.report_title": "Informe de limpieza",
+  "app.report_finish_reported": "Finalización reportada",
+  "app.report_partial": "Informe parcial",
+  "app.report_unconfirmed": "Finalización sin confirmar",
+  "app.report_conflicting": "Señales de finalización contradictorias"
 }

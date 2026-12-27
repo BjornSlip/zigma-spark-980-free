@@ -68,6 +68,8 @@ static void report_maintenance(void) {
     if (now - checked < 3600 && now >= checked)
         return;
     checked = now;
+    if (!lm_prune(0, NULL))
+        fprintf(stderr, "Could not maintain local cleaning map history\n");
     if (!report_archive(NULL))
         fprintf(stderr, "Could not maintain local cleaning report history\n");
 }
@@ -101,6 +103,8 @@ static bool tg_report_store(cJSON *job) {
     bool image = bytes && binary_write(photo, bytes, size, false);
     free(bytes);
     setbool(report, "image", image);
+    /* A map is optional; unavailable map storage must not lose the summary. */
+    lm_capture(report);
     char *json = cJSON_PrintUnformatted(report);
     bool ok = json && atomic_write(meta, json);
     free(json);

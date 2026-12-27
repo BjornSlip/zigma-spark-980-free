@@ -870,5 +870,10 @@
   "app.update_error_busy": "Другая загрузка или установка уже выполняется.",
   "app.update_error_transfer": "Не удалось завершить передачу. Перед повторной попыткой проверьте соединение и журнал установки.",
   "app.update_error_prepare": "Не удалось подготовить установку. Скачайте журнал установки.",
-  "app.update_error_browser": "Браузер не может распаковать ZIP. Используйте браузер с поддержкой DecompressionStream."
+  "app.update_error_browser": "Браузер не может распаковать ZIP. Используйте браузер с поддержкой DecompressionStream.",
+  "app.report_title": "Отчёт об уборке",
+  "app.report_finish_reported": "Получено сообщение о завершении",
+  "app.report_partial": "Частичный отчёт",
+  "app.report_unconfirmed": "Завершение не подтверждено",
+  "app.report_conflicting": "Противоречивые сообщения о завершении"
 }

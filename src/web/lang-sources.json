@@ -270,5 +270,10 @@
   "Check for new versions on Github": "html.update_check_label",
   "It will check once a day. Use the button below to force now.": "html.update_check_hint",
   "Update Zigma-Free": "html.update_package",
-  "Maps and settings will be preserved. Keep the robot idle and powered during installation.": "html.update_upload_hint"
+  "Maps and settings will be preserved. Keep the robot idle and powered during installation.": "html.update_upload_hint",
+  "Cleaning report": "app.report_title",
+  "Finish reported": "app.report_finish_reported",
+  "Partial report": "app.report_partial",
+  "Completion unconfirmed": "app.report_unconfirmed",
+  "Conflicting completion signals": "app.report_conflicting"
 }

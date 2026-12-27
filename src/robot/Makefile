@@ -150,6 +150,12 @@ test-partial-completion:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_partial_completion.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-partial-completion
 	build/tests/test-partial-completion
 
+.PHONY: test-history-maps
+test-history-maps:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_history_maps.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-history-maps
+	build/tests/test-history-maps
+
 .PHONY: test-wake
 test-wake:
 	mkdir -p build/tests

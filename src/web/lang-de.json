@@ -870,5 +870,10 @@
   "app.update_error_busy": "Ein anderes Hochladen oder eine Installation läuft bereits.",
   "app.update_error_transfer": "Die Übertragung konnte nicht abgeschlossen werden. Prüfe Verbindung und Installationsprotokoll vor einem erneuten Versuch.",
   "app.update_error_prepare": "Die Installation konnte nicht vorbereitet werden. Lade das Installationsprotokoll herunter.",
-  "app.update_error_browser": "Dieser Browser kann das ZIP nicht entpacken. Verwende einen Browser mit DecompressionStream-Unterstützung."
+  "app.update_error_browser": "Dieser Browser kann das ZIP nicht entpacken. Verwende einen Browser mit DecompressionStream-Unterstützung.",
+  "app.report_title": "Reinigungsbericht",
+  "app.report_finish_reported": "Abschluss gemeldet",
+  "app.report_partial": "Teilbericht",
+  "app.report_unconfirmed": "Abschluss unbestätigt",
+  "app.report_conflicting": "Widersprüchliche Abschlussmeldungen"
 }

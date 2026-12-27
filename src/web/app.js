@@ -289,14 +289,15 @@ async function loadCleaningReports() {
  if(!data.items.length){if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.records_are_present_but_none_can_be_asso.9e670b");host.append(note);}return;}
  const title=document.createElement('h2');title.textContent=t("app.cleaning_reports.b88c26");host.append(title);
  for(const report of [...data.items].sort((a,b)=>String(b.started).localeCompare(String(a.started)))){
-  const row=document.createElement('article');row.className='activity-row cleaning-report';
+  const row=document.createElement('article');row.className='activity-row cleaning-report '+(report.source==='combined_report'?'report-combined':report.source==='local_report'?'report-local':'report-native');
   const body=document.createElement('div');body.className='report-content';const heading=document.createElement('strong'),details=document.createElement('p');
-  const outcome={local_finish_reported:t("app.cleaning_finished_local_report.d090f1"),finished_reported:t("app.finish_reported_by_robot.2e2f65"),partial_reported:t("app.partial_cleaning_report.2dc646"),recorded_completion_unknown:t("app.cleaning_record_completion_unknown.0971c8"),conflicting_reports:t("app.conflicting_cleaning_records.2519d0")}[report.outcome]||t("app.cleaning_record.cbcfc4");
-  heading.textContent=outcome;
+  const outcome=['finished_reported','local_finish_reported'].includes(report.outcome)?t('app.report_finish_reported'):report.outcome==='partial_reported'?t('app.report_partial'):report.outcome==='conflicting_reports'?t('app.report_conflicting'):t('app.report_unconfirmed');
+  heading.textContent=t('app.report_title')+(report.source==='combined_report'?'':report.source==='local_report'?' · by zigma-free':' · by zigma');
   const units=app.status?.area_unit==='ft2';const stats=Number.isFinite(report.clean_area_m2)&&Number.isFinite(report.clean_time_s)?`${(report.clean_area_m2*(units?10.7639104:1)).toFixed(1)} ${units?'ft²':'m²'} · ${(report.clean_time_s/60).toFixed(0)} min`:report.source==='local_report'&&report.summary?t("app.statistics_in_saved_report.cbe854"):t("app.statistics_unavailable.e59094");
   details.textContent=`${report.started} → ${report.ended} · ${stats}${report.time_basis==='native_local_time_timezone_unknown'?t("app.robot_local_time_timezone_unknown.11795f"):''}`;
-  body.append(heading,details);
-  if(report.source==='local_report'&&report.summary){const summary=document.createElement('p');summary.textContent=report.summary;body.append(summary);}
+  const result=document.createElement('p');result.className='report-outcome';result.textContent=outcome;
+  if(report.completion_disagreement)result.textContent+=' · '+t('app.report_conflicting');
+  body.append(heading,details,result);
   row.append(body);host.append(row);
   if(report.map_available){
    const button=document.createElement('button');button.className='secondary-button';button.textContent=t("app.view_cleaning_map.5e2190");body.append(button);

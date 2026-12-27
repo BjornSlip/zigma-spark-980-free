@@ -96,6 +96,24 @@ For agent-executed schedules, changing the time, weekdays, action or its paramet
 
 ### Cleaning history retention
 
+Activity presents overlapping reports for the same map as one cleaning report.
+Shared entries keep the usual color and have no source suffix; native-only entries
+use a darker shade and `by zigma`, while local-only entries use a soft orange shade
+and `by zigma-free`. Intervals are compared after timezone normalization. Unknown
+timezones or conflicting map identities remain separate. Legacy local reports
+without map IDs are joined only when their overlapping native candidates agree on
+one map. Disjoint intervals stay separate; cumulative statistics are never added.
+Conflicting completion signals remain indicated in the combined entry.
+
+Each new local summary attempts to capture a compact JSON floor grid and recorded
+route, independently of Telegram's PNG setting. Activity prefers a valid native
+map and falls back to this local snapshot when needed. Local snapshots use
+`data/report-maps/`, expire after 365 days and have a separate 1 MiB budget with
+oldest-map eviction and a 1 MiB filesystem free-space reserve. Recent summary
+metadata is preserved if a map cannot be stored. Native retention remains at 2 MiB.
+Original reports remain available as evidence even when Activity groups them.
+This does not reconstruct missing maps for earlier cleanings.
+
 When a matching completion signal follows a local partial report, the existing
 local summary is updated to finished, retaining its original image and session.
 Matching requires a nearby finish with consistent area and duration and no newly

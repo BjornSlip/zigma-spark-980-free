@@ -870,5 +870,10 @@
   "app.update_error_busy": "Another upload or installation is already in progress.",
   "app.update_error_transfer": "The transfer could not be completed. Check the connection and the installer log before retrying.",
   "app.update_error_prepare": "The installation could not be prepared. Download the installer log.",
-  "app.update_error_browser": "This browser cannot unpack the ZIP. Use a browser with DecompressionStream support."
+  "app.update_error_browser": "This browser cannot unpack the ZIP. Use a browser with DecompressionStream support.",
+  "app.report_title": "Cleaning report",
+  "app.report_finish_reported": "Finish reported",
+  "app.report_partial": "Partial report",
+  "app.report_unconfirmed": "Completion unconfirmed",
+  "app.report_conflicting": "Conflicting completion signals"
 }

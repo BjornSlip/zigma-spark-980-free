@@ -245,7 +245,7 @@
           "Status and reports"
         ],
         "summary": "List cleaning reports",
-        "description": "Lists cleaning sessions retained on the robot; maps may be unavailable.",
+        "description": "Lists retained cleaning reports. Local and native reports with overlapping normalized intervals and a compatible map identity are presented as one entry; non-overlapping reports remain separate. Legacy local map identity is inferred only when overlapping native candidates agree. Sources are combined_report, local_report, or native_report. Original evidence is retained, statistics are selected rather than added, and completion disagreements remain visible.",
         "responses": {
           "200": {
             "description": "List cleaning reports.",
@@ -272,7 +272,7 @@
           "Status and reports"
         ],
         "summary": "Read a cleaning report",
-        "description": "The report ID is a 64-digit hexadecimal identifier.",
+        "description": "The report ID is a 64-digit hexadecimal identifier. Original member IDs continue to resolve to their grouped report.",
         "parameters": [
           {
             "name": "id",
@@ -323,7 +323,7 @@
           "Status and reports"
         ],
         "summary": "Read a report map",
-        "description": "Historical map for the specified cleaning report when unambiguously decodable.",
+        "description": "Returns a historical floor grid and recorded route. A valid native map is preferred; if unavailable or undecodable, an associated local JSON snapshot is used. Local snapshots are captured at report creation and retained separately within a bounded budget. This is not a live robot position.",
         "parameters": [
           {
             "name": "id",
