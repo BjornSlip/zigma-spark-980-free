@@ -277,10 +277,12 @@ async function refresh() {
   if(error.name!=='AbortError' && !error.message.includes('clave')) console.info('Agent unavailable');
  } finally {app.apiBusy=false;}
 }
+function systemText(value){const text=String(value??'');const key=zigmaI18n.sources[text]||Object.keys(zigmaI18n.english).find(k=>zigmaI18n.english[k]===text);return key?t(key):text;}
+function scheduleResultLabel(code){const key='app.schedule_result_'+code;return Object.hasOwn(zigmaI18n.english,key)?t(key):tf('app.schedule_result_unknown',code);}
 function eventElement(event,compact=false) {
  const row=document.createElement('div');row.className=compact?'recent-event':'activity-row';
  const badge=document.createElement('span');badge.className='event-icon';badge.innerHTML=icon(event.kind==='schedule'?'calendar':event.kind==='map'?'area':event.kind==='error'?'info':'check');
- const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=event.message;time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
+ const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=systemText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
 }
 async function loadCleaningReports() {
  const host=$('cleaning-reports');if(!host)return;
@@ -325,7 +327,7 @@ function scheduleActionLabel(job){return job.action==='random_song'?t("app.rando
 function scheduleRejectionReason(code){return ({outside_due_minute:t('app.schedule_outside_due_minute'),already_processed_today:t('app.schedule_already_processed_today'),clock_moved_backwards:t('app.schedule_clock_moved_backwards'),clock_unconfirmed:t('app.schedule_clock_unconfirmed'),crontab_pending:t('app.schedule_crontab_pending')})[code]||code.replaceAll('_',' ');}
 function renderExternalCron(data){
  const list=$('external-cron-list');list.replaceChildren();
- $('external-cron-status').textContent=data.external_available?tf("app.entries_outside_read_only.9d55a0", data.external_entries.length, appName(), data.external_truncated?t("app.more_entries_are_available_in_the_raw_ta.4dfcd4"):''):(data.external_error||t("app.robot_crontab_is_unavailable.afa7ce"));
+ $('external-cron-status').textContent=data.external_available?tf("app.entries_outside_read_only.9d55a0", data.external_entries.length, appName(), data.external_truncated?t("app.more_entries_are_available_in_the_raw_ta.4dfcd4"):''):(data.external_error?systemText(data.external_error):t("app.robot_crontab_is_unavailable.afa7ce"));
  for(const entry of data.external_entries||[]){const card=document.createElement('article');card.className='external-cron-entry';const label=document.createElement('strong'),raw=document.createElement('pre');label.textContent=entry.label||t("app.custom_command.79a5d5");raw.textContent=entry.raw;card.append(label,raw);list.append(card);}
  if(data.external_available&&!data.external_entries.length)list.textContent=t("app.no_additional_entries.9a4828");
 }
@@ -340,7 +342,7 @@ function renderSchedules(data) {
  for(const job of app.schedules) {
   const row=document.createElement('article');row.className=`schedule-row${job.enabled?'':' off'}`;
   const hour=document.createElement('div');hour.className='schedule-hour';hour.textContent=job.time;
-  const info=document.createElement('div'),title=document.createElement('h3'),days=document.createElement('p');title.textContent=job.label;days.textContent=`${daySummary(job.days)} · ${scheduleActionLabel(job)}${job.execution_method==='direct_control'?t("app.direct_cron_command.237244"):job.last_result?tf("app.last.f6a929", job.last_result.replaceAll('_',' ')):''}`;info.append(title,days);
+  const info=document.createElement('div'),title=document.createElement('h3'),days=document.createElement('p');title.textContent=job.label;days.textContent=`${daySummary(job.days)} · ${scheduleActionLabel(job)}${job.execution_method==='direct_control'?t("app.direct_cron_command.237244"):job.last_result?tf("app.last.f6a929", scheduleResultLabel(job.last_result)):''}`;info.append(title,days);
   if(job.execution_method==='agent'&&job.last_rejected_reason){const rejected=document.createElement('p');rejected.className='schedule-rejection';rejected.textContent=tf('app.schedule_rejected_at',scheduleRejectionReason(job.last_rejected_reason),job.last_rejected_at?dateFormat.format(new Date(job.last_rejected_at*1000)):t('app.unavailable.e9b46b'));info.append(rejected);}
   const next=document.createElement('div');next.className='schedule-next';const small=document.createElement('small');small.textContent=t("app.next_run.05f41e");next.append(small,document.createTextNode(job.next_run?dateFormat.format(new Date(job.next_run*1000)):t("app.disabled.55c91b")));
   const actions=document.createElement('div');actions.className='schedule-row-actions';
