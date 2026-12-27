@@ -168,7 +168,7 @@ function renderStatus() {
  if(app.pending&&s.command_feedback?.action!==app.pending.action&&s.fresh&&s.observed_at>=app.pending.at&&expected[app.pending.action]?.includes(s.working_status)){$('command-result').textContent=tf("app.new_robot_report.d59a25", (states[s.working_status]||[s.working_status])[0]);app.pending=null;}
  const entry=states[s.working_status] || [s.working_status,t("app.state_reported_by_the_robot.2b5a7b")];
  renderBrand();
- $('robot-name').textContent=s.robot;$('breadcrumb-name').textContent=s.robot;
+ $('robot-name').textContent=s.robot;
  $('summary-state').textContent=s.fresh?entry[0]:t("app.stale_data.89c5bb");$('robot-state-label').textContent=s.fresh?entry[0]:'';
  $('robot-state-detail').textContent=s.fresh?entry[1]:t("app.state_is_old_manual_commands_remain_avai.c87c90");
  if(Number.isInteger(s.vendor_state_code)) $('robot-state-detail').textContent=s.fresh?entry[1]:s.observed_at>0?tf("app.last_report.d06718", entry[0], dateFormat.format(new Date(s.observed_at*1000))):t("app.no_timestamped_robot_report_available.234e9b");
@@ -185,7 +185,7 @@ function renderStatus() {
  $('battery-fill').style.height=`${Math.max(0,Math.min(100,s.battery_level || 0))}%`;
  $('clean-area').replaceChildren(document.createTextNode(Number.isFinite(s.clean_area_m2)?(s.clean_area_m2*(s.area_unit==='ft2'?10.7639104167:1)).toLocaleString(t("app.en_gb.65a651"),{maximumFractionDigits:1}):'—'),unit(s.area_unit==='ft2'?'ft²':'m²'));
  $('clean-time').replaceChildren(document.createTextNode(Number.isFinite(s.clean_time_s)?String(Math.floor(s.clean_time_s/60)):'—'),unit('min'));
- const demo=s.mode==='demo';$('mode-badge').textContent=demo?t("app.local_simulation.c16deb"):t("app.local_agent.b367fb");
+ const demo=s.mode==='demo';
  $('footer-note').textContent=demo?t("app.prototype_simulated_controls_and_data.0379fe"):t("app.local_control_check_the_state_after_send.d4caa0");
  $('local-note-text').textContent=demo?t("app.demo_with_simulated_data_no_robot_is_con.a484ea"):s.fresh?t("app.local_control.40755d"):t("app.last_reported_state.c8b0b6");
  $('connection-label').textContent=demo?t("app.prototype_connected.4cd33b"):t("app.agent_connected.2b6cc1");
