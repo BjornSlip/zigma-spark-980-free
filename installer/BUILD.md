@@ -252,10 +252,10 @@ boot of RC10 on this hybrid still require a physical test.
 
 The overlay kernel23 base contains an isolated full component profile named
 `ciccia-issue04-original-navigation`. Selection first requires the exact
-Issue04 app-server plus original Ciccia navigation pair, then verifies all
-21 required files, including its daemon and S35prepare/S50app/S51hoslam/S60wifi.
-This branch requires an exact ygclient hash too; the existing readable-client
-warning policy remains unchanged in legacy branches. Firmware-profile selection
+Issue04 app-server plus original Ciccia navigation pair, then verifies its
+required hashed files, including its daemon and S35prepare. S50app, S51hoslam
+and S60wifi must exist; their hashes do not gate selection.
+Readable ygclient hash differences use the shared warning policy. Firmware-profile selection
 and Wi-Fi paths stay independent from runtime memory profiles.
 
 The installer does not replace vendor binaries. Original Issue04 navigation,
@@ -276,7 +276,7 @@ this does not establish a physical RC12 installer run on every supported robot.
 
 This build extends the RC12 checkout, preserving earlier profiles. It recognizes original Russian navigation `1b2751ef…` with app `8084000b…`, its exact RTL8723DS module and startup scripts. The separate Ciccia hybrid retains navigation `b10fc7b4…` and 8189fs. No vendor binaries, radio modules or calibration values are replaced by the installer.
 
-`replace_module_checks` changes only the module path checked by the catalogue, never a file on the robot. All other required checks remain strict. For the original Russian S51hoslam only, an exact normalized template also accepts different numeric values in the ten documented calibration exports. Shell statements, other settings, missing lines and nonnumeric additions are not ignored. This accommodates individual robot calibration without broad acceptance of arbitrary init scripts.
+`replace_module_checks` changes only the module path checked by the catalogue, never a file on the robot. All other required checks remain strict. Every variant requires `S50app`, `S51hoslam` and `S60wifi` to exist, without comparing their hashes. The diagnostic records the hashes of S50app and S60wifi independently of profile selection. The installer preserves S51hoslam's device settings when it adds the managed timezone preamble; that edit has separate file, syntax, backup and rollback checks.
 
 Observer V1.17 supports the independently traced Russian scan/pose layout, zones V1.6 supports its configuration query, and service V1.8 accepts the native navigation hash. Static disassembly establishes dispatcher type16 at 0x76faa, handler 0x77e20 and type17 response at 0x77e60. Original navigation and Wi-Fi remain on the original robot; Ciccia's adapted pair remains separate.
 
@@ -337,7 +337,7 @@ simulated in host tests; a physical next-boot check remains required.
 
 ## OKAMI U100 Plus Issue09 overlay support
 
-`okami-u100-plus-issue09-kernel23` recognizes the exact reviewed app/navigation, client, driver and startup components on the original Ciccia kernel23 overlay base. The S51hoslam template accepts numeric calibration differences only, preserving both the original OKAMI values and the reviewed Ciccia test adaptation. Unknown executables, modified startup logic or mixed pairs remain SSH-only. No vendor payload is distributed or replaced. Physical validation on the original OKAMI is separate from Ciccia testing.
+`okami-u100-plus-issue09-kernel23` recognizes the exact reviewed app/navigation, client, driver and checked startup components on the original Ciccia kernel23 overlay base. `S50app`, `S51hoslam` and `S60wifi` require presence only. Unknown executables, changed checked startup scripts or mixed pairs remain SSH-only. No vendor payload is distributed or replaced. Physical validation on the original OKAMI is separate from Ciccia testing.
 
 Service V1.11 passes Telegram transport paths only when both optional files are available. A Full bundle without Telegram can start the web/agent normally; incomplete optional transport does not advertise Telegram availability.
 
@@ -347,7 +347,7 @@ Physical validation (2026-11-24): on Ciccia with the reviewed OKAMI adaptation, 
 
 `spark980-fw4556-overlay20` is a separate overlay base for robots reporting `fwversion` 4.5.56 (kernel 4.14.14 #34). The six-partition geometry differs from original Ciccia only in rootfs (`0x400000`) and firmware (`0x1400000`). Boot uses the same `init-overlay.sh` scheme, with mtdblock4 as the overlay upper and mtdblock5 at `/root/firmware/arobot`. Detection, the upgrade gate, the NOR reader and `S02zigma-storage` therefore accept this geometry as `overlay`, and the stack lives under `/root/firmware/arobot/zigma-free` as before.
 
-The app/navigation pair (`8084000b…`/`1b2751ef…`), ygclient, RTL8723DS module, wpa_supplicant and S35prepare/S60wifi match `issue04-russian-original` (issues #4/#6). The daemon, libnl, S50app, S70yg, S99daemon and S51hoslam differ, and every file is pinned to the exact hash read from a verified NOR dump. Base profiles can now carry `navigation_calibration_template_sha256`, so S51hoslam accepts device-specific numeric calibration only. The original Ciccia profiles are unchanged.
+The app/navigation pair (`8084000b…`/`1b2751ef…`), ygclient, RTL8723DS module, wpa_supplicant and S35prepare match `issue04-russian-original` (issues #4/#6). The daemon, libnl, S70yg and S99daemon differ and remain pinned to the reviewed hashes. Observed S50app, S51hoslam and S60wifi differences are recorded as provenance; only their presence is required. Other component hashes remain unchanged.
 
 ## Spark 980 firmware 4.5.58 (Issue34)
 
@@ -355,8 +355,8 @@ The app/navigation pair (`8084000b…`/`1b2751ef…`), ygclient, RTL8723DS modul
 Linux 4.14.14 #33, 4 MiB rootfs and 20 MiB firmware. It retains the existing
 overlay storage scheme and exact fw4556 native app/navigation pair, RTL8723DS
 driver and Wi-Fi tools. DTB, kernel, rootfs and the original Zigma daemon have
-separately pinned hashes. All 21 components are checked strictly, including
-ygclient; only the existing numeric S51hoslam calibration template is allowed.
+separately pinned hashes. The remaining catalogued components are checked
+strictly, including ygclient; S50app, S51hoslam and S60wifi require presence only.
 No vendor executable is replaced. Offline catalogue tests do not establish
 successful Full installation, cold boot or physical operation on this robot;
 owner validation remains pending. Existing profiles are unchanged.
@@ -441,12 +441,31 @@ recorded 64 KiB block hashes. Its overlay kernel/rootfs selector and 24 active
 paths are recorded in `redmond-r670s-ywls-167-overlay`. The exact app/navigation
 pair already has Puron adapters. `S60wifi` loads `8189fs.ko`, and the active
 `S61network` is checked in addition to the 23 paths discussed in the issue.
-The later reporter's 23 hashes agree on 22 raw hashes; `S51hoslam` has the
-same reviewed template after only device-specific numeric calibration is
-normalized. The installer retains each robot's own script and calibration.
+The later reporter's 23 hashes agree on 22 raw hashes; the differing
+`S51hoslam` is recorded as evidence but does not gate firmware identity.
+The installer retains each robot's own script and calibration.
 A different readable `ygclient` SHA-256 produces a warning on every profile,
 including strict bases and component profiles. Other file checks still gate
 Tools and Full, and a missing or unreadable `ygclient` still blocks them. This
 compatibility exception does not change release archive integrity checks. See the
 [variant dossier](../robot-variants/redmond-rv-r670s-issue50.md) for the
 software and physical validation boundaries.
+
+### Issue 64: iHub X8 Argentina, RoboJet pair on direct kernel #16
+
+The reporter's v1.2.0 diagnostic establishes the direct kernel #16 base and
+the exact RoboJet Issue 08 app/navigation pair, with the reviewed Issue 10/40
+`S70yg` and `ygclient` 1.6.7. The new
+`ihub-x8-issue64-kernel16` component selector uses app, navigation and
+`S70yg` to distinguish it from the RoboJet Issue 08 and iHub Issue 40
+profiles. Its 20-file hash inventory excludes `S50app` and `S60wifi`, which
+the Issue 64 diagnostic did not include. These two scripts and `S51hoslam`
+must exist; the diagnostic records hashes for S50app and S60wifi when available.
+The installer preserves its original commands and calibration around the managed
+timezone preamble. A different readable
+`ygclient` hash remains advisory, while a missing or unreadable client blocks.
+
+A private synthetic NOR passed the earlier 23-check v1.2.0 Full fixture,
+activation and a new boot in QEMU. The original robot's Full installation,
+startup scripts, calibration and physical behavior remain unverified.
+See the [Issue 64 dossier](../robot-variants/ihub-x8-issue64.md).

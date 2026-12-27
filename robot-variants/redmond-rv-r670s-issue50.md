@@ -83,9 +83,10 @@ Data and firmware partition hashes describe this capture, not universal robot st
 
 ## 4. Executables and component hashes
 
-The [firmware catalog](../installer/computer/known-firmware.json) checks 24
-paths, including the native pair, Wi-Fi driver and tools, `S60wifi` and the
-additional `S61network`.
+The [firmware catalog](../installer/computer/known-firmware.json) checks 21
+path hashes, including the native pair, Wi-Fi driver and tools and the
+additional `S61network`. It requires `S50app`, `S51hoslam` and `S60wifi` to
+exist without comparing their hashes.
 
 | Runtime path | Expected SHA-256 |
 | --- | --- |
@@ -124,10 +125,9 @@ its interfaces file configures loopback and static AP addresses on wlan0/wlan1.
 No additional cloud or Zigma hook was found in that script. `S35prepare` is absent.
 The active `S99daemon` differs from the lower SquashFS file by `UART_LOG=1`.
 
-The profile accepts a different raw `S51hoslam` hash only when its reviewed
-calibration template SHA-256 is
-`959b270d49b79f021be68142740d4451762ef9b7025eb36ce87aa72039c70252`.
-The robot's numeric calibration is preserved. `strict: false` permits an
+The reported `S51hoslam` hash is provenance only. The installer does not use
+that script for firmware identity and preserves the robot's calibration when
+adding the managed timezone preamble. `strict: false` permits an
 otherwise readable SHA-256 for `ygclient` with a warning; it does not waive
 checks for the remaining files or allow mixed app/navigation pairs.
 

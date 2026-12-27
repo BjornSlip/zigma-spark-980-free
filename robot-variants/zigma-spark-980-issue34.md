@@ -115,11 +115,13 @@ replaced merely because the installer recognizes them.
 | `/root/etc/init.d/S51hoslam` | `ee9cfea73bb88da50e3c1c6ab55213ad606c0763745af1aa194b0e125183d03e` |
 | `/root/etc/init.d/S60wifi` | `caec448ba14a2849218f900e6dbca87000e7a6ce79e2b3253ee251c9644a450f` |
 
-S51hoslam normalized calibration template: `ae34c42ee68144c45f72cbb5fda55df743ce6ace2736328d3f7c6fcc390d9e9b`.
-Only the existing permitted numeric calibration exports are normalized; all
-other script content must match. This preserves the robot's own calibration.
+The recorded `S50app`, `S51hoslam` and `S60wifi` hashes are observations, not
+installer identity checks. Full installation requires those scripts to exist.
+The installer preserves the robot's own calibration when adding its managed
+timezone preamble.
 Compared with firmware 4.5.56, 16 exact file hashes match; DTB, kernel, rootfs,
-daemon and raw S51hoslam differ. S51hoslam has the same normalized template;
+daemon and observed S51hoslam differ. The two S51hoslam scripts share their
+calibration-independent structure;
 the daemon hash is already known from original Zigma profiles.
 
 ## 5. Process memory and address contracts

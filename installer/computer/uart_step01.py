@@ -225,7 +225,11 @@ report_action() {{
 }}
 report_component() {{
  if test -f "$2"; then
-  printf 'ZIGMA_COMPONENT name=%s status=present path=%s sha256=%s\\n' "$1" "$2" "$(sha256sum "$2" | cut -d ' ' -f 1)"
+  if value=$(sha256sum "$2" 2>/dev/null); then
+   printf 'ZIGMA_COMPONENT name=%s status=present path=%s sha256=%s\\n' "$1" "$2" "${{value%% *}}"
+  else
+   printf 'ZIGMA_COMPONENT name=%s status=unreadable path=%s sha256=-\\n' "$1" "$2"
+  fi
  else
   printf 'ZIGMA_COMPONENT name=%s status=missing path=%s sha256=-\\n' "$1" "$2"
  fi
@@ -305,6 +309,8 @@ report_component ygclient /root/yg/ygclient
 report_component daemon /root/app_server/daemon
 report_component wifi_app_server_grit /root/app_server/wifi_app_server_grit
 report_component demo_rplidar /root/hoslam/demo_rplidar
+report_component S50app /root/etc/init.d/S50app
+report_component S60wifi /root/etc/init.d/S60wifi
 report_component S70yg /root/etc/init.d/S70yg
 report_component firmware_version /root/etc/firmware-version
 printf 'ZIGMA_STEP01_READY mac=%s boot_id=%s\\n' "$(cat /sys/class/net/wlan0/address)" "$(cat /proc/sys/kernel/random/boot_id)"

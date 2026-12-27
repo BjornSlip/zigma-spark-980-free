@@ -97,7 +97,7 @@ Data is mounted at `/root`; vendor executables live in this writable JFFS2 tree.
 
 ## 4. Executables and component hashes
 
-These are the installer’s reviewed expected hashes, with component overrides applied. They are acceptance inputs, not a new measurement of a running robot. Numeric calibration templates and explicit alternatives retain their own scope.
+These are reviewed firmware hashes, with component overrides applied. The recorded `S50app`, `S51hoslam` and `S60wifi` hashes are provenance only: Full installation requires those scripts to exist but never compares their hashes. Other catalogued paths remain installer acceptance inputs, not new measurements of a running robot.
 
 | Runtime path | Expected SHA-256 |
 | --- | --- |
@@ -175,7 +175,6 @@ Paths retain the archive namespace (for example `/upper`); these are regular-fil
 | /modules/4.14.14/kernel/drivers/usb/gadget/legacy/g_serial.ko | 9076 | `426076a9f7e088e9d9a4894b2b403b88d74df83955ebe91ef2d4fc75de6887f0` |
 | /modules/4.14.14/kernel/drivers/usb/gadget/udc/udc-core.ko | 21988 | `42612f92d0a66cd81b054d3cd97d6e20b42685fdc674b3f51ad7b2f2ace231e4` |
 
-Normalized calibration template: `230ae6ce59d8e82c8088f9b16727d64fd50752b964be34348f03c6171eb58680`. This is a separate acceptance rule, not permission to substitute an arbitrary script.
 
 ## 5. Process memory and address contracts
 
