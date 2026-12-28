@@ -316,7 +316,7 @@
 @media(min-width:1000px){
  .software-table td:first-child strong{display:inline}
  .software-table code{display:inline;margin:0 0 0 8px}
- .compact-settings{align-items:start}
+ .compact-settings{align-items:stretch}
  #general-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
  #general-form>h2,#general-form>p,#general-form>.option-row,#general-form>.primary-button{grid-column:1/-1}
  #general-form>.primary-button{justify-self:start}

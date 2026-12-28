@@ -919,7 +919,7 @@
   "app.schedule_result_dispatched": "Отправлено",
   "app.schedule_result_failed_or_uncertain": "Ошибка или результат не подтверждён",
   "app.schedule_result_unknown": "Другой результат ({0})",
-  "html.installer_firmware_variant": "Вариант, определённый при установке",
+  "html.installer_firmware_variant": "Определённый вариант",
   "html.installer_firmware_source": "Источник варианта установки",
   "html.installer_firmware_hint": "Первое поле /root/zigma-free/installer-firmware, записанное установщиком. Это не новая проверка текущей прошивки или оборудования.",
   "app.installer_firmware_not_recorded": "Не зарегистрирован"

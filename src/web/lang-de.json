@@ -919,7 +919,7 @@
   "app.schedule_result_dispatched": "Gesendet",
   "app.schedule_result_failed_or_uncertain": "Fehlgeschlagen oder unbestätigt",
   "app.schedule_result_unknown": "Anderes Ergebnis ({0})",
-  "html.installer_firmware_variant": "Bei der Installation erkannte Variante",
+  "html.installer_firmware_variant": "Erkannte Variante",
   "html.installer_firmware_source": "Quelle der Installationsvariante",
   "html.installer_firmware_hint": "Erstes Feld von /root/zigma-free/installer-firmware, vom Installationsprogramm gespeichert. Dies ist keine erneute Prüfung der aktuellen Firmware oder Hardware.",
   "app.installer_firmware_not_recorded": "Nicht erfasst"

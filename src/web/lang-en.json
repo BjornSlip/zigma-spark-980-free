@@ -919,7 +919,7 @@
   "app.schedule_result_dispatched": "Sent",
   "app.schedule_result_failed_or_uncertain": "Failed or unconfirmed",
   "app.schedule_result_unknown": "Other result ({0})",
-  "html.installer_firmware_variant": "Variant detected at installation",
+  "html.installer_firmware_variant": "Variant detected",
   "html.installer_firmware_source": "Source of installation variant",
   "html.installer_firmware_hint": "First field of /root/zigma-free/installer-firmware, recorded by the installer. This is not a new check of the current firmware or hardware.",
   "app.installer_firmware_not_recorded": "Not recorded"
