@@ -854,6 +854,7 @@
   "app.update_phase_uploading": "Receiving update files.",
   "app.update_phase_preparing": "Verifying files and preparing backups. You can download the installer log.",
   "app.update_phase_installing": "Installing and checking services. Keep the robot powered.",
+  "app.wifi_signal_estimate": "Approximate signal strength: −100 dBm = 0%, −50 dBm = 100%. This does not measure connection speed.",
   "app.update_phase_current": "The robot already has the files in this package. No changes are needed.",
   "app.update_phase_success": "Update completed and verified. The installer log is available.",
   "app.update_phase_failed": "Update failed. Download the installer log for details.",

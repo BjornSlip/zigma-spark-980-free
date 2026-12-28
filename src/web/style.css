@@ -204,3 +204,122 @@
 .cleaning-report.report-native{background:#e2ebe5;border-left:3px solid #567364}
 .cleaning-report.report-local{background:#fff3e8;border-left:3px solid #ca8249}
 .cleaning-report .report-outcome{font-size:12px;margin-bottom:10px}
+
+/* Signal strength is an estimate; raw RSSI remains available in the tooltip. */
+.wifi-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:42px;width:42px;padding:10px}
+.wifi-bars i{display:block;width:4px;background:#d3d9cd;border-radius:2px 2px 0 0}
+.wifi-bars i:nth-child(1){height:5px}.wifi-bars i:nth-child(2){height:10px}.wifi-bars i:nth-child(3){height:15px}.wifi-bars i:nth-child(4){height:20px}
+.wifi-bars i.active{background:var(--green)}.wifi-bars.unavailable{opacity:.5}
+/* Desktop density: retain readable controls and let small windows scroll naturally. */
+@media(min-width:1000px){
+ main{padding:0 24px;max-width:none}
+ .sidebar{width:200px;padding:24px 18px}
+ main{margin-left:200px}
+ .sidebar-caption{margin-top:28px;margin-bottom:12px}
+ .sidebar nav{gap:4px}.nav-item{padding:10px 8px;gap:10px}
+ .topbar{height:48px}.page{padding-top:14px}
+ .page-heading{margin-bottom:12px;gap:12px}h1{font-size:29px;margin:2px 0}
+ .robot-summary{padding:5px 10px}
+ .stats-row{margin-bottom:14px}
+ .stat{min-height:70px;padding:10px 18px;gap:12px}
+ .stat+.stat:before{top:12px;bottom:12px}
+ .stat-value{font-size:25px}.stat-icon{padding:9px}.wifi-bars{padding:10px}
+ .control-layout{grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+ .map-panel .panel-heading{padding:12px 16px 8px;gap:8px}
+ .map-toolbar{padding:0 12px 8px;gap:2px}.map-tool{padding:6px 8px}
+ #page-control .map-stage{height:clamp(210px,calc(100dvh - 440px),560px)}
+ .robot-coordinates{padding:6px 14px 0}.map-legend{padding:8px 14px;gap:12px;flex-wrap:wrap}
+ .right-column{gap:10px}.robot-card{padding:12px 14px}
+ .robot-illustration{height:68px;width:100px;margin:0 auto 4px}
+ .robot-body{transform:rotate(-18deg) scale(.67);transform-origin:top left;left:17px;top:3px}
+ .robot-shadow{width:70px;left:15px;bottom:4px}.charge-spark{right:4px;bottom:4px;width:24px;height:24px}
+ .robot-state-label{font-size:17px}.robot-card p{margin:3px 0 6px}
+ .accessory-row{margin:0 0 10px;gap:6px}
+ .robot-card .field{margin-bottom:10px}.robot-card select{padding:8px 10px}
+ #mopping-options{margin-bottom:10px}#mopping-options .option-row{margin:4px 0}
+ .robot-card .primary-button{padding:10px 12px}
+ .robot-card .secondary-controls{margin-top:7px;gap:6px}
+ .robot-card .secondary-controls button{min-height:38px;flex-direction:row;padding:7px 4px}
+ .next-routine{padding:12px 14px}.local-note{padding:0 4px}
+ .recent-section{margin-top:16px}.section-heading{margin-bottom:10px}
+}
+
+@media(max-width:700px){.stat .wifi-bars{float:right;width:30px;height:32px;padding:6px;gap:2px;margin-top:12px}}
+
+/* Group the title and telemetry without changing their mobile reading order. */
+@media(min-width:1000px){
+ .control-overview{display:grid;grid-template-columns:minmax(180px,.35fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:14px}
+ .control-overview .page-heading{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0;min-width:0}
+ .control-overview h1{overflow-wrap:anywhere;font-size:27px}
+ .control-overview .robot-summary{padding:0;border:0;background:none;font-size:10px}
+ .control-overview .stats-row{margin:0;box-shadow:none}
+ .control-overview .stat{min-height:62px;padding:8px 12px;gap:9px}
+ .control-overview .stat-value{font-size:23px}
+ .control-overview .stat-label{line-height:1.25;display:block}
+ .control-overview .stat-icon{flex-shrink:0}
+ #page-control .map-stage{height:clamp(230px,calc(100dvh - 360px),640px)}
+ /* Keep the same text size; remove redundant vertical space around content. */
+ .maps-note,.maps-status,.maps-next p{font-size:12px;line-height:1.4}
+ .maps-note{margin-bottom:8px}.maps-status{margin:6px 0 10px}.maps-status:empty{display:none}
+ .maps-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+ .maps-columns>section{min-width:0}.maps-columns h2{margin-bottom:4px}
+ .master-library{margin:0;padding:0 0 0 20px;border-top:0;border-left:1px solid var(--line)}
+ .saved-maps-list{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+ .saved-map-card{padding:14px;border-radius:11px}
+ .saved-map-heading h2{font-size:16px;margin:0 0 6px}
+ .saved-map-preview{min-height:145px;padding:8px;margin:6px 0 8px;gap:5px;border-radius:8px}
+ .saved-map-preview canvas{max-height:160px;width:auto;height:auto}
+ .saved-preview-note,.saved-map-details,.saved-name-result{font-size:11px;line-height:1.4}
+ .saved-map-actions{gap:6px}.saved-map-actions .saved-map-name{margin:0}
+ .saved-map-name .field{margin-bottom:6px;gap:4px}.saved-name-result:empty{display:none}
+ .saved-map-actions .primary-button{padding:8px 10px}.saved-map-actions .quiet-button{padding:7px 10px}
+ .saved-map-name input{padding:7px 9px}.master-trash{margin-top:14px;padding:10px 14px}
+ .schedule-banner{padding:10px 14px;margin-bottom:8px}
+ .schedule-installation{margin-bottom:10px}.schedule-list{gap:8px;margin-bottom:14px}
+ .schedule-row{padding:12px 16px;gap:14px}.schedule-hour{font-size:22px}.schedule-row h3{margin-bottom:2px}
+ .empty-schedules{padding:24px 16px}.empty-schedules>span{margin-bottom:10px}
+ .external-cron-section{margin:16px 0}.external-cron-section>p{margin:5px 0 8px}
+ .external-cron-entry{padding:10px 14px;margin:6px 0}.external-cron-entry pre{margin:5px 0 0}
+ .cron-details{padding:10px 14px;margin:12px 0}.cron-details pre{line-height:1.5}
+ .schedule-footnote{margin-bottom:20px;line-height:1.4}
+ .activity-list{padding:0 16px;margin-bottom:16px}.activity-row{padding:11px 0;gap:12px}
+ .activity-row time{margin-top:2px}.activity-row .event-icon{padding:8px}
+ .cleaning-report p{line-height:1.4;margin-bottom:6px}.cleaning-report-map{max-height:180px;margin-top:8px}
+ .settings-grid{margin:12px 0;gap:12px}
+ .compact-settings .settings-card{padding:16px;gap:10px;border-radius:11px}
+ .compact-settings .settings-card h2{font-size:17px}
+ .settings-card p{line-height:1.4}.option-row{line-height:1.4}.option-row small{margin-top:2px;line-height:1.4}
+ .field{gap:5px}.field input,.field select{padding:8px 10px}
+ .access-fields{gap:14px}.access-form{gap:10px}.access-fields #ssh-form{padding-top:14px}
+ .setting-row{gap:10px}.sync-button{min-height:34px;padding:7px 12px}
+ .voice-row{padding:8px 0}.voice-actions{margin-top:5px}.voices-list{max-height:280px}
+ .update-settings form{gap:10px}.update-upload-panel{padding-top:12px;gap:8px}
+ .about-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,2fr);grid-template-areas:"versions project" "api project" "software software";gap:12px;align-items:start}
+ .about-versions{grid-area:versions}.about-project{grid-area:project}.about-api{grid-area:api}.about-software{grid-area:software}
+ #page-about .settings-card{padding:16px;margin:0;gap:9px;border-radius:11px;width:100%}
+ #page-about .settings-card h2{font-size:18px}
+ #page-about .about-credits,#page-about .community-projects{line-height:1.4;font-size:12px}
+ #page-about .about-credits li+li{margin-top:5px}
+ #page-about .settings-card p{font-size:12px;line-height:1.4}
+ .version-table th,.version-table td{padding:6px 8px 6px 0;font-size:12px}
+ .software-table th,.software-table td{padding:7px 10px;font-size:12px;line-height:1.35}
+ .software-table code{margin-top:2px;font-size:11px}
+ .page-footer{padding:12px 0 16px}
+}
+@media(min-width:1000px) and (max-width:1199px){
+ .control-overview{grid-template-columns:minmax(160px,.3fr) minmax(0,1fr);gap:12px}
+ .control-overview .stat{padding:8px;gap:6px}.control-overview .stat-icon:not(.wifi-bars){display:none}
+ .control-overview .battery-track{display:none}
+ .maps-columns{gap:14px}.master-library{padding-left:14px}
+}
+
+@media(min-width:1000px){
+ .software-table td:first-child strong{display:inline}
+ .software-table code{display:inline;margin:0 0 0 8px}
+ .compact-settings{align-items:start}
+ #general-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+ #general-form>h2,#general-form>p,#general-form>.option-row,#general-form>.primary-button{grid-column:1/-1}
+ #general-form>.primary-button{justify-self:start}
+ #general-form>.setting-row:has(#settings-timezone){grid-column:1/-1}
+ #general-form>.setting-row:has(#ntp-sync){align-self:center;flex-wrap:wrap;font-size:11px}
+}

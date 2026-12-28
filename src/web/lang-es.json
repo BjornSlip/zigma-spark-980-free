@@ -854,6 +854,7 @@
   "app.update_phase_uploading": "Recibiendo los archivos de actualización.",
   "app.update_phase_preparing": "Verificando archivos y preparando las copias. Puedes descargar el log del instalador.",
   "app.update_phase_installing": "Instalando y comprobando los servicios. Mantén el robot encendido.",
+  "app.wifi_signal_estimate": "Intensidad de señal aproximada: −100 dBm = 0 %, −50 dBm = 100 %. No mide la velocidad de conexión.",
   "app.update_phase_current": "El robot ya tiene los archivos de este paquete. No se necesitan cambios.",
   "app.update_phase_success": "Actualización terminada y verificada. El log del instalador está disponible.",
   "app.update_phase_failed": "La actualización ha fallado. Descarga el log del instalador para ver los detalles.",
