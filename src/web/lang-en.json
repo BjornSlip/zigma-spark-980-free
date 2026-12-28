@@ -391,7 +391,7 @@
   "app.save_master_copy.93e528": "Save master copy",
   "app.map.10e663": "Map {0}",
   "app.master_copy_saved_separately_on_the_robo.455552": "Master copy saved separately on the robot. Cleaning will not overwrite it.",
-  "app.clear_current_map_start_fresh.cfa914": "Clear current map · start fresh",
+  "app.clear_current_map_start_fresh.cfa914": "Clear current map",
   "app.clear_the_current_robot_map.d11902": "Clear the current robot map?",
   "app.will_be_discarded_from_navigation_choose.19fb79": "{0} will be discarded from navigation. Choose whether to save a protected backup first; existing master copies are kept. Plan to map your home again on the next full clean, and review no-go zones afterward. No cleaning starts automatically.",
   "app.map.31656e": "Map ",
@@ -745,6 +745,7 @@
   "app.unreadable_many": " · {0} unreadable file(s)",
   "app.telegram_transport_unavailable": "Telegram transport unavailable",
   "app.telegram_ready": "Ready",
+  "app.telegram_not_linked": "Not linked",
   "html.about_y_pattern_mopping": "About Y-pattern mopping",
   "html.about_do_not_disturb": "About Do not disturb",
   "html.dnd_voice_prompts": "Mutes voice prompts during vacuuming and mopping.",
@@ -913,5 +914,15 @@
   "app.schedule_result_reboot_dispatch_recorded": "Reboot request recorded",
   "app.schedule_result_dispatched": "Sent",
   "app.schedule_result_failed_or_uncertain": "Failed or unconfirmed",
-  "app.schedule_result_unknown": "Other result ({0})"
+  "app.schedule_result_unknown": "Other result ({0})",
+  "app.search_timezone_placeholder": "Search time zone",
+  "app.search_no_matches": "Nothing found",
+  "html.theme": "Theme",
+  "html.theme_light": "Light",
+  "html.theme_dark": "Dark",
+  "html.theme_aria": "Switch color theme",
+  "app.choose_time": "Choose time",
+  "app.time_hours": "Hours",
+  "app.time_minutes": "Minutes",
+  "app.time_done": "Done"
 }

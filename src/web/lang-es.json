@@ -391,7 +391,7 @@
   "app.save_master_copy.93e528": "Guardar copia maestra",
   "app.map.10e663": "Mapa {0}",
   "app.master_copy_saved_separately_on_the_robo.455552": "Copia maestra guardada por separado en el robot. La limpieza no la sobrescribirá.",
-  "app.clear_current_map_start_fresh.cfa914": "Borrar mapa actual · empezar de nuevo",
+  "app.clear_current_map_start_fresh.cfa914": "Borrar mapa actual",
   "app.clear_the_current_robot_map.d11902": "¿Borrar el mapa actual del robot?",
   "app.will_be_discarded_from_navigation_choose.19fb79": "{0} se descartará de la navegación. Elige si quieres guardar antes una copia protegida; se conservarán las copias maestras existentes. Prevé volver a mapear la casa en la próxima limpieza completa y revisar después las zonas prohibidas. La limpieza no comenzará automáticamente.",
   "app.map.31656e": "Mapa ",
@@ -745,6 +745,7 @@
   "app.unreadable_many": " · {0} archivos ilegibles",
   "app.telegram_transport_unavailable": "Transporte de Telegram no disponible",
   "app.telegram_ready": "Listo",
+  "app.telegram_not_linked": "No vinculado",
   "html.about_y_pattern_mopping": "Acerca del fregado en Y",
   "html.about_do_not_disturb": "Acerca de No molestar",
   "html.dnd_voice_prompts": "Silencia los avisos de voz al aspirar y fregar.",
@@ -913,5 +914,15 @@
   "app.schedule_result_reboot_dispatch_recorded": "Solicitud de reinicio registrada",
   "app.schedule_result_dispatched": "Enviado",
   "app.schedule_result_failed_or_uncertain": "Fallo o resultado sin confirmar",
-  "app.schedule_result_unknown": "Otro resultado ({0})"
+  "app.schedule_result_unknown": "Otro resultado ({0})",
+  "app.search_timezone_placeholder": "Buscar zona horaria",
+  "app.search_no_matches": "Sin resultados",
+  "html.theme": "Tema",
+  "html.theme_light": "Claro",
+  "html.theme_dark": "Oscuro",
+  "html.theme_aria": "Cambiar tema de color",
+  "app.choose_time": "Elegir hora",
+  "app.time_hours": "Horas",
+  "app.time_minutes": "Minutos",
+  "app.time_done": "Listo"
 }

@@ -391,7 +391,7 @@
   "app.save_master_copy.93e528": "Master-Kopie speichern",
   "app.map.10e663": "Karte {0}",
   "app.master_copy_saved_separately_on_the_robo.455552": "Master-Kopie separat auf dem Roboter gespeichert. Reinigung überschreibt sie nicht.",
-  "app.clear_current_map_start_fresh.cfa914": "Aktuelle Karte löschen · neu beginnen",
+  "app.clear_current_map_start_fresh.cfa914": "Aktuelle Karte löschen",
   "app.clear_the_current_robot_map.d11902": "Aktuelle Roboter-Karte löschen?",
   "app.will_be_discarded_from_navigation_choose.19fb79": "{0} wird aus der Navigation entfernt. Wähle, ob vorher eine geschützte Sicherung gespeichert wird; bestehende Master-Kopien bleiben erhalten. Plane die nächste Komplettreinigung zum Neukartieren ein und prüfe danach die Sperrzonen. Es startet keine Reinigung automatisch.",
   "app.map.31656e": "Karte ",
@@ -745,6 +745,7 @@
   "app.unreadable_many": " · {0} nicht lesbare Dateien",
   "app.telegram_transport_unavailable": "Telegram-Transport nicht verfügbar",
   "app.telegram_ready": "Bereit",
+  "app.telegram_not_linked": "Nicht verknüpft",
   "html.about_y_pattern_mopping": "Über das Wischen im Y-Muster",
   "html.about_do_not_disturb": "Über Nicht stören",
   "html.dnd_voice_prompts": "Schaltet Sprachansagen beim Saugen und Wischen stumm.",
@@ -913,5 +914,15 @@
   "app.schedule_result_reboot_dispatch_recorded": "Neustart-Anforderung protokolliert",
   "app.schedule_result_dispatched": "Gesendet",
   "app.schedule_result_failed_or_uncertain": "Fehlgeschlagen oder unbestätigt",
-  "app.schedule_result_unknown": "Anderes Ergebnis ({0})"
+  "app.schedule_result_unknown": "Anderes Ergebnis ({0})",
+  "app.search_timezone_placeholder": "Zeitzone suchen",
+  "app.search_no_matches": "Nichts gefunden",
+  "html.theme": "Design",
+  "html.theme_light": "Hell",
+  "html.theme_dark": "Dunkel",
+  "html.theme_aria": "Farbschema wechseln",
+  "app.choose_time": "Uhrzeit wählen",
+  "app.time_hours": "Stunden",
+  "app.time_minutes": "Minuten",
+  "app.time_done": "Fertig"
 }
