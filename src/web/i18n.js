@@ -29,45 +29,109 @@ function translateStatic(){
  }
  document.documentElement.lang=zigmaI18n.language;
 }
+// Runs synchronously from <head> before style.css and the page body render.
+// Kept in this external same-origin file because the robot CSP blocks inline scripts.
+(function bootTheme(){
+ const root=document.documentElement;
+ if(!root)return;
+ let theme=null;
+ try{const stored=localStorage.getItem('zigma-theme');if(stored==='dark'||stored==='light')theme=stored;}catch{}
+ if(!theme){try{const match=document.cookie.match(/(?:^|;\s*)zigma-theme=(dark|light)(?:;|$)/);if(match)theme=match[1];}catch{}}
+ if(!theme&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)theme='dark';
+ const dark=theme==='dark';
+ root.classList.add('theme-boot');
+ root.style.backgroundColor='var(--bg,'+(dark?'#111214':'#f3f6f2')+')';
+ if(theme){
+  root.dataset.theme=theme;
+  root.style.colorScheme=theme;
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute('content',dark?'#1a1b1e':'#f4f6f1');
+ }
+ const clear=()=>root.classList.remove('theme-boot');
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(clear));
+ else setTimeout(clear,0);
+})();
 async function loadJson(path){const result=await fetch(path);if(!result.ok)throw new Error(`Language file ${path}: ${result.status}`);return result.json();}
-function loadScript(path){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=path;script.onload=resolve;script.onerror=()=>reject(new Error(`Unable to load ${path}`));document.head.append(script);});}
-async function startI18n(){
- try{zigmaI18n.english=await loadJson('/lang-en.json');}catch(error){console.warn(error);}
- try{zigmaI18n.sources=await loadJson('/lang-sources.json');}catch(error){console.warn(error);}
+function loadScript(path){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=path;script.async=false;script.onload=resolve;script.onerror=()=>reject(new Error(`Unable to load ${path}`));document.head.append(script);});}
+function readStorage(storage,key){try{return storage.getItem(key)||'';}catch{return '';}}
+async function loadRobotLanguage(){
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),2500):0;
  try{
-  const codes=await loadJson('/languages.json');
-  if(Array.isArray(codes)&&codes.includes('en'))zigmaI18n.languages=[...new Set(codes.filter(code=>typeof code==='string'&&/^[a-z]{2}$/.test(code)))].map(code=>({code,name:languageName(code)})).sort((a,b)=>a.code==='en'?-1:b.code==='en'?1:a.name.localeCompare(b.name));
- }catch(error){console.warn(error);}
- let requested=localStorage.getItem('zigma-language')||'en';
- try{
-  const key=sessionStorage.getItem('zigma-key')||'';
-  const response=await fetch('/api/settings',{headers:{...(key?{Authorization:`Bearer ${key}`}:{})}});
-  if(response.ok){const settings=await response.json();if(zigmaI18n.languages.some(item=>item.code===settings.language))requested=settings.language;}
- }catch(error){console.warn(error);}
- if(zigmaI18n.languages.some(item=>item.code===requested))zigmaI18n.language=requested;
- if(zigmaI18n.language!=='en'){
-  try{zigmaI18n.current=await loadJson(`/lang-${zigmaI18n.language}.json`);}catch(error){console.warn(error);}
- }
- translateStatic();
- const select=document.getElementById('settings-language');
- if(select){
-  for(const item of zigmaI18n.languages){const option=document.createElement('option');option.value=item.code;option.textContent=item.name;select.append(option);}
-  select.value=zigmaI18n.language;
-  select.addEventListener('change',async()=>{
-   const language=select.value;
-   select.disabled=true;
-   try{
-    const key=sessionStorage.getItem('zigma-key')||'';
-    const response=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json','X-Zigma-Request':'1',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({action:'language',value:language})});
-    if(!response.ok)throw new Error(`Language setting: ${response.status}`);
-    localStorage.setItem('zigma-language',language);location.reload();
-   }catch(error){
-    select.disabled=false;select.value=zigmaI18n.language;console.error(error);
-    const result=document.getElementById('settings-result');
-    if(result){result.textContent=t('i18n.language_save_failed');result.classList.remove('hidden');}
-   }
-  });
- }
- await loadScript('/nor.js');await loadScript('/app.js');await loadScript('/update.js');
+  const key=readStorage(sessionStorage,'zigma-key');
+  const response=await fetch('/api/settings',{headers:key?{Authorization:`Bearer ${key}`}:{},...(controller?{signal:controller.signal}:{})});
+  if(!response.ok)return '';
+  const settings=await response.json();
+  return typeof settings.language==='string'?settings.language:'';
+ }catch(error){
+  if(error.name!=='AbortError')console.warn(error);
+  return '';
+ }finally{if(timer)clearTimeout(timer);}
 }
-startI18n().catch(error=>console.error(error));
+let i18nBootTimer=0;
+function revealI18n(){
+ if(i18nBootTimer){clearTimeout(i18nBootTimer);i18nBootTimer=0;}
+ document.documentElement?.classList.remove('i18n-boot');
+}
+// Hide the page until the selected language is applied, so the English source
+// markup never flashes before translation. The timer reveals the page if a
+// network request or script stalls.
+(function bootI18n(){
+ const root=document.documentElement;if(!root)return;
+ root.classList.add('i18n-boot');
+ i18nBootTimer=setTimeout(revealI18n,5000);
+})();
+async function startI18n(){
+ const stored=readStorage(localStorage,'zigma-language');
+ const packs=new Map();
+ const pack=code=>{
+  if(code==='en')return Promise.resolve({});
+  if(!packs.has(code))packs.set(code,loadJson(`/lang-${code}.json`).catch(error=>{console.warn(error);return null;}));
+  return packs.get(code);
+ };
+ if(/^[a-z]{2}$/.test(stored)&&stored!=='en')pack(stored);
+ const english=loadJson('/lang-en.json').catch(error=>{console.warn(error);return {};});
+ const sources=loadJson('/lang-sources.json').catch(error=>{console.warn(error);return {};});
+ const catalog=loadJson('/languages.json').catch(error=>{console.warn(error);return [];});
+ const robot=loadRobotLanguage();
+ try{
+  const [englishData,sourcesData,codes,robotLanguage]=await Promise.all([english,sources,catalog,robot]);
+  zigmaI18n.english=englishData&&typeof englishData==='object'&&!Array.isArray(englishData)?englishData:{};
+  zigmaI18n.sources=sourcesData&&typeof sourcesData==='object'&&!Array.isArray(sourcesData)?sourcesData:{};
+  if(Array.isArray(codes)&&codes.includes('en'))zigmaI18n.languages=[...new Set(codes.filter(code=>typeof code==='string'&&/^[a-z]{2}$/.test(code)))].map(code=>({code,name:languageName(code)})).sort((a,b)=>a.code==='en'?-1:b.code==='en'?1:a.name.localeCompare(b.name));
+  const supported=code=>zigmaI18n.languages.some(item=>item.code===code);
+  const requested=supported(robotLanguage)?robotLanguage:stored||'en';
+  zigmaI18n.language=supported(requested)?requested:'en';
+  if(robotLanguage&&supported(robotLanguage)&&stored!==robotLanguage){try{localStorage.setItem('zigma-language',robotLanguage);}catch{}}
+  if(zigmaI18n.language!=='en'){
+   const current=await pack(zigmaI18n.language);
+   if(current&&typeof current==='object'&&!Array.isArray(current))zigmaI18n.current=current;
+  }
+  if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  translateStatic();
+  const select=document.getElementById('settings-language');
+  if(select){
+   select.replaceChildren();
+   for(const item of zigmaI18n.languages){const option=document.createElement('option');option.value=item.code;option.textContent=item.name;select.append(option);}
+   select.value=zigmaI18n.language;
+   select.addEventListener('change',async()=>{
+    const language=select.value;
+    select.disabled=true;
+    try{
+     const key=readStorage(sessionStorage,'zigma-key');
+     const response=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json','X-Zigma-Request':'1',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({action:'language',value:language})});
+     if(!response.ok)throw new Error(`Language setting: ${response.status}`);
+     localStorage.setItem('zigma-language',language);location.reload();
+    }catch(error){
+     select.disabled=false;select.value=zigmaI18n.language;console.error(error);
+     const result=document.getElementById('settings-result');
+     if(result){result.textContent=t('i18n.language_save_failed');result.classList.remove('hidden');}
+    }
+   });
+  }
+ }catch(error){console.error(error);}
+ const results=await Promise.allSettled([loadScript('/nor.js'),loadScript('/app.js'),loadScript('/update.js')]);
+ for(const result of results)if(result.status==='rejected')console.warn(result.reason);
+ revealI18n();
+}
+startI18n().catch(error=>{console.error(error);revealI18n();});

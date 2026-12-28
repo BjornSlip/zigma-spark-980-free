@@ -926,5 +926,16 @@
   "app.installer_firmware_not_recorded": "Nie zapisano",
   "app.update_error_updater": "Ten aktualizator nie może zainstalować pakietu. Najpierw zainstaluj wymaganą wersję przez SSH z komputera.",
   "app.update_requires_release": "Niezgodny aktualizator. Najpierw zainstaluj {0} przez SSH z komputera. Żadne pliki nie zostały zmienione.",
-  "app.update_download_required": "Pobierz {0}"
+  "app.update_download_required": "Pobierz {0}",
+  "app.telegram_not_linked": "Nie połączono",
+  "app.search_timezone_placeholder": "Szukaj strefy czasowej",
+  "app.search_no_matches": "Nic nie znaleziono",
+  "html.theme": "Motyw",
+  "html.theme_light": "Jasny",
+  "html.theme_dark": "Ciemny",
+  "html.theme_aria": "Przełącz motyw kolorystyczny",
+  "app.choose_time": "Wybierz godzinę",
+  "app.time_hours": "Godziny",
+  "app.time_minutes": "Minuty",
+  "app.time_done": "Gotowe"
 }

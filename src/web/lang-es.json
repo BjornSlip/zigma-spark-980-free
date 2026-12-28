@@ -393,7 +393,7 @@
   "app.save_master_copy.93e528": "Guardar copia maestra",
   "app.map.10e663": "Mapa {0}",
   "app.master_copy_saved_separately_on_the_robo.455552": "Copia maestra guardada por separado en el robot. La limpieza no la sobrescribirá.",
-  "app.clear_current_map_start_fresh.cfa914": "Borrar mapa actual · empezar de nuevo",
+  "app.clear_current_map_start_fresh.cfa914": "Borrar mapa actual",
   "app.clear_the_current_robot_map.d11902": "¿Borrar el mapa actual del robot?",
   "app.will_be_discarded_from_navigation_choose.19fb79": "{0} se descartará de la navegación. Elige si quieres guardar antes una copia protegida; se conservarán las copias maestras existentes. Prevé volver a mapear la casa en la próxima limpieza completa y revisar después las zonas prohibidas. La limpieza no comenzará automáticamente.",
   "app.map.31656e": "Mapa ",
@@ -926,5 +926,16 @@
   "app.installer_firmware_not_recorded": "No registrada",
   "app.update_error_updater": "Este actualizador no puede instalar el paquete. Instala primero la versión requerida mediante el actualizador SSH del ordenador.",
   "app.update_requires_release": "Actualizador incompatible. Instala primero {0} mediante el actualizador SSH del ordenador. No se ha modificado ningún archivo.",
-  "app.update_download_required": "Descargar {0}"
+  "app.update_download_required": "Descargar {0}",
+  "app.telegram_not_linked": "No vinculado",
+  "app.search_timezone_placeholder": "Buscar zona horaria",
+  "app.search_no_matches": "Sin resultados",
+  "html.theme": "Tema",
+  "html.theme_light": "Claro",
+  "html.theme_dark": "Oscuro",
+  "html.theme_aria": "Cambiar tema de color",
+  "app.choose_time": "Elegir hora",
+  "app.time_hours": "Horas",
+  "app.time_minutes": "Minutos",
+  "app.time_done": "Listo"
 }

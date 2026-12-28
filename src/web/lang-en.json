@@ -393,7 +393,7 @@
   "app.save_master_copy.93e528": "Save master copy",
   "app.map.10e663": "Map {0}",
   "app.master_copy_saved_separately_on_the_robo.455552": "Master copy saved separately on the robot. Cleaning will not overwrite it.",
-  "app.clear_current_map_start_fresh.cfa914": "Clear current map · start fresh",
+  "app.clear_current_map_start_fresh.cfa914": "Clear current map",
   "app.clear_the_current_robot_map.d11902": "Clear the current robot map?",
   "app.will_be_discarded_from_navigation_choose.19fb79": "{0} will be discarded from navigation. Choose whether to save a protected backup first; existing master copies are kept. Plan to map your home again on the next full clean, and review no-go zones afterward. No cleaning starts automatically.",
   "app.map.31656e": "Map ",
@@ -926,5 +926,16 @@
   "app.installer_firmware_not_recorded": "Not recorded",
   "app.update_error_updater": "This updater cannot install this package. Install the required release first using the PC SSH updater.",
   "app.update_requires_release": "Incompatible updater. First install {0} using the PC SSH updater. No files have been changed.",
-  "app.update_download_required": "Download {0}"
+  "app.update_download_required": "Download {0}",
+  "app.telegram_not_linked": "Not linked",
+  "app.search_timezone_placeholder": "Search time zone",
+  "app.search_no_matches": "Nothing found",
+  "html.theme": "Theme",
+  "html.theme_light": "Light",
+  "html.theme_dark": "Dark",
+  "html.theme_aria": "Switch color theme",
+  "app.choose_time": "Choose time",
+  "app.time_hours": "Hours",
+  "app.time_minutes": "Minutes",
+  "app.time_done": "Done"
 }

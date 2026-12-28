@@ -393,7 +393,7 @@
   "app.save_master_copy.93e528": "Сохранить эталонную копию",
   "app.map.10e663": "Карта {0}",
   "app.master_copy_saved_separately_on_the_robo.455552": "Эталонная копия сохранена отдельно на роботе. Уборка не перезапишет её.",
-  "app.clear_current_map_start_fresh.cfa914": "Очистить текущую карту · начать заново",
+  "app.clear_current_map_start_fresh.cfa914": "Очистить текущую карту",
   "app.clear_the_current_robot_map.d11902": "Очистить текущую карту робота?",
   "app.will_be_discarded_from_navigation_choose.19fb79": "{0} будет удалена из навигации. Выберите, нужно ли сначала сохранить защищённую резервную копию; существующие эталоны сохранятся. При следующей полной уборке потребуется заново построить карту и настроить запретные зоны. Автоматическая уборка не запустится.",
   "app.map.31656e": "Карта ",
@@ -926,5 +926,16 @@
   "app.installer_firmware_not_recorded": "Не зарегистрирован",
   "app.update_error_updater": "Этот обновлятор не может установить пакет. Сначала установите необходимую версию через SSH с компьютера.",
   "app.update_requires_release": "Несовместимый обновлятор. Сначала установите {0} через SSH с компьютера. Файлы не изменены.",
-  "app.update_download_required": "Скачать {0}"
+  "app.update_download_required": "Скачать {0}",
+  "app.telegram_not_linked": "Не привязан",
+  "app.search_timezone_placeholder": "Поиск часового пояса",
+  "app.search_no_matches": "Ничего не найдено",
+  "html.theme": "Тема",
+  "html.theme_light": "Светлая",
+  "html.theme_dark": "Тёмная",
+  "html.theme_aria": "Переключить цветовую тему",
+  "app.choose_time": "Выбрать время",
+  "app.time_hours": "Часы",
+  "app.time_minutes": "Минуты",
+  "app.time_done": "Готово"
 }
