@@ -214,29 +214,15 @@ def idle(robot):
 
 def firmware_gate():
     # Managed installs retain the original init files in vendor-init.
+    # S51hoslam is not a firmware identity input; timezone migration tracks
+    # that file separately in its own verified transaction.
     checks = installer.firmware_checks().replace('value=$(sha256sum "$1"', '''case "$1" in
  /etc/inittab) set -- /root/zigma-free/vendor-init/inittab.original;;
  /root/etc/init.d/S70yg) set -- /root/zigma-free/vendor-init/S70yg;;
  /root/etc/init.d/S99daemon) set -- /root/zigma-free/vendor-init/S99daemon;;
  esac
  value=$(sha256sum "$1"''')
-    # Strip only our exact preamble for the vendor digest/calibration checks.
-    checks = checks.replace('value=$(sha256sum "$1"',
-                            'value=$(upgrade_firmware_bytes "$1" | sha256sum')
-    checks = checks.replace("value=$(sed ", 'value=$(upgrade_navigation_original "$1" | sed ')
-    checks = checks.replace("' \"$1\" | sha256sum)", "' | sha256sum)")
     return '''set -eu
-upgrade_navigation_original() {
- test -f "$1" && test ! -L "$1" || return 1
- if test "$(sed -n '2p' "$1")" = '# zigma-selected-timezone-v1'; then
-  test "$(sed -n '3p' "$1")" = 'if [ -f /root/etc/localtime ]; then TZ=:/root/etc/localtime; export TZ; fi' || return 1
-  head -n 1 "$1"
-  tail -n +4 "$1"
- else cat "$1"; fi
-}
-upgrade_firmware_bytes() {
- case "$1" in /root/etc/init.d/S51hoslam) upgrade_navigation_original "$1";; *) cat "$1";; esac
-}
 profile=full
 requested_profile=full
 layout=$(awk 'NR>1 {gsub(/"/,"",$4); printf "%s:%s;",$4,$2}' /proc/mtd)

@@ -122,6 +122,10 @@ settings, tokens and factory firmware. RC17 also migrates the boot timezone:
 it installs `S04zigma-timezone` and adds the selected-zone preamble to `S51hoslam`,
 preserving its launch commands, calibrations and permissions. These two files use
 the same verified PC backups and rollback transaction as the runtime update.
+`S50app`, `S51hoslam` and `S60wifi` must exist for Full installation, but
+their hashes do not gate firmware identity. The diagnostic records the hashes
+of `S50app` and `S60wifi` for provenance. The updater still verifies the exact
+bytes of `S51hoslam` that it changes so it can restore them if needed.
 If the boot hook was absent, rollback removes the newly added copy. Unknown edits
 or concurrent changes are refused. Repeating the migration does not duplicate it.
 

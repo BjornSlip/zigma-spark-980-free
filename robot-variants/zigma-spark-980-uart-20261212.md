@@ -111,8 +111,9 @@ The installer checks these exact paths for this component profile. They are arch
 | `/root/yg/ygclient` | `6f9a7e1aa2ef30e7c277bdc4ae47ff9f7e04546dbd1c1210afe5cc224aef26cd` |
 | `/usr/sbin/dropbear` | `4384269322e256de64f34cbff3d3a9f08735f86e5a4a27daff3997ad3dcbff06` |
 
-Service activation requires the exact app/navigation pair. The startup template
-check accepts reviewed numeric calibration differences while preserving device values.
+Service activation requires the exact app/navigation pair. `S50app`, `S51hoslam`
+and `S60wifi` require presence only; their recorded hashes are provenance.
+The installer preserves device calibration when adding its managed timezone preamble.
 
 ## 5. Process memory and address contracts
 

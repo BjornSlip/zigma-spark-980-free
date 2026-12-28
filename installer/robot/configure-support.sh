@@ -17,6 +17,7 @@ configure_support() {
      printf '%s\n' '# zigma-selected-timezone-v1' 'if [ -f /root/etc/localtime ]; then TZ=:/root/etc/localtime; export TZ; fi'
      tail -n +2 "$nav"
    } > "$stage/hoslam-timezone"
+   sh -n "$stage/hoslam-timezone"
    replace "$stage/hoslam-timezone" "$nav" 700
   fi
  fi

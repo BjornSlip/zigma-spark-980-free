@@ -148,16 +148,13 @@ def firmware_checks(catalog=None):
     if catalog['schema'] != 2:
         raise ValueError('Unknown firmware catalog schema')
     path_pattern = r'/[A-Za-z0-9_./-]+'
+    startup_paths = ('/root/etc/init.d/S50app', '/root/etc/init.d/S51hoslam',
+                     '/root/etc/init.d/S60wifi')
     lines = ["""firmware_bad=0
 firmware_variant=unreviewed
 firmware_s70yg_alternatives=
 firmware_digest() {
  value=$(sha256sum "$1" 2>/dev/null) || return 1
- printf '%s' "${value%% *}"
-}
-firmware_calibration_digest() {
- test -f "$1" || return 1
- value=$(sed 's/^\\([ \\t]*export HOSLAM_\\(LASER_ANGLE\\|GYRO_KGTG\\|TOF_OFFSET\\|TOF_XTALK\\|GYRO_[XYZ]_OFFSET\\|ACC_[XYZ]_OFFSET\\)=\\)[+-]\\{0,1\\}[0-9][0-9]*\\(\\.[0-9][0-9]*\\)\\{0,1\\}$/\\1CALIBRATION/' "$1" | sha256sum) || return 1
  printf '%s' "${value%% *}"
 }
 verify_firmware_files() {
@@ -169,12 +166,6 @@ verify_firmware_files() {
   esac
   if test "$actual" = "$expected"; then
    echo "Firmware PASS: $path SHA256=$actual"
-  elif test "$path" = /root/etc/init.d/S51hoslam && test -n "${firmware_startup_alternative:-}" &&
-       test "$actual" = "$firmware_startup_alternative"; then
-   echo "Firmware PASS: $path exact reviewed hardware adaptation"
-  elif test "$path" = /root/etc/init.d/S51hoslam && test -n "${firmware_calibration_template:-}" &&
-       test "$(firmware_calibration_digest "$path")" = "$firmware_calibration_template"; then
-   echo "Firmware PASS: $path reviewed template with device-specific calibration preserved"
   elif test "$path" = /root/etc/init.d/S70yg && test -n "${firmware_s70yg_alternatives:-}" &&
        printf '%s\n' "$firmware_s70yg_alternatives" | grep -Fqx "$actual"; then
    echo "Firmware PASS: $path reviewed alternative SHA256=$actual"
@@ -199,6 +190,10 @@ case "$layout:${kernel_sha:-}:${rootfs_sha:-}" in"""]
         strict = variant.get('strict', False)
         if not isinstance(strict, bool):
             raise ValueError('Invalid firmware strict policy')
+        if (any(path in files for path in startup_paths)
+                or 'navigation_calibration_template_sha256' in variant
+                or 'navigation_startup_alternative_sha256' in variant):
+            raise ValueError('Presence-only startup scripts cannot be firmware identity checks')
         for path, digest in files.items():
             if not re.fullmatch(path_pattern, path) or not re.fullmatch(r'[a-f0-9]{64}', digest):
                 raise ValueError('Invalid firmware catalog entry')
@@ -209,13 +204,6 @@ case "$layout:${kernel_sha:-}:${rootfs_sha:-}" in"""]
                 or not all(re.fullmatch(path_pattern, path) for path in wifi_libs.split(':'))
                 or wifi_bin + '/wpa_supplicant' not in files):
             raise ValueError('Invalid firmware profile')
-        # A base profile may carry its own navigation template when its exact
-        # app/navigation pair is part of the base (no separate component).
-        base_calibration = variant.get('navigation_calibration_template_sha256', '')
-        if base_calibration and (not isinstance(base_calibration, str)
-                                 or not re.fullmatch(r'[a-f0-9]{64}', base_calibration)
-                                 or '/root/etc/init.d/S51hoslam' not in files):
-            raise ValueError('Invalid navigation calibration template')
         selector = f"{layout}:{files['/dev/mtd2']}:{files['/dev/mtd3']}"
         if selector in selectors:
             raise ValueError('Duplicate firmware profile selector')
@@ -256,15 +244,10 @@ case "$layout:${kernel_sha:-}:${rootfs_sha:-}" in"""]
             component_names = set(catalog['variants'])
             for component in component_profiles:
                 cf, cn, note = component['files'], component['name'], component['note']
-                calibration = component.get('navigation_calibration_template_sha256', '')
-                startup_alternative = component.get('navigation_startup_alternative_sha256', '')
-                if startup_alternative and (not isinstance(startup_alternative, str)
-                        or not re.fullmatch(r'[a-f0-9]{64}', startup_alternative)
-                        or '/root/etc/init.d/S51hoslam' not in cf):
-                    raise ValueError('Invalid navigation startup alternative')
-                if calibration and (not isinstance(calibration, str) or not re.fullmatch(r'[a-f0-9]{64}', calibration)
-                                    or '/root/etc/init.d/S51hoslam' not in cf):
-                    raise ValueError('Invalid navigation calibration template')
+                if (any(path in cf for path in startup_paths)
+                        or 'navigation_calibration_template_sha256' in component
+                        or 'navigation_startup_alternative_sha256' in component):
+                    raise ValueError('Presence-only startup scripts cannot be firmware identity checks')
                 # Hardware alternatives replace hash checks only, never robot files.
                 replacements = component.get('replace_module_checks', {})
                 module_path = r'/root/(?:firmware/arobot/)?modules/[A-Za-z0-9_-]+\.ko'
@@ -286,13 +269,11 @@ case "$layout:${kernel_sha:-}:${rootfs_sha:-}" in"""]
                     raise ValueError('Duplicate component profile selector')
                 occupied.add(cs); component_names.add(cn)
                 lines += [' ' + cs + ')', '  firmware_variant=' + shlex.quote(cn),
-                          '  firmware_strict=1', '  firmware_startup_alternative=' + shlex.quote(startup_alternative), '  firmware_calibration_template=' + shlex.quote(calibration), "  verify_firmware_files <<'ZIGMA_COMPONENT_FIRMWARE'"]
+                          '  firmware_strict=1', "  verify_firmware_files <<'ZIGMA_COMPONENT_FIRMWARE'"]
                 lines.extend(f'{digest} {path}' for path, digest in cf.items())
-                lines += ['ZIGMA_COMPONENT_FIRMWARE', '  firmware_strict=0', '  firmware_startup_alternative=', '  firmware_calibration_template=',
+                lines += ['ZIGMA_COMPONENT_FIRMWARE', '  firmware_strict=0',
                           '  echo ' + shlex.quote('Firmware NOTE: ' + note), '  ;;']
             lines += [' *)']
-        if base_calibration:
-            lines += [' firmware_calibration_template=' + shlex.quote(base_calibration)]
         lines += [" verify_firmware_files <<'ZIGMA_REVIEWED_FIRMWARE'"]
         pairs = variant.get('native_pairs', [])
         if not isinstance(pairs, list):
@@ -302,8 +283,6 @@ case "$layout:${kernel_sha:-}:${rootfs_sha:-}" in"""]
         lines.extend(f'{digest} {path}' for path, digest in files.items()
                      if not pairs or path not in native_paths)
         lines += ['ZIGMA_REVIEWED_FIRMWARE']
-        if base_calibration:
-            lines += [' firmware_calibration_template=']
         if pairs:
             original = ':'.join(files[path] for path in native_paths)
             seen = {original}
@@ -343,6 +322,20 @@ case "$layout:${kernel_sha:-}:${rootfs_sha:-}" in"""]
  echo "Firmware base unreviewed: layout=$layout kernel=${kernel_sha:-UNREADABLE} rootfs=${rootfs_sha:-UNREADABLE}" >&2
  ;;
 esac
+for startup in /root/etc/init.d/S50app /root/etc/init.d/S51hoslam /root/etc/init.d/S60wifi; do
+ if ! test -e "$startup"; then
+  firmware_bad=1
+  echo "Firmware UNKNOWN: $startup missing" >&2
+ fi
+ if test "$startup" = /root/etc/init.d/S50app || test "$startup" = /root/etc/init.d/S60wifi; then
+  if test -e "$startup"; then
+   startup_sha=$(firmware_digest "$startup") || startup_sha=UNREADABLE
+  else
+   startup_sha=MISSING
+  fi
+  echo "Firmware INFO: $startup SHA256=$startup_sha (informational only)"
+ fi
+done
 if test "$firmware_bad" = 0; then
  echo "Firmware recognized: $firmware_variant"
 else
