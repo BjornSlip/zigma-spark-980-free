@@ -12,6 +12,7 @@ component profile is selected.
 | Variant | Flash / kernel | Native family | App server version | Recorded MCU firmware (`app.afw`) | Installer profile |
 | --- | --- | --- | --- | --- | --- |
 | [abir-x8/issue-12](abir-x8-issue12.md) | direct / #20 | robojet | `3.0.9` (contributor-supplied) | `4.00.26` (contributor-supplied) | `abir-x8-issue12-kernel20` |
+| [abir-x8/issue-66](abir-x8-issue66.md) | overlay / #23 | robojet | Unknown (`/root/fwversion` is `4.0.30`) | Unknown | `okami-u100-plus-issue09-kernel23` (shared hashes) |
 | [abir-x8 / iHub X8 Argentina / issue-40](abir-x8-issue40.md) | direct / #16 | puron | `V2.7.2 21/10/16` (inferred) | Unknown | `abir-x8-argentina-puron-kernel16` |
 | [iHub X8 Argentina / issue-64](ihub-x8-issue64.md) | direct / #16 | robojet | `3.0.9` (inferred) | Unknown | `ihub-x8-issue64-kernel16` |
 | [okami-u100-plus/issue-09](okami-u100-plus-issue09.md) | overlay / #23 | robojet | `3.0.9` | `4.00.26` | `okami-u100-plus-issue09-kernel23` |

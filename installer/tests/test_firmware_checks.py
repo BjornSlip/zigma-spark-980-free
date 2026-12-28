@@ -114,6 +114,28 @@ class FirmwareChecks(unittest.TestCase):
         changed['/root/yg/ygclient'] = None
         self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:ssh:1:'))
 
+    def test_issue66_abir_shares_okami_issue09_profile(self):
+        reported = json.loads((ROOT/'tests/fixtures/issue66-reported-hashes.json').read_text())['files']
+        base = 'ciccia-original-kernel23'
+        profile = next(p for p in CATALOG['variants'][base]['component_profiles']
+                       if p['name'] == 'okami-u100-plus-issue09-kernel23')
+        self.assertEqual(len(profile['files']), 17)
+        self.assertTrue(all(reported[path] == digest for path, digest in profile['files'].items()))
+        for requested in ('ssh', 'tools', 'full'):
+            result, output = self.run_checks(base, changed=reported, requested=requested)
+            self.assertTrue(result.startswith(f'RESULT:{requested}:0:'))
+            self.assertIn('Firmware recognized: okami-u100-plus-issue09-kernel23', output)
+            for path in (STARTUP[0], STARTUP[2]):
+                self.assertIn(f'Firmware INFO: {path} SHA256={reported[path]}', output)
+        for path in ('/dev/mtd2', APP, NAV, '/root/etc/init.d/S70yg'):
+            changed = dict(reported, **{path: 'a' * 64})
+            with self.subTest(required_hash=path):
+                self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:ssh:1:'))
+        for path in STARTUP:
+            changed = dict(reported, **{path: 'a' * 64})
+            with self.subTest(presence_only=path):
+                self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:full:0:'))
+
     def test_issue20_full_and_strict_components(self):
         # Hash differences reported in diagnostic-20261201-204110-144463.json.
         observed = {

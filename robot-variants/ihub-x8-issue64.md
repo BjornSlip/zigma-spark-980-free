@@ -75,7 +75,7 @@ The matching binaries enable the reviewed RoboJet map and area adapters. No Issu
 
 ## 8. Boot, hardware and timezone
 
-The reporter confirmed SSH access after a physical cold boot **before** Full installation. A private synthetic NOR completed Full installation, activation and a second boot in QEMU. That laboratory uses the Ciccia kernel #23 and adapted DTB, hwsim and finite MCU replay; it did not execute the Issue 64 kernel #16, U-Boot or physical hardware. The original robot's timezone and peripheral identities are not established.
+The reporter confirmed SSH access after a physical cold boot **before** Full installation. The current installer completed Full installation, activation, web health and a second boot on the private synthetic NOR in QEMU. Installed files matched the generated bundle. That laboratory uses the Ciccia kernel #23 and adapted DTB, hwsim and finite MCU replay; it did not execute the Issue 64 kernel #16, U-Boot or physical hardware. The original robot's timezone and peripheral identities are not established.
 
 ## 9. Known limitations
 
