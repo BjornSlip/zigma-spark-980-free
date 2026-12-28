@@ -159,7 +159,7 @@ function updateWifiSignal(wifi){
  const available=wifi?.available===true&&Number.isFinite(wifi.signal_dbm);
  const percent=available?Math.round(Math.max(0,Math.min(100,2*(wifi.signal_dbm+100)))):null;
  const signal=$('wifi-signal');
- signal.replaceChildren(document.createTextNode(available?String(percent):'—'),...(available?[unit('%')]:[]));
+ signal.replaceChildren(document.createTextNode(available?String(percent):'—'),...(available?[unit(`% (${wifi.signal_dbm} dBm)`)]:[]));
  const description=available?`${wifi.signal_dbm} dBm · ${t('app.wifi_signal_estimate')}`:t('app.wi_fi_signal_unavailable.6a5c5a');
  signal.title=description;
  $('wifi-bars').title=description;
