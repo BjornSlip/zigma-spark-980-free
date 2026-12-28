@@ -17,6 +17,7 @@ import subprocess
 import socket
 import ssl
 import tarfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -370,7 +371,8 @@ def build(profile, key, base_url, name='Vacuum', telegram=False):
             info=tarfile.TarInfo(n);info.size=len(data);info.mode=mode;info.mtime=0
             tar.addfile(info,io.BytesIO(data))
     bundle=gzip.compress(archive.getvalue(),mtime=0)
-    substitutions={'REPORT_TOKEN':secrets.token_hex(16),'PROFILE':profile,'PUBLIC_KEY':key,'SERVER_BASE':base_url,
+    substitutions={'REPORT_TOKEN':secrets.token_hex(16),'REPORT_SERVER':re.match(r'http://[0-9.]+:[0-9]+', base_url).group(),
+        'PROFILE':profile,'PUBLIC_KEY':key,'SERVER_BASE':base_url,
         'BUNDLE_SHA':digest(bundle),'BUNDLE_KIB':str((len(bundle)+1023)//1024),
         'PAYLOAD_KIB':str(sum((len(d)+1023)//1024 for d,_ in files.values())+128),
         'STACK_KIB':str(sum((len(d)+1023)//1024 for n,(d,_) in files.items() if n.startswith('stack/'))+128),
@@ -394,8 +396,60 @@ def handler_for(assets, report_directory=None, report_scripts=()):
         match = re.search(rb'^report_token=([a-f0-9]{32})$', script, re.MULTILINE)
         if match:
             tokens.add('/install-report/' + match[1].decode())
+    uploads = {}
+    upload_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        def report_reply(self, code):
+            self.send_response(code)
+            self.send_header('Content-Length', '0')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+
+        def receive_report_get(self):
+            path = self.path.split('/')
+            prefix = '/'.join(path[:3])
+            if prefix not in tokens or report_directory is None:
+                self.send_error(404); return
+            action = path[3] if len(path) > 3 else ''
+            with upload_lock:
+                if action == 'begin' and len(path) == 6:
+                    size, expected_hash = path[4:]
+                    if not re.fullmatch(r'[0-9]{1,7}', size) or not 0 < int(size) <= 2 * 1024 * 1024 or not re.fullmatch(r'[0-9a-f]{64}', expected_hash):
+                        self.report_reply(400); return
+                    uploads[prefix] = {'size': int(size), 'sha256': expected_hash, 'data': bytearray(), 'next': 0}
+                    self.report_reply(200); return
+                state = uploads.get(prefix)
+                if state is None:
+                    self.report_reply(409); return
+                if action == 'piece' and len(path) == 6:
+                    index, hex_data = path[4:]
+                    if not re.fullmatch(r'[0-9]{1,5}', index) or int(index) != state['next'] or not re.fullmatch(r'(?:[0-9a-f]{2}){1,1024}', hex_data):
+                        self.report_reply(400); return
+                    data = bytes.fromhex(hex_data)
+                    if len(state['data']) + len(data) > state['size']:
+                        self.report_reply(413); return
+                    state['data'].extend(data)
+                    state['next'] += 1
+                    self.report_reply(200); return
+                if action == 'end' and len(path) == 4:
+                    data = bytes(state['data'])
+                    if len(data) != state['size'] or digest(data) != state['sha256']:
+                        self.report_reply(409); return
+                    try:
+                        destination = Path(report_directory) / ('robot-install-' + secrets.token_hex(8) + '.log')
+                        with destination.open('xb') as output:
+                            destination.chmod(0o600)
+                            output.write(data)
+                    except OSError:
+                        self.report_reply(500); return
+                    del uploads[prefix]
+                    status = re.search(rb'ZIGMA_INSTALL_EXIT_CODE=([0-9]{1,3})\n$', data)
+                    print('Robot installer output saved:', destination, 'exit code:',
+                          status[1].decode() if status else 'unknown', flush=True)
+                    self.report_reply(200); return
+                self.report_reply(400)
+
         def do_POST(self):
             if self.path not in tokens or report_directory is None:
                 self.send_error(404); return
@@ -425,6 +479,8 @@ def handler_for(assets, report_directory=None, report_scripts=()):
             self.end_headers()
 
         def do_GET(self):
+            if self.path.startswith('/install-report/'):
+                self.receive_report_get(); return
             content=assets.get(self.path)
             if content is None:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Length',str(len(content)))
@@ -433,7 +489,7 @@ def handler_for(assets, report_directory=None, report_scripts=()):
         def log_message(self,format,*args):
             # Log asset names only; never reflect arbitrary request contents.
             path = getattr(self, 'path', '')
-            asset = ('install-report' if path in tokens else
+            asset = ('install-report' if any(path == token or path.startswith(token+'/') for token in tokens) else
                      path.rsplit('/', 1)[-1] if path in assets else 'rejected')
             print('Installer request:', self.client_address[0],
                   getattr(self, 'command', None) or 'invalid', asset,

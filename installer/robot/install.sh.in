@@ -6,7 +6,7 @@ PATH=/bin:/usr/bin:/sbin:/usr/sbin
 export PATH
 # Capture the entire transaction, including preflight and rollback failures.
 report_token=@@REPORT_TOKEN@@
-report_server=@@SERVER_BASE@@
+report_server=@@REPORT_SERVER@@
 report_log=$(mktemp /tmp/zigma-install-output.XXXXXX) || exit 1
 report_finish() {
  report_rc=$?
@@ -14,8 +14,27 @@ report_finish() {
  trap - EXIT HUP INT TERM
  printf '\nZIGMA_INSTALL_EXIT_CODE=%s\n' "$report_rc" >>"$report_log"
  cat "$report_log"
- # BusyBox wget supports --post-file; never let reporting replace the install result.
- if wget -q -T 10 -t 1 -O /dev/null --post-file="$report_log" "$report_server/install-report/$report_token"; then
+ # The original BusyBox wget can GET but cannot POST. Keep request lines short.
+ report_size=$(wc -c <"$report_log")
+ report_sha=$(sha256sum "$report_log" | cut -d ' ' -f 1)
+ report_url="$report_server/install-report/$report_token"
+ report_sent=0
+ if test "$report_size" -gt 0 && test "$report_size" -le 2097152 &&
+    wget -q -T 10 -O /dev/null "$report_url/begin/$report_size/$report_sha"; then
+  report_index=0
+  report_count=$(((report_size + 1023) / 1024))
+  report_sent=1
+  while test "$report_index" -lt "$report_count"; do
+   report_hex=$(dd if="$report_log" bs=1024 skip="$report_index" count=1 2>/dev/null | od -An -tx1 -v | tr -d ' \n')
+   if test -z "$report_hex" || ! wget -q -T 10 -O /dev/null "$report_url/piece/$report_index/$report_hex"; then
+    report_sent=0
+    break
+   fi
+   report_index=$((report_index + 1))
+  done
+  if test "$report_sent" = 1 && ! wget -q -T 10 -O /dev/null "$report_url/end"; then report_sent=0; fi
+ fi
+ if test "$report_sent" = 1; then
   rm -f "$report_log"
  else
   echo "WARNING: Could not send installer output; retained at $report_log" >&2
@@ -46,6 +65,46 @@ safe_dir() { test ! -L "$1" || fail "Symlink directory: $1"; test ! -e "$1" || t
 for tool in id cat awk sha256sum cut df uname cmp grep mkdir cp mv chmod flock sync mktemp pidof date rm dirname; do
  command -v "$tool" >/dev/null || fail "Missing tool: $tool"
 done
+diagnostic_file() {
+ diagnostic_path=$1
+ if test -L "$diagnostic_path";then
+  echo "System file: $diagnostic_path symlink"
+ elif test ! -e "$diagnostic_path";then
+  echo "System file: $diagnostic_path MISSING"
+ elif test ! -f "$diagnostic_path";then
+  echo "System file: $diagnostic_path not-regular"
+ else
+  if test -x "$diagnostic_path";then diagnostic_exec=yes;else diagnostic_exec=no;fi
+  if test -r "$diagnostic_path";then
+   diagnostic_sha=$(sha "$diagnostic_path" 2>/dev/null) || diagnostic_sha=UNREADABLE
+  else diagnostic_sha=UNREADABLE;fi
+  echo "System file: $diagnostic_path executable=$diagnostic_exec SHA256=$diagnostic_sha (informational)"
+ fi
+}
+echo SYSTEM_DIAGNOSTICS_BEGIN
+echo "Kernel: $(uname -srm 2>/dev/null || echo unavailable)"
+if test -r /etc/os-release;then
+ awk -F= '$1=="ID" || $1=="VERSION_ID" || $1=="PRETTY_NAME" {print "OS " $0}' /etc/os-release
+else echo 'OS release: unavailable';fi
+if test -r /proc/mtd;then awk 'NR>1 {print "MTD " $0}' /proc/mtd;else echo 'MTD: unavailable';fi
+if test -r /proc/mounts;then
+ awk '$2=="/" || $2=="/root" || $2=="/root/firmware/arobot" {print "Mount " $1 " " $2 " " $3 " " $4}' /proc/mounts
+fi
+df -Pk /root /tmp 2>/dev/null || echo 'Space: unavailable'
+for diagnostic_path in /usr/sbin/dropbear /etc/init.d/S70user /etc/inittab /root/etc/init.d/S50app /root/etc/init.d/S51hoslam /root/etc/init.d/S60wifi;do
+ diagnostic_file "$diagnostic_path"
+done
+if pidof dropbear >/dev/null 2>&1;then echo 'Dropbear process: present';else echo 'Dropbear process: absent';fi
+if test -r /proc/net/tcp && awk 'NR>1 && $2 ~ /:0016$/ && $4=="0A" {found=1} END{exit !found}' /proc/net/tcp;then
+ echo 'SSH TCP/22 listener: present'
+else echo 'SSH TCP/22 listener: absent';fi
+if command -v ifconfig >/dev/null 2>&1;then
+ ifconfig wlan0 2>/dev/null | awk '/inet addr:|inet / {sub(/^[ \t]+/, ""); print "wlan0 IPv4: " $0; found=1; exit} END{if (!found) print "wlan0 IPv4: unavailable"}'
+fi
+if test -r /proc/net/route;then
+ awk 'NR>1 && $2=="00000000" {print "Default route interface: " $1; found=1} END{if (!found) print "Default route: unavailable"}' /proc/net/route
+fi
+echo SYSTEM_DIAGNOSTICS_END
 case "$action" in install|--check) :;;*) fail 'Usage: install.sh [--check]';;esac
 test "$(id -u)" = 0 || fail 'Root required'
 case "$(uname -m)" in arm*) :;;*) fail 'ARM robot required';;esac

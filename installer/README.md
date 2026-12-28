@@ -260,17 +260,23 @@ See [Instructions and troubleshooting](../USAGE.md) for everyday use, SSH comman
 
 ### Robot installation output
 
+The entry script records a short read-only system snapshot before its early
+compatibility checks: kernel and OS, flash layout and mounts, free space,
+Dropbear and startup-file status, SSH listener, and wlan0 IPv4/default route.
+It does not print Wi-Fi credentials, SSH keys, tokens or vendor responses.
+
 Generated `install.sh` captures stdout and stderr, including preflight errors and
 transaction rollback output. At completion it prints the captured output and
-POSTs it, with `ZIGMA_INSTALL_EXIT_CODE`, to the local installer server. Reporting
+sends it in numbered GET sections, with `ZIGMA_INSTALL_EXIT_CODE`, to the local installer server. Reporting
 never changes the installation exit code. The wizard and CLI save each received
 report as `robot-install-*.log` in the private session/output directory and print
 its path and exit code. Reports are not available through HTTP GET.
 
 Keep the installer server running and reachable until the report arrives. The
 endpoint uses a per-script random token and accepts at most 2 MiB per report.
-Delivery uses the robot's BusyBox `wget --post-file`, with a bounded timeout. If
-sending fails (including an unavailable server or unsupported wget), the robot
+The robot sends 1 KiB sections with its original BusyBox `wget` GET. The server
+checks their order, total size and SHA-256 before saving a complete report.
+If sending fails (including an unavailable server), the robot
 retains `/tmp/zigma-install-output.*` and prints its path. No final report can be
 guaranteed after power loss, SIGKILL, failure to create the initial temporary log,
 or a shell parse error. Temporary robot logs do not survive reboot. Output is
