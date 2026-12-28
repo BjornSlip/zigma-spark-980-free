@@ -4880,6 +4880,7 @@
               "failed",
               "incompatible",
               "unhealthy",
+              "up-to-date",
               "rolled-back",
               "rollback-failed",
               "cancelled"

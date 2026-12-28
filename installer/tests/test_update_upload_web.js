@@ -42,6 +42,8 @@ const fixture=(extra=[])=>archive([['release/update-manifest.json',manifest],['r
  ctx.t=key=>dictionaries[0][key];ctx.tf=(key,value)=>ctx.t(key).replace('{0}',value);ctx.clearTimeout=()=>{};ctx.setTimeout=()=>1;
  ctx.updateUploadRender({phase:'success',version:'test',log_available:true});
  assert.match(elements['update-upload-result'].textContent,/completed and verified/);assert(!elements['update-log-download'].hidden);
+ ctx.updateUploadRender({phase:'up-to-date',version:'test',changed:0,log_available:true});
+ assert.match(elements['update-upload-result'].textContent,/No changes are needed/);assert(!elements['update-upload-start'].disabled);assert(!elements['update-log-download'].hidden);
  ctx.updateUploadRender({phase:'rolled-back',log_available:true});assert.match(elements['update-upload-result'].textContent,/previous files were restored/);
  ctx.updateUploadRender({phase:'preparing',log_available:true});assert(elements['update-upload-start'].disabled);
  assert.match(ctx.updateUploadMessage('update_idle'),/idle robot/);

@@ -793,7 +793,7 @@ static void wu_install(const char *stage, cJSON *j) {
     const char *error = "update_checksum";
     char p[512], target[512], hash[65];
     cJSON *row;
-    int index = 0;
+    int index = 0, runtime_changes = 0;
     cJSON_ArrayForEach(row, get(j, "files")) {
         snprintf(p, sizeof p, "%s/%d.data", stage, index++);
         char message[256];
@@ -810,8 +810,20 @@ static void wu_install(const char *stage, cJSON *j) {
         if (lstat(p, &st) || st.st_size != num(row, "size", -1) || !release_digest(p, hash) ||
             strcmp(hash, str(row, "sha256", "")))
             goto fail;
+        char installed[65];
+        if (!wu_regular_path(str(row, "target", ""), false) ||
+            !release_digest(str(row, "target", ""), installed) || strcmp(installed, hash))
+            runtime_changes++;
     }
     wu_log(stage, "All received runtime files match SHA256SUMS.");
+    if (!runtime_changes) {
+        setnum(j, "changed", 0);
+        setstr(j, "phase", "up-to-date");
+        if (!wu_save(stage, j))
+            goto fail;
+        wu_log(stage, "Already up to date: all package runtime files match. No installation or service restart needed.");
+        return;
+    }
     error = "update_idle";
     if (!wu_idle())
         goto fail;

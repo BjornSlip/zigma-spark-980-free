@@ -854,6 +854,7 @@
   "app.update_phase_uploading": "Aktualisierungsdateien werden empfangen.",
   "app.update_phase_preparing": "Dateien werden geprüft und Sicherungen vorbereitet. Das Installationsprotokoll kann heruntergeladen werden.",
   "app.update_phase_installing": "Installation und Prüfung der Dienste. Den Roboter eingeschaltet lassen.",
+  "app.update_phase_current": "Der Roboter hat bereits die Dateien dieses Pakets. Es sind keine Änderungen erforderlich.",
   "app.update_phase_success": "Aktualisierung abgeschlossen und geprüft. Das Installationsprotokoll ist verfügbar.",
   "app.update_phase_failed": "Aktualisierung fehlgeschlagen. Details stehen im Installationsprotokoll zum Herunterladen.",
   "app.update_phase_incompatible": "Firmware-Prüfung fehlgeschlagen; die Aktualisierung wurde nicht installiert. Lade das Protokoll herunter.",

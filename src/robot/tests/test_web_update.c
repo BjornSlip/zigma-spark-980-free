@@ -214,6 +214,18 @@ int main(void) {
     reply = call("chunk", chunk, 400);
     cJSON_Delete(reply);
     session = wu_read(stage);
+    wu_install(stage, session);
+    reply = wu_status();
+    assert(!strcmp(str(reply, "phase", ""), "up-to-date"));
+    assert(num(reply, "changed", -1) == 0);
+    cJSON_Delete(reply);
+    snprintf(list, sizeof list, "%s/transaction.sh", stage);
+    assert(access(list, F_OK));
+    snprintf(list, sizeof list, "%s/files.list", stage);
+    assert(access(list, F_OK));
+    listing = read_file(target, 64);
+    assert(listing && !strcmp(listing, "payload"));
+    free(listing);
     setstr(session, "phase", "installing");
     assert(wu_save(stage, session));
     snprintf(list, sizeof list, "%s/state", stage);
