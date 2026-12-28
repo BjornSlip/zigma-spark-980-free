@@ -29,11 +29,11 @@ class UpdateManifest(unittest.TestCase):
             (root/'update-files.json').write_text(json.dumps([
                 {'source':'extra-files/helper','destination':'runtime/helpers/new-worker','mode':'0755'},
                 {'source':'extra-files/config','destination':'system/root/etc/new-component.conf','mode':'0600'}]))
-            PACKAGE['write_update_manifest'](root, 'v1.1-rc54')
+            PACKAGE['write_update_manifest'](root, 'v1.2.1')
             path = root / 'update-manifest.json'
             original = path.read_bytes()
             manifest = json.loads(original)
-            self.assertEqual(manifest['version'], 'v1.1-rc54')
+            self.assertEqual(manifest['version'], 'v1.2.1')
             self.assertEqual(manifest['updater_requirement'], {'version':2,'first_release':'v1.2.1'})
             self.assertEqual(manifest['compatible_profiles'], ['base', 'variant'])
             self.assertEqual(manifest['checksums'], 'SHA256SUMS')
@@ -50,11 +50,11 @@ class UpdateManifest(unittest.TestCase):
             self.assertEqual(rows['runtime/zigma-curl-arm']['requires'], 'telegram')
             self.assertNotIn('requires', rows['runtime/zigma-core-arm'])
             self.assertEqual(manifest['remove'], [])
-            PACKAGE['write_update_manifest'](root, 'v1.1-rc54')
+            PACKAGE['write_update_manifest'](root, 'v1.2.1')
             self.assertEqual(path.read_bytes(), original)
             (root / 'robot/build/zigma-core-arm').unlink()
             with self.assertRaisesRegex(ValueError, 'Missing regular update input'):
-                PACKAGE['write_update_manifest'](root, 'v1.1-rc54')
+                PACKAGE['write_update_manifest'](root, 'v1.2.1')
 
 
 if __name__ == '__main__':

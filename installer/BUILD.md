@@ -465,13 +465,13 @@ not require a protocol increase. A future Zigma v1.2.7 can still require updater
 
 The frontend queries `/api/update/capabilities` before uploading. The backend
 checks the requirement independently and refuses an incompatible package before
-receiving/installing runtime files. There is no partial-success fallback and no separate bridge package. The final
-v1.2.1 package deliberately contains only the destinations/modes accepted by
-legacy updater 1 and declares that minimum, while installing updater 2. Polish
-is retained in source but excluded from v1.2.1 and first ships in v1.2.2. A
-build-time guard refuses any other new destination in v1.2.1. This lets v1.2.0
-and earlier local v1.2.1 builds install the final v1.2.1 by web upload. Subsequent
-packages require updater 2 (v1.2.1) before adding new files. Legacy agents cannot
+receiving/installing runtime files. There is no partial-success fallback and no
+separate bridge package. The published v1.2.1 package omitted Polish and declared
+updater 1 compatibility while installing updater 2. That one-time packaging
+exception has been removed from the current source: all builds now require
+updater 2 (first shipped in v1.2.1), and language files are discovered without
+release-specific exclusions. Use the v1.2.1 tag to reproduce the published
+legacy-compatible package; do not rebuild it from current main. Legacy agents cannot
 display the new compatibility diagnostic themselves; SSH remains an alternative.
 The Zigma release label alone is not a capability check.
 

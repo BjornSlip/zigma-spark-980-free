@@ -11,28 +11,7 @@ ROOTS = {'runtime': '/root/zigma-free', 'web': '/root/zigma-free/src',
          'bin': '/root/bin', 'system': ''}
 
 
-# Build-time compatibility boundary for the first protocol-2 release only.
-# The resident protocol-2 updater never uses this filename set.
-LEGACY_DESTINATIONS = ({'runtime/'+name for name in (
-    'free-zigma-agent-arm', 'zigma-observe-arm', 'zigma-core-arm', 'zigma-network-arm',
-    'zigma-area-arm', 'zigma-zones-arm', 'zigma-maps-arm', 'zigma-options-arm',
-    'zigma-curl-arm', 'zigma-mode', 'zigma-mode-backend', 'zigma-free-service',
-    'zigma-cron', 'zigma-settings', 'activate', 'firmware-profile.sh',
-    'telegram-ca.pem', 'licenses/transport.txt')}
-    | {'bin/zigmactl', 'bin/zigma-time-sync'}
-    | {'web/'+name for name in ('app.js', 'update.js', 'index.html', 'style.css',
-       'api.html', 'api.css', 'openapi.json', 'nor.js', 'favicon.svg', 'i18n.js',
-       'lang-sources.json', 'lang-en.json', 'lang-es.json', 'lang-de.json',
-       'lang-ru.json', 'credits.json')})
-
-
-def release_requirement(label, files):
-    if label == 'v1.2.1':
-        if len(files) > 64 or any(row['destination'] not in LEGACY_DESTINATIONS
-                                  or row['mode'] not in {'0644', '0700', '0755'}
-                                  for row in files):
-            raise ValueError('v1.2.1 must stay compatible with updater 1; new files belong in v1.2.2 or later')
-        return {'version': 1, 'first_release': 'v1.2.0'}
+def release_requirement():
     return {'version': UPDATER_VERSION, 'first_release': UPDATER_RELEASE}
 
 

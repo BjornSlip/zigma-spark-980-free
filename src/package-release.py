@@ -70,7 +70,7 @@ def write_update_manifest(root, label, components=None):
         profiles.update(component['name'] for component in variant.get('component_profiles', []))
     manifest = {
         'format_version': 1,
-        'updater_requirement': UPDATE_FILES['release_requirement'](label, files),
+        'updater_requirement': UPDATE_FILES['release_requirement'](),
         'project': 'zigma-free',
         'version': label,
         'compatible_profiles': sorted(profiles),
@@ -157,8 +157,6 @@ def stage_package(root, label="dev"):
     web = REPO / 'src/web'
     for path in sorted(web.rglob('*')):
         relative = path.relative_to(web)
-        if label == 'v1.2.1' and relative.as_posix() == 'lang-pl.json':
-            continue  # Deliberately deferred to v1.2.2 so legacy web updaters can install v1.2.1.
         if relative.as_posix() in ('README.md', 'generate-api-docs.py') or any(
                 part.startswith('.') or part == '__pycache__' for part in relative.parts):
             continue

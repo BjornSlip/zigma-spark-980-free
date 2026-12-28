@@ -16,15 +16,8 @@ class UpdateFiles(unittest.TestCase):
                 ('system/root/etc/service/settings.conf', '/root/etc/service/settings.conf')]:
             self.assertEqual(CONTRACT['target_for'](logical), expected)
 
-    def test_v121_installs_updater_two_using_legacy_compatible_files(self):
-        files = [{'destination':'web/app.js','mode':'0644'},
-                 {'destination':'runtime/free-zigma-agent-arm','mode':'0700'}]
-        self.assertEqual(CONTRACT['release_requirement']('v1.2.1', files),
-                         {'version':1,'first_release':'v1.2.0'})
-        new = files + [{'destination':'web/lang-pl.json','mode':'0644'}]
-        with self.assertRaisesRegex(ValueError, 'v1.2.2'):
-            CONTRACT['release_requirement']('v1.2.1', new)
-        self.assertEqual(CONTRACT['release_requirement']('v1.2.2', new),
+    def test_packages_require_the_extensible_updater(self):
+        self.assertEqual(CONTRACT['release_requirement'](),
                          {'version':2,'first_release':'v1.2.1'})
 
     def test_paths_and_device_state_are_not_package_resources(self):

@@ -10,9 +10,11 @@ Keep the page and schema aligned with the implemented routes, especially the
 
 ## Interface languages
 
-The source includes English, Spanish, German, Polish and Russian. Release v1.2.1
-ships English, Spanish, German and Russian; Polish is deliberately deferred to
-v1.2.2 so v1.2.1 can be uploaded by legacy web updaters. The robot lists
+The source includes English, Spanish, German, Polish and Russian. All language
+files are included automatically in new packages, without release-specific
+exclusions. The published v1.2.1 omitted Polish for legacy updater compatibility;
+it is included from v1.2.2 onward. New packages require the updater installed by
+v1.2.1. The robot lists
 language files in its web directory at runtime. To add French, copy a regular
 JSON file named `lang-fr.json` to `/root/zigma-free/src/` over SSH, then reload
 the web page. The Language selector in Settings shows the new language
