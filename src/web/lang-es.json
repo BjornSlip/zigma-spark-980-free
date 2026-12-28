@@ -854,8 +854,6 @@
   "app.update_phase_uploading": "Recibiendo los archivos de actualización.",
   "app.update_phase_preparing": "Verificando archivos y preparando las copias. Puedes descargar el log del instalador.",
   "app.update_phase_installing": "Instalando y comprobando los servicios. Mantén el robot encendido.",
-  "app.wifi_signal_estimate": "Intensidad de señal aproximada: −100 dBm = 0 %, −50 dBm = 100 %. No mide la velocidad de conexión.",
-  "app.update_phase_current": "El robot ya tiene los archivos de este paquete. No se necesitan cambios.",
   "app.update_phase_success": "Actualización terminada y verificada. El log del instalador está disponible.",
   "app.update_phase_failed": "La actualización ha fallado. Descarga el log del instalador para ver los detalles.",
   "app.update_phase_incompatible": "La verificación del firmware ha fallado; no se ha instalado la actualización. Descarga el log.",
@@ -919,8 +917,14 @@
   "app.schedule_result_dispatched": "Enviado",
   "app.schedule_result_failed_or_uncertain": "Fallo o resultado sin confirmar",
   "app.schedule_result_unknown": "Otro resultado ({0})",
+  "i18n.language_save_failed": "No se pudo guardar el idioma del robot. Comprueba el acceso e inténtalo de nuevo.",
+  "app.wifi_signal_estimate": "Intensidad de señal aproximada: −100 dBm = 0 %, −50 dBm = 100 %. No mide la velocidad de conexión.",
+  "app.update_phase_current": "El robot ya tiene los archivos de este paquete. No se necesitan cambios.",
   "html.installer_firmware_variant": "Variante detectada",
   "html.installer_firmware_source": "Origen de la variante de instalación",
   "html.installer_firmware_hint": "Primer campo de /root/zigma-free/installer-firmware, registrado por el instalador. No es una nueva comprobación del firmware ni del hardware actual.",
-  "app.installer_firmware_not_recorded": "No registrada"
+  "app.installer_firmware_not_recorded": "No registrada",
+  "app.update_error_updater": "Este actualizador no puede instalar el paquete. Instala primero la versión requerida mediante el actualizador SSH del ordenador.",
+  "app.update_requires_release": "Actualizador incompatible. Instala primero {0} mediante el actualizador SSH del ordenador. No se ha modificado ningún archivo.",
+  "app.update_download_required": "Descargar {0}"
 }

@@ -450,3 +450,51 @@ Tools and Full, and a missing or unreadable `ygclient` still blocks them. This
 compatibility exception does not change release archive integrity checks. See the
 [variant dossier](../robot-variants/redmond-rv-r670s-issue50.md) for the
 software and physical validation boundaries.
+
+
+## Extensible update files and updater compatibility
+
+The web updater protocol is versioned independently of the Zigma release label.
+`computer/update_files.py` declares the protocol version and the first release
+that supports it (currently protocol 2, first shipped in v1.2.1). The generator
+embeds these values in the resident agent; the packager writes the same
+`updater_requirement` in `update-manifest.json`. Increase the protocol whenever
+an updater contract change requires new resident logic; ordinary new files do
+not require a protocol increase. A future Zigma v1.2.7 can still require updater
+2 and direct older updaters to v1.2.1.
+
+The frontend queries `/api/update/capabilities` before uploading. The backend
+checks the requirement independently and refuses an incompatible package before
+receiving/installing runtime files. There is no partial-success fallback and no separate bridge package. The final
+v1.2.1 package deliberately contains only the destinations/modes accepted by
+legacy updater 1 and declares that minimum, while installing updater 2. Polish
+is retained in source but excluded from v1.2.1 and first ships in v1.2.2. A
+build-time guard refuses any other new destination in v1.2.1. This lets v1.2.0
+and earlier local v1.2.1 builds install the final v1.2.1 by web upload. Subsequent
+packages require updater 2 (v1.2.1) before adding new files. Legacy agents cannot
+display the new compatibility diagnostic themselves; SSH remains an alternative.
+The Zigma release label alone is not a capability check.
+
+All regular files under `src/web/` are packaged recursively, except the known
+build helper/README and hidden/cache entries. New images, fonts, scripts, JSON,
+binary assets and nested folders require no filename allowlist change. The
+static server serves these resources without truncating binary data at NUL.
+
+For other files, copy `installer/update-files.example.json` to
+`installer/update-files.json` and declare repo-relative `source`, logical
+`destination`, and `mode` (four octal digits from `0000` to `0777`; no setuid/setgid bits). Optional
+`requires: "telegram"` preserves the installation's Telegram selection.
+Destinations are `runtime/<path>` under `/root/zigma-free`, `web/<path>` under
+its `src/`, `bin/<path>` under `/root/bin`, or explicit `system/<path>` under
+persistent `/root`, `/etc`, `/usr`, `/opt`, `/var`, `/lib`, `/bin` or `/sbin`.
+Their actual writability/persistence depends on the native firmware layout.
+
+The packager copies declared inputs to `extra-files/`, includes their metadata
+and checksums, and adds them to the update manifest. Clean Full installation,
+SSH upgrades and web upgrades consume the same declaration. Paths use portable
+ASCII components without spaces, traversal or symlinks. Device/virtual paths
+and Zigma credentials, maps, settings, activation records and managed inventory
+are not release resources. Existing files are backed up; newly created files
+and empty directories are removed on rollback. Permissions are verified even
+when file bytes have not changed. New executables are installed with the
+requested permissions; adding a file does not automatically start a new service.

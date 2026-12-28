@@ -40,7 +40,7 @@ $(ARM_BINARIES) $(OUTPUT)/zigma-nor-backup-arm: $(HEADERS) src/zigma_versions_ge
 src/zigma_versions_generated.h: versions.json tools/generate-version-catalog.py
 	python3 tools/generate-version-catalog.py
 
-src/zigma_update_scripts_generated.h: tools/generate-update-scripts.py ../../installer/computer/upgrade.py ../../installer/computer/installer.py ../../installer/computer/upgrade-transaction.sh ../../installer/computer/known-firmware.json ../../installer/robot/src/zigma-web-update
+src/zigma_update_scripts_generated.h: tools/generate-update-scripts.py ../../installer/computer/update_files.py ../../installer/computer/upgrade.py ../../installer/computer/installer.py ../../installer/computer/upgrade-transaction.sh ../../installer/computer/known-firmware.json ../../installer/robot/src/zigma-web-update
 	python3 tools/generate-update-scripts.py
 
 $(OUTPUT)/free-zigma-agent-arm: src/zigma_update_scripts_generated.h

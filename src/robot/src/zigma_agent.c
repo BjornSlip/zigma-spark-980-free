@@ -3629,6 +3629,10 @@ static void nor_download(int fd) {
 
 static void api(int fd, const char *method, const char *url, const char *body,
                 const char *request) {
+    if (!strcmp(method, "GET") && !strcmp(url, "/api/update/capabilities")) {
+        json_response(fd, 200, wu_capabilities());
+        return;
+    }
     if (!strcmp(method, "GET") && !strcmp(url, "/api/update/upload")) {
         json_response(fd, 200, wu_status());
         return;
@@ -4134,6 +4138,22 @@ static void handle(int fd) {
         file = "favicon.svg";
         type = "image/svg+xml";
     }
+    if (!file && url[0] == '/' && wu_name(url + 1) && url[1] != '.' &&
+        !strstr(url, "/.")) {
+        file = url + 1;
+        type = "application/octet-stream";
+        const char *extension = strrchr(file, '.');
+        static const char *types[][2] = {{".html", "text/html; charset=utf-8"},
+            {".js", "text/javascript; charset=utf-8"}, {".css", "text/css; charset=utf-8"},
+            {".json", "application/json; charset=utf-8"}, {".svg", "image/svg+xml"},
+            {".png", "image/png"}, {".jpg", "image/jpeg"}, {".jpeg", "image/jpeg"},
+            {".gif", "image/gif"}, {".webp", "image/webp"}, {".ico", "image/x-icon"},
+            {".woff", "font/woff"}, {".woff2", "font/woff2"}, {".pdf", "application/pdf"},
+            {".txt", "text/plain; charset=utf-8"}, {NULL, NULL}};
+        for (int i = 0; extension && types[i][0]; i++)
+            if (!strcmp(extension, types[i][0]))
+                type = types[i][1];
+    }
     if (!file) {
         error_response(fd, 404, "No encontrado");
         return;
@@ -4143,20 +4163,32 @@ static void handle(int fd) {
         error_response(fd, 404, "Recurso no disponible");
         return;
     }
-    if (language_file(file)) {
-        struct stat st;
-        if (lstat(p, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 || st.st_size > 1024 * 1024) {
-            error_response(fd, 404, "Recurso no disponible");
-            return;
-        }
-    }
-    char *s = read_file(p, 1024 * 1024);
-    if (!s) {
+    if (!wu_regular_path(p, false)) {
         error_response(fd, 404, "Recurso no disponible");
         return;
     }
-    response(fd, 200, type, s, strlen(s));
-    free(s);
+    int asset = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    struct stat st;
+    size_t limit = language_file(file) ? 1024 * 1024 : WU_MAX_FILE;
+    if (asset < 0 || fstat(asset, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+        (size_t)st.st_size > limit) {
+        if (asset >= 0) close(asset);
+        error_response(fd, 404, "Recurso no disponible");
+        return;
+    }
+    size_t asset_length = (size_t)st.st_size, asset_used = 0;
+    char *bytes = malloc(asset_length + 1);
+    if (!bytes) { close(asset); error_response(fd, 503, "Recurso no disponible"); return; }
+    while (asset_used < asset_length) {
+        ssize_t got = read(asset, bytes + asset_used, asset_length - asset_used);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) break;
+        asset_used += (size_t)got;
+    }
+    close(asset);
+    if (asset_used == asset_length) response(fd, 200, type, bytes, asset_length);
+    else error_response(fd, 404, "Recurso no disponible");
+    free(bytes);
 }
 
 static int cron_client(int id) {

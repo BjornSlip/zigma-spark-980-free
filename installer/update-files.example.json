@@ -1,0 +1,12 @@
+[
+  {
+    "source": "src/robot/build/musl/example-worker",
+    "destination": "runtime/helpers/example-worker",
+    "mode": "0755"
+  },
+  {
+    "source": "src/example-service/default.conf",
+    "destination": "system/root/etc/example-service/default.conf",
+    "mode": "0644"
+  }
+]

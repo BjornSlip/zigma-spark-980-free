@@ -127,7 +127,7 @@ async function api(url, options={}) {
   if(!response.ok) {
    if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal();
    const code=value.error||'',message=code.startsWith('update_')&&typeof updateUploadMessage==='function'?updateUploadMessage(code):code||t("app.the_request_could_not_be_completed.2b13bd");
-   const error=new Error(message);error.code=code;throw error;
+   const error=new Error(message);error.code=code;error.status=response.status;throw error;
   }
   return value;
 }

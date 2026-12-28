@@ -19,37 +19,40 @@ identity() {
  done
 }
 checkpath() {
+ case "$path" in /root/*|/etc/*|/usr/*|/opt/*|/var/*|/lib/*|/bin/*|/sbin/*) :;; *) return 1;; esac
+ case "$path" in *..*|*//*|*/./*|*/.|*/|*[!a-zA-Z0-9/._+-]*|*.zigma-upgrade-new*) return 1;; esac
  case "$path" in
- /root/bin/zigmactl|/root/bin/zigma-time-sync|\
- "$base/free-zigma-agent-arm"|"$base/zigma-observe-arm"|"$base/zigma-core-arm"|"$base/zigma-network-arm"|\
- "$base/zigma-area-arm"|"$base/zigma-zones-arm"|"$base/zigma-maps-arm"|"$base/zigma-options-arm"|"$base/zigma-curl-arm"|\
- "$base/zigma-mode"|"$base/zigma-mode-backend"|"$base/zigma-free-service"|"$base/zigma-cron"|"$base/zigma-settings"|\
- "$base/activate"|"$base/firmware-profile.sh"|"$base/telegram-ca.pem"|"$base/licenses/transport.txt"|"$base/release.json"|\
- "$base/src/update.js"|"$base/src/app.js"|"$base/src/index.html"|"$base/src/style.css"|"$base/src/api.html"|"$base/src/api.css"|"$base/src/openapi.json"|"$base/src/nor.js"|"$base/src/favicon.svg"|"$base/src/i18n.js"|"$base/src/lang-sources.json"|"$base/src/lang-en.json"|"$base/src/lang-de.json"|"$base/src/lang-es.json"|"$base/src/lang-ru.json"|"$base/src/credits.json"|\
- /root/etc/init.d/S04zigma-timezone|/root/etc/init.d/S51hoslam) :;; *) return 1;; esac
- case "$path" in *..*|*[!a-zA-Z0-9/._-]*) return 1;; esac
+ "$base/data"|"$base/data/"*|"$base/vendor-init"|"$base/vendor-init/"*| "$base/activation"|"$base/activation/"*|"$base/songs"|"$base/songs/"*| "$base/access.token"|"$base/device.conf"|"$base/installer-firmware"| "$base/installer-bundle.sha256"|"$base/installer-layout"|"$base/installer-version.txt"|"$base/local-mode.lock") return 1;;
+ esac
+ case "$newmode" in [0-7][0-7][0-7]|0[0-7][0-7][0-7]) :;; *) return 1;; esac
  test ! -L "$path" || return 1
  if test "$oldsha" = absent; then
-  case "$path" in
-   "$base/src/update.js"|"$base/src/app.js"|"$base/src/index.html"|"$base/src/style.css"|"$base/src/api.html"|"$base/src/api.css"|"$base/src/openapi.json"|"$base/src/nor.js"|"$base/src/favicon.svg"|"$base/src/i18n.js"|"$base/src/lang-sources.json"|"$base/src/lang-en.json"|"$base/src/lang-de.json"|"$base/src/lang-es.json"|"$base/src/lang-ru.json"|"$base/src/credits.json"|"$base/telegram-ca.pem"|"$base/licenses/transport.txt"|"$base/activate"|"$base/firmware-profile.sh"|/root/etc/init.d/S04zigma-timezone) :;;
-   *) return 1;;
-  esac
   test ! -e "$path" || test -f "$path" || return 1
  else
   test -f "$path" || return 1
  fi
  parent=$(dirname "$path")
  while test "$parent" != /; do
-  if test ! -d "$parent"; then
-   # Only this package-owned directory may be absent on older installations.
-   test "$parent" = "$base/licenses" && test "$path" = "$base/licenses/transport.txt" &&
-    test "$oldsha" = absent && test ! -e "$parent" && test ! -L "$parent" || return 1
+  test ! -L "$parent" || return 1
+  if test -e "$parent"; then
+   test -d "$parent" || return 1
   else
-   test ! -L "$parent" || return 1
+   test "$oldsha" = absent || return 1
   fi
   parent=$(dirname "$parent")
  done
 }
+make_parent() {
+ local directory
+ directory=$1
+ test ! -L "$directory" || return 1
+ if test -e "$directory"; then test -d "$directory"; return; fi
+ make_parent "$(dirname "$directory")" || return 1
+ mkdir "$directory" || return 1
+ printf '%s\n' "$directory" >> "$stage/created-directories" || return 1
+ chmod 755 "$directory" || return 1
+}
+
 current_sha() {
  if test -f "$path"; then sha "$path"; else echo absent; fi
 }
@@ -81,17 +84,12 @@ replace_files() {
   actual=$(current_sha)
   test "$actual" = "$oldsha" || test "$actual" = "$newsha" || return 1
   if test "$direction" = new; then expected=$newsha; mode=$newmode; else expected=$oldsha; mode=$oldmode; fi
-  if test "$actual" != "$expected"; then
+  if test "$actual" != "$expected" || { test "$expected" != absent && test "$oldmode" != "$newmode"; }; then
    if test "$expected" = absent; then
     rm "$path" || return 1
     continue
    fi
-   if test "$direction" = new && test "$path" = "$base/licenses/transport.txt" && test ! -d "$base/licenses"; then
-    # Parent checks above reject links. mkdir also refuses concurrent creation.
-    mkdir "$base/licenses" || return 1
-    : > "$stage/created-licenses"
-    chmod 755 "$base/licenses" || return 1
-   fi
+   if test "$direction" = new; then make_parent "$(dirname "$path")" || return 1; fi
    gzip -dc "$stage/$index.$direction.gz" > "$path.zigma-upgrade-new" || return 1
    test "$(sha "$path.zigma-upgrade-new")" = "$expected" || return 1
    chmod "$mode" "$path.zigma-upgrade-new" || return 1
@@ -99,10 +97,13 @@ replace_files() {
    restart_daemon || return 1
   fi
  done < "$stage/files.list"
- if test "$direction" = old && test -f "$stage/created-licenses"; then
-  # Never recursively remove a directory: preserve any concurrent additions.
-  rmdir "$base/licenses" || return 1
-  rm "$stage/created-licenses" || return 1
+ if test "$direction" = old && test -f "$stage/created-directories"; then
+  # Reverse creation order; rmdir preserves concurrent additions and never recurses.
+  sed '1!G;h;$!d' "$stage/created-directories" | while IFS= read -r directory; do
+   test ! -L "$directory" || exit 1
+   if test -e "$directory"; then rmdir "$directory" || exit 1; fi
+  done || return 1
+  rm "$stage/created-directories" || return 1
  fi
  "$base/zigma-free-service" repair-observer 7>&- 9>&- || return 1
  "$base/zigma-free-service" repair-web 7>&- 9>&- || return 1

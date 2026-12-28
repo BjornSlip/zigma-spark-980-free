@@ -151,7 +151,7 @@ class ManagedPayload(unittest.TestCase):
             self.full.setdefault(source, (b'#!/bin/sh\nexit 0\n', 0o700))
         for name in upgrade.TRANSPORT_FILES:
             self.full['stack/'+name] = (b'fixture transport asset', 0o644)
-        for name in upgrade.WEB_NAMES:
+        for name in upgrade.WEB_NAMES + ('lang-en.json', 'lang-pl.json', 'lang-fr.json'):
             self.full['stack/src/'+name] = (b'fixture web asset', 0o644)
         rows.append(dict(name='S98zigma-free', path='/root/etc/init.d/S98zigma-free', kind='script', sha256='new-hook'))
         self.full['stack/release.json'] = (json.dumps({'items':rows}).encode(), 0o600)
@@ -170,6 +170,8 @@ class ManagedPayload(unittest.TestCase):
             self.assertEqual(files[path], self.full[source])
         for name in upgrade.TRANSPORT_FILES:
             self.assertEqual(files[upgrade.BASE+'/'+name], self.full['stack/'+name])
+        self.assertEqual(files[upgrade.BASE+'/src/lang-pl.json'], self.full['stack/src/lang-pl.json'])
+        self.assertEqual(files[upgrade.BASE+'/src/lang-fr.json'], self.full['stack/src/lang-fr.json'])
         rows = {row['name']:row for row in json.loads(files[upgrade.BASE+'/release.json'][0])['items']}
         self.assertEqual(rows['zigma-mode-backend']['version'], 'new')
         self.assertEqual(rows['zigma-free-service']['version'], 'new')
@@ -432,6 +434,39 @@ class Transaction(unittest.TestCase):
         self.assertEqual(json.loads(self.inventory.read_text()),{'version':'old'})
         self.assertEqual(self.target.read_bytes(),b'old')
         self.assertEqual((self.stage/'state').read_text().strip(),'rolled-back')
+
+    def test_new_nested_executable_is_created_and_removed_on_rollback(self):
+        self.target = self.base/'helpers/new/deep-worker'
+        self.oldsha = 'absent'
+        (self.stage/'0.old.gz').unlink()
+        (self.stage/'files.list').write_text(f'0 {self.target} - 755 absent {self.newsha}\n')
+        process = self.start(); self.ready(process)
+        self.assertEqual(self.target.read_bytes(), b'new')
+        self.assertEqual(self.target.stat().st_mode & 0o777, 0o755)
+        (self.stage/'rollback.now').touch(); process.wait(timeout=5)
+        self.assertFalse((self.base/'helpers').exists())
+        self.assertEqual((self.stage/'state').read_text().strip(), 'rolled-back')
+
+    def test_permission_only_change_is_installed_and_rolled_back(self):
+        self.newsha = self.oldsha
+        (self.stage/'0.new.gz').write_bytes(gzip.compress(b'old'))
+        (self.stage/'files.list').write_text(f'0 {self.target} 640 755 {self.oldsha} {self.oldsha}\n')
+        process = self.start(); self.ready(process)
+        self.assertEqual(self.target.stat().st_mode & 0o777, 0o755)
+        (self.stage/'rollback.now').touch(); process.wait(timeout=5)
+        self.assertEqual(self.target.stat().st_mode & 0o777, 0o640)
+
+    def test_new_language_pack_is_removed_on_rollback(self):
+        language = self.base/'src/lang-fr.json'
+        data = b'{"example":"Francais"}\n'
+        with (self.stage/'files.list').open('a') as out:
+            out.write(f'1 {language} - 644 absent {hashlib.sha256(data).hexdigest()}\n')
+        (self.stage/'1.new.gz').write_bytes(gzip.compress(data))
+        process = self.start(); self.ready(process)
+        self.assertEqual(language.read_bytes(), data)
+        self.assertEqual(process.wait(timeout=6), 0)
+        self.assertFalse(language.exists())
+        self.assertEqual((self.stage/'state').read_text().strip(), 'rolled-back')
 
     def test_invalid_managed_script_rejects_before_any_write(self):
         self.managed_script_files(invalid=True)

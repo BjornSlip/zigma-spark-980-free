@@ -40,6 +40,10 @@ static void http_request(const char *request, int expected) {
     if (strncmp(buf, prefix, strlen(prefix)))
         fprintf(stderr, "Expected HTTP %d; got %.80s\n", expected, buf);
     assert(!strncmp(buf, prefix, strlen(prefix)));
+    if (strstr(request, "GET /images/new-picture.bin ")) {
+        char *body = strstr(buf, "\r\n\r\n");
+        assert(body && n - (body + 4 - buf) == 3 && !memcmp(body + 4, "a\0b", 3));
+    }
     close(pair[0]);
     close(pair[1]);
 }
@@ -87,6 +91,25 @@ int main(void) {
     assert(mkdtemp(folder));
     snprintf(data_dir, sizeof data_dir, "%s", folder);
     wu_base = folder;
+    cJSON *capabilities = wu_capabilities();
+    assert(num(capabilities, "updater_version", 0) == 2);
+    assert(!strcmp(str(capabilities, "first_release", ""), "v1.2.1"));
+    cJSON_Delete(capabilities);
+    char language_target[512];
+    assert(wu_target("web/lang-pl.json", language_target));
+    assert(wu_target("web/lang-fr.json", language_target));
+    assert(wu_target("web/lang-p1.json", language_target));
+    assert(!wu_target("web/lang-../x.json", language_target));
+    assert(wu_target("web/images/new-robot.png", language_target));
+    assert(wu_target("runtime/helpers/new-worker", language_target));
+    assert(wu_target("bin/new-tool", language_target));
+    assert(wu_target("system/root/etc/new-config.json", language_target));
+    assert(!wu_target("system/dev/mtd2", language_target));
+    assert(!wu_target("system/proc/sys/kernel/core_pattern", language_target));
+    assert(!wu_target("web/images/../access.token", language_target));
+    assert(!wu_target("web/images/./test.png", language_target));
+    assert(!wu_target("web/escape.zigma-upgrade-new", language_target));
+
     char profile[512], release[512], web[512];
     snprintf(profile, sizeof profile, "%s/installer-firmware", folder);
     assert(atomic_write(profile, "fixture /root/bin /root/lib\n"));
@@ -119,6 +142,21 @@ int main(void) {
         "synthetic-update-test-key\r\nContent-Type: application/json\r\nContent-Length: "
         "2\r\n\r\n{}",
         415);
+    char assets[1024], picture[1024];
+    snprintf(assets, sizeof assets, "%s/images", web);
+    assert(!mkdir(assets, 0700));
+    snprintf(picture, sizeof picture, "%s/images/new-picture.bin", web);
+    int picture_fd = open(picture, O_CREAT | O_WRONLY | O_EXCL, 0600);
+    assert(picture_fd >= 0 && write(picture_fd, "a\0b", 3) == 3);
+    close(picture_fd);
+    char old_web_dir[512];
+    snprintf(old_web_dir, sizeof old_web_dir, "%s", web_dir);
+    snprintf(web_dir, sizeof web_dir, "%s", web);
+    http_request("GET /images/new-picture.bin HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n\r\n", 200);
+    http_request("GET /images/../access.token HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n\r\n", 404);
+    snprintf(web_dir, sizeof web_dir, "%s", old_web_dir);
+    unlink(picture);
+    rmdir(assets);
     mode = "demo";
     reply = call("start", input, 409);
     assert(!strcmp(str(reply, "error", ""), "update_busy"));
@@ -205,6 +243,7 @@ int main(void) {
     cleanup(stage);
     snprintf(target, sizeof target, "%s/src/app.js", folder);
     assert(atomic_write(target, "payload"));
+    assert(!chmod(target, 0644));
     reply = call("start", input, 200);
     assert(cJSON_IsTrue(get(cJSON_GetArrayItem(get(reply, "files"), 0), "unchanged")));
     setstr(chunk, "id", str(reply, "id", ""));
@@ -296,6 +335,21 @@ int main(void) {
     reply = wu_status();
     assert(!strcmp(str(reply, "phase", ""), "failed") && cJSON_IsTrue(get(reply, "log_available")));
     cJSON_Delete(reply);
+    cleanup(stage);
+    const char *future_manifest = "{\"format_version\":1,\"project\":\"zigma-free\",\"version\":\"v1.2.7\","
+        "\"checksums\":\"SHA256SUMS\",\"files\":[{}],\"components\":[],\"remove\":[],"
+        "\"compatible_profiles\":[\"fixture\"],\"updater_requirement\":{\"version\":3,\"first_release\":\"v1.2.5\"}}";
+    setstr(input, "manifest", future_manifest);
+    reply = call("start", input, 400);
+    assert(!strcmp(str(reply, "error", ""), "update_updater_incompatible"));
+    assert(!strcmp(str(reply, "required_release", ""), "v1.2.5"));
+    assert(num(reply, "updater_version", 0) == 2);
+    cJSON_Delete(reply);
+    assert(wu_stage(stage));
+    session = wu_read(stage);
+    assert(!strcmp(str(session, "required_release", ""), "v1.2.5"));
+    assert(!get(session, "files"));
+    cJSON_Delete(session);
     cleanup(stage);
     setstr(input, "failure", "update_zip");
     reply = call("start", input, 200);

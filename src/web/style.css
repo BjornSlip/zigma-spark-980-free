@@ -294,7 +294,7 @@
  .setting-row{gap:10px}.sync-button{min-height:34px;padding:7px 12px}
  .voice-row{padding:8px 0}.voice-actions{margin-top:5px}.voices-list{max-height:280px}
  .update-settings form{gap:10px}.update-upload-panel{padding-top:12px;gap:8px}
- .about-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,2fr);grid-template-areas:"versions project" "api project" "software software";gap:12px;align-items:start}
+ .about-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,2fr);grid-template-areas:"versions project" "api project" "software software";gap:12px;align-items:stretch}
  .about-versions{grid-area:versions}.about-project{grid-area:project}.about-api{grid-area:api}.about-software{grid-area:software}
  #page-about .settings-card{padding:16px;margin:0;gap:9px;border-radius:11px;width:100%}
  #page-about .settings-card h2{font-size:18px}
@@ -323,3 +323,5 @@
  #general-form>.setting-row:has(#settings-timezone){grid-column:1/-1}
  #general-form>.setting-row:has(#ntp-sync){align-self:center;flex-wrap:wrap;font-size:11px}
 }
+
+#update-upload-result a{color:var(--green);text-decoration:underline;text-underline-offset:2px;font-weight:600}

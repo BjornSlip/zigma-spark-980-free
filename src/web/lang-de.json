@@ -854,8 +854,6 @@
   "app.update_phase_uploading": "Aktualisierungsdateien werden empfangen.",
   "app.update_phase_preparing": "Dateien werden geprüft und Sicherungen vorbereitet. Das Installationsprotokoll kann heruntergeladen werden.",
   "app.update_phase_installing": "Installation und Prüfung der Dienste. Den Roboter eingeschaltet lassen.",
-  "app.wifi_signal_estimate": "Ungefähre Signalstärke: −100 dBm = 0 %, −50 dBm = 100 %. Dies misst nicht die Verbindungsgeschwindigkeit.",
-  "app.update_phase_current": "Der Roboter hat bereits die Dateien dieses Pakets. Es sind keine Änderungen erforderlich.",
   "app.update_phase_success": "Aktualisierung abgeschlossen und geprüft. Das Installationsprotokoll ist verfügbar.",
   "app.update_phase_failed": "Aktualisierung fehlgeschlagen. Details stehen im Installationsprotokoll zum Herunterladen.",
   "app.update_phase_incompatible": "Firmware-Prüfung fehlgeschlagen; die Aktualisierung wurde nicht installiert. Lade das Protokoll herunter.",
@@ -919,8 +917,14 @@
   "app.schedule_result_dispatched": "Gesendet",
   "app.schedule_result_failed_or_uncertain": "Fehlgeschlagen oder unbestätigt",
   "app.schedule_result_unknown": "Anderes Ergebnis ({0})",
+  "i18n.language_save_failed": "Die Robotersprache konnte nicht gespeichert werden. Prüfe den Zugriff und versuche es erneut.",
+  "app.wifi_signal_estimate": "Ungefähre Signalstärke: −100 dBm = 0 %, −50 dBm = 100 %. Dies misst nicht die Verbindungsgeschwindigkeit.",
+  "app.update_phase_current": "Der Roboter hat bereits die Dateien dieses Pakets. Es sind keine Änderungen erforderlich.",
   "html.installer_firmware_variant": "Erkannte Variante",
   "html.installer_firmware_source": "Quelle der Installationsvariante",
   "html.installer_firmware_hint": "Erstes Feld von /root/zigma-free/installer-firmware, vom Installationsprogramm gespeichert. Dies ist keine erneute Prüfung der aktuellen Firmware oder Hardware.",
-  "app.installer_firmware_not_recorded": "Nicht erfasst"
+  "app.installer_firmware_not_recorded": "Nicht erfasst",
+  "app.update_error_updater": "Dieser Updater kann das Paket nicht installieren. Installiere zuerst die erforderliche Version mit dem SSH-Updater am Computer.",
+  "app.update_requires_release": "Inkompatibler Updater. Installiere zuerst {0} mit dem SSH-Updater am Computer. Es wurden keine Dateien geändert.",
+  "app.update_download_required": "{0} herunterladen"
 }

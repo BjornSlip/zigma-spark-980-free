@@ -854,8 +854,6 @@
   "app.update_phase_uploading": "Receiving update files.",
   "app.update_phase_preparing": "Verifying files and preparing backups. You can download the installer log.",
   "app.update_phase_installing": "Installing and checking services. Keep the robot powered.",
-  "app.wifi_signal_estimate": "Approximate signal strength: −100 dBm = 0%, −50 dBm = 100%. This does not measure connection speed.",
-  "app.update_phase_current": "The robot already has the files in this package. No changes are needed.",
   "app.update_phase_success": "Update completed and verified. The installer log is available.",
   "app.update_phase_failed": "Update failed. Download the installer log for details.",
   "app.update_phase_incompatible": "Firmware verification failed; no update was installed. Download the log.",
@@ -919,8 +917,14 @@
   "app.schedule_result_dispatched": "Sent",
   "app.schedule_result_failed_or_uncertain": "Failed or unconfirmed",
   "app.schedule_result_unknown": "Other result ({0})",
+  "i18n.language_save_failed": "Could not save the robot language. Check access and try again.",
+  "app.wifi_signal_estimate": "Approximate signal strength: −100 dBm = 0%, −50 dBm = 100%. This does not measure connection speed.",
+  "app.update_phase_current": "The robot already has the files in this package. No changes are needed.",
   "html.installer_firmware_variant": "Variant detected",
   "html.installer_firmware_source": "Source of installation variant",
   "html.installer_firmware_hint": "First field of /root/zigma-free/installer-firmware, recorded by the installer. This is not a new check of the current firmware or hardware.",
-  "app.installer_firmware_not_recorded": "Not recorded"
+  "app.installer_firmware_not_recorded": "Not recorded",
+  "app.update_error_updater": "This updater cannot install this package. Install the required release first using the PC SSH updater.",
+  "app.update_requires_release": "Incompatible updater. First install {0} using the PC SSH updater. No files have been changed.",
+  "app.update_download_required": "Download {0}"
 }

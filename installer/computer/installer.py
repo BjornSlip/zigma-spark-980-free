@@ -9,6 +9,7 @@ import io
 import ipaddress
 import json
 import re
+import runpy
 import shlex
 import struct
 import subprocess
@@ -78,8 +79,27 @@ def files_for(profile, telegram=False, source_paths=None):
         for name in ('zigma-mode','zigma-mode-backend','zigma-free-service','zigma-cron','zigma-settings'):
             add('stack/'+name, ROBOT/'src'/name)
         add('stack/firmware-profile.sh', ROBOT/'src/firmware-profile.sh',0o644)
-        for name in ('index.html','app.js','update.js','style.css','api.html','api.css','openapi.json','nor.js','favicon.svg','i18n.js','lang-sources.json','lang-en.json','lang-de.json','lang-es.json','lang-ru.json', 'credits.json'):
-            add('stack/src/'+name,HERE.parent/'web/src'/name,0o644)
+        web = HERE.parent/'web/src'
+        if not (web/'lang-en.json').is_file():
+            raise ValueError('Missing English web language pack')
+        for path in sorted(web.rglob('*')):
+            if path.is_symlink():
+                raise ValueError('Symlink web input')
+            if path.is_file():
+                add('stack/src/'+path.relative_to(web).as_posix(), path, 0o644)
+        extra_record = HERE.parent/'update-files.json'
+        if extra_record.is_symlink():
+            raise ValueError('Symlink extra update manifest')
+        if extra_record.exists():
+            contract = runpy.run_path(str(HERE/'update_files.py'))
+            extra_lines = []
+            for i, row in enumerate(contract['package_entries'](HERE.parent)):
+                if row.get('requires') == 'telegram' and not telegram:
+                    continue
+                source = 'extras/'+str(i)
+                add(source, HERE.parent/row['source'], int(row['mode'], 8))
+                extra_lines.append(source+' '+contract['target_for'](row['destination'])+' '+row['mode'])
+            files['extras.list'] = (('\n'.join(extra_lines)+'\n').encode(), 0o600)
         add('stack/licenses/cJSON.txt',ROBOT/'vendor/cjson/LICENSE',0o644)
         add('stack/licenses/MbedTLS.txt',ROBOT/'vendor/mbedtls/LICENSE',0o644)
         add('init/S98zigma-free',ROBOT/'init/S98zigma-free')

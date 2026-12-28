@@ -854,8 +854,6 @@
   "app.update_phase_uploading": "Получение файлов обновления.",
   "app.update_phase_preparing": "Проверка файлов и подготовка резервных копий. Журнал установки доступен для скачивания.",
   "app.update_phase_installing": "Установка и проверка служб. Не выключайте робота.",
-  "app.wifi_signal_estimate": "Приблизительный уровень сигнала: −100 дБм = 0 %, −50 дБм = 100 %. Это не показатель скорости соединения.",
-  "app.update_phase_current": "На роботе уже установлены файлы этого пакета. Изменения не требуются.",
   "app.update_phase_success": "Обновление завершено и проверено. Журнал установки доступен.",
   "app.update_phase_failed": "Обновление не удалось. Подробности доступны в журнале установки.",
   "app.update_phase_incompatible": "Проверка прошивки не пройдена; обновление не установлено. Скачайте журнал.",
@@ -919,8 +917,14 @@
   "app.schedule_result_dispatched": "Отправлено",
   "app.schedule_result_failed_or_uncertain": "Ошибка или результат не подтверждён",
   "app.schedule_result_unknown": "Другой результат ({0})",
+  "i18n.language_save_failed": "Не удалось сохранить язык робота. Проверьте доступ и попробуйте снова.",
+  "app.wifi_signal_estimate": "Приблизительный уровень сигнала: −100 дБм = 0 %, −50 дБм = 100 %. Это не показатель скорости соединения.",
+  "app.update_phase_current": "На роботе уже установлены файлы этого пакета. Изменения не требуются.",
   "html.installer_firmware_variant": "Определённый вариант",
   "html.installer_firmware_source": "Источник варианта установки",
   "html.installer_firmware_hint": "Первое поле /root/zigma-free/installer-firmware, записанное установщиком. Это не новая проверка текущей прошивки или оборудования.",
-  "app.installer_firmware_not_recorded": "Не зарегистрирован"
+  "app.installer_firmware_not_recorded": "Не зарегистрирован",
+  "app.update_error_updater": "Этот обновлятор не может установить пакет. Сначала установите необходимую версию через SSH с компьютера.",
+  "app.update_requires_release": "Несовместимый обновлятор. Сначала установите {0} через SSH с компьютера. Файлы не изменены.",
+  "app.update_download_required": "Скачать {0}"
 }

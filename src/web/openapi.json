@@ -3156,7 +3156,7 @@
           "Firmware updates"
         ],
         "summary": "Start an update upload",
-        "description": "Validates unsigned format-1 metadata and the installed firmware profile, creates a private /tmp/zigma-upgrade.* session and returns the ordered files to transfer. The browser decodes the ZIP locally; PC installer files are not uploaded. Alternatively, failure records a client-side ZIP rejection in a downloadable log. Does not modify installed files. Allows up to 48 MiB of selected runtime content and 64 files; unknown destinations, requirements and deletion requests are refused. A missing installer-firmware record is accepted as legacy metadata; unreadable, empty or nonmatching existing records are refused. Actual firmware hashes and the detected profile are checked before any installed file changes.",
+        "description": "Validates unsigned format-1 metadata and the installed firmware profile, creates a private /tmp/zigma-upgrade.* session and returns the ordered files to transfer. The browser decodes the ZIP locally; PC installer files are not uploaded. Alternatively, failure records a client-side ZIP rejection in a downloadable log. Does not modify installed files. Allows up to 48 MiB of selected content and 256 files. Destinations declare regular files under runtime/, web/, bin/ or explicit persistent system/ paths, independent of filename or extension. New directories are created transactionally. Traversal, symlinks, device/virtual filesystems, application state, unknown roots/requirements and deletion requests are refused. updater_requirement.version is checked before file reception; unsupported protocols return update_updater_incompatible and log the release required first. A missing installer-firmware record is accepted as legacy metadata; unreadable, empty or nonmatching existing records are refused. Actual firmware hashes and the detected profile are checked before any installed file changes.",
         "responses": {
           "200": {
             "description": "Current transfer or installation state.",
@@ -3454,6 +3454,50 @@
                 "id": "abc123"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/update/capabilities": {
+      "get": {
+        "tags": [
+          "Updates"
+        ],
+        "summary": "Read web updater compatibility",
+        "description": "Read the updater protocol independently of the installed Zigma release. Packages declare updater_requirement.version and first_release; unsupported versions are rejected before file reception or installation. An absent endpoint identifies legacy protocol 1.",
+        "responses": {
+          "200": {
+            "description": "Web updater capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updater_version": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "first_release": {
+                      "type": "string",
+                      "example": "v1.2.1"
+                    },
+                    "max_files": {
+                      "type": "integer",
+                      "example": 256
+                    },
+                    "generic_files": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
           }
         }
       }
@@ -4977,7 +5021,8 @@
               "update_zip",
               "update_manifest",
               "update_checksum",
-              "update_browser"
+              "update_browser",
+              "update_updater_incompatible"
             ]
           }
         },

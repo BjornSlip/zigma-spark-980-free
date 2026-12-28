@@ -14,6 +14,8 @@ from tempfile import TemporaryDirectory
 
 
 REPO = Path(__file__).resolve().parents[1]
+UPDATE_FILES = runpy.run_path(str(REPO / 'installer/computer/update_files.py'))
+
 ARM_OUTPUTS = (
     'free-zigma-agent-arm', 'zigma-observe-arm', 'zigma-core-arm',
     'zigma-network-arm', 'zigma-area-arm', 'zigma-zones-arm',
@@ -50,8 +52,17 @@ def write_update_manifest(root, label, components=None):
     add('robot/src/firmware-profile.sh', 'runtime/firmware-profile.sh', '0644')
     add('robot/build/telegram-ca.pem', 'runtime/telegram-ca.pem', '0644', 'telegram')
     add('robot/build/telegram-licenses.txt', 'runtime/licenses/transport.txt', '0644', 'telegram')
-    for path in sorted((root / 'web/src').iterdir()):
-        add('web/src/' + path.name, 'web/' + path.name, '0644')
+    for path in sorted((root / 'web/src').rglob('*')):
+        if path.is_file():
+            relative = path.relative_to(root / 'web/src').as_posix()
+            add('web/src/' + relative, 'web/' + relative, '0644')
+
+    for row in UPDATE_FILES['package_entries'](root):
+        add(row['source'], row['destination'], row['mode'], row.get('requires'))
+    targets = [UPDATE_FILES['target_for'](row['destination']) for row in files]
+    if (len(targets) != len(set(targets)) or '/root/zigma-free/release.json' in targets
+            or any(b.startswith(a+'/') for a in targets for b in targets if a != b)):
+        raise ValueError('Duplicate or reserved update destination')
 
     catalog = json.loads((root / 'computer/known-firmware.json').read_text())
     profiles = set(catalog['variants'])
@@ -59,12 +70,13 @@ def write_update_manifest(root, label, components=None):
         profiles.update(component['name'] for component in variant.get('component_profiles', []))
     manifest = {
         'format_version': 1,
+        'updater_requirement': UPDATE_FILES['release_requirement'](label, files),
         'project': 'zigma-free',
         'version': label,
         'compatible_profiles': sorted(profiles),
         'checksums': 'SHA256SUMS',
         'destination_roots': {'runtime': '/root/zigma-free',
-                              'web': '/root/zigma-free/src', 'bin': '/root/bin'},
+                              'web': '/root/zigma-free/src', 'bin': '/root/bin', 'system': '/'},
         'files': sorted(files, key=lambda row: row['destination']),
         'components': components or [],
         'remove': [],
@@ -93,7 +105,7 @@ def stage_package(root, label="dev"):
             'install-from-linux.sh', 'install-from-windows.cmd',
             'upgrade-from-linux.sh', 'upgrade-from-windows.cmd', 'run-linux.sh',
             'upgrade.py', 'upgrade-transaction.sh', 'wizard.py',
-            'pairing_ssh.py', 'uart_step01.py',
+            'pairing_ssh.py', 'uart_step01.py', 'update_files.py',
         ),
         'robot': (
             'activate.sh', 'configure-support.sh', 'install.sh.in', 'storage.sh',
@@ -142,8 +154,42 @@ def stage_package(root, label="dev"):
         relative = Path('vendor') / name / 'LICENSE'
         copy(robot / relative, Path('robot') / relative)
     copy(robot / 'versions.json', 'robot/versions.json')
-    for name in ('app.js', 'update.js', 'favicon.svg', 'index.html', 'api.html', 'api.css', 'openapi.json', 'nor.js', 'style.css', 'i18n.js', 'lang-sources.json', 'lang-en.json', 'lang-de.json', 'lang-es.json', 'lang-ru.json', 'credits.json'):
-        copy(REPO / 'src/web' / name, Path('web/src') / name)
+    web = REPO / 'src/web'
+    for path in sorted(web.rglob('*')):
+        relative = path.relative_to(web)
+        if label == 'v1.2.1' and relative.as_posix() == 'lang-pl.json':
+            continue  # Deliberately deferred to v1.2.2 so legacy web updaters can install v1.2.1.
+        if relative.as_posix() in ('README.md', 'generate-api-docs.py') or any(
+                part.startswith('.') or part == '__pycache__' for part in relative.parts):
+            continue
+        if path.is_symlink():
+            raise ValueError('Symlink web input')
+        if path.is_file():
+            copy(path, Path('web/src') / relative)
+    if not (root / 'web/src/lang-en.json').is_file():
+        raise ValueError('Missing English web language pack')
+    recipe = REPO / 'installer/update-files.json'
+    if recipe.is_symlink():
+        raise ValueError('Symlink update-files recipe')
+    if recipe.exists():
+        entries = json.loads(recipe.read_text())
+        if not isinstance(entries, list):
+            raise ValueError('Invalid update-files recipe')
+        packaged = []
+        for row in entries:
+            if not isinstance(row, dict) or not UPDATE_FILES['relative_name'](row.get('source')):
+                raise ValueError('Invalid update recipe source')
+            UPDATE_FILES['target_for'](row.get('destination'))
+            if row.get('mode') not in UPDATE_FILES['MODES']:
+                raise ValueError('Invalid update recipe permissions')
+            source = REPO / row['source']
+            if any(parent.is_symlink() for parent in source.parents if parent.is_relative_to(REPO)):
+                raise ValueError('Symlink update source parent')
+            target = 'extra-files/' + row['destination']
+            copy(source, target)
+            packaged.append(dict(row, source=target))
+        (root / 'update-files.json').write_text(json.dumps(packaged, indent=2)+'\n')
+        UPDATE_FILES['package_entries'](root)
 
     copy(REPO / 'LICENSE', 'LICENSE')
     build_guide = (REPO / 'installer/BUILD.md').read_text()

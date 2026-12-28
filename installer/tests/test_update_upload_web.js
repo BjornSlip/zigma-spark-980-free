@@ -35,6 +35,15 @@ const fixture=(extra=[])=>archive([['release/update-manifest.json',manifest],['r
  const dictionaries=['en','es','de','ru'].map(lang=>JSON.parse(fs.readFileSync(path.join(web,`lang-${lang}.json`))));
  const source=fs.readFileSync(path.join(web,'update.js'),'utf8');
  for(const key of new Set(source.match(/(?:app|html)\.update_[a-z_]+/g)))for(const dictionary of dictionaries)assert.equal(typeof dictionary[key],'string',key);
+ ctx.api=async()=>({updater_version:2});
+ await ctx.updateCheckCompatibility({version:2,first_release:'v1.2.1'});
+ await assert.rejects(ctx.updateCheckCompatibility({version:3,first_release:'v1.2.5'}),error=>error.code==='update_updater_incompatible');
+ ctx.api=async()=>{const error=new Error('not found');error.status=404;throw error;};
+ await assert.rejects(ctx.updateCheckCompatibility({version:2,first_release:'v1.2.1'}),error=>error.code==='update_updater_incompatible');
+ ctx.api=async()=>{const error=new Error('legacy');error.status=400;error.code='Invalid JSON or duplicate keys';throw error;};
+ await assert.rejects(ctx.updateCheckCompatibility({version:2,first_release:'v1.2.1'}),error=>error.code==='update_updater_incompatible');
+ ctx.api=async()=>{const error=new Error('auth');error.status=401;throw error;};
+ await assert.rejects(ctx.updateCheckCompatibility({version:2,first_release:'v1.2.1'}),/auth/);
  const html=fs.readFileSync(path.join(web,'index.html'),'utf8');
  for(const id of ['update-upload-form','update-package','update-upload-start','update-upload-cancel','update-upload-result','update-log-view','update-log-download','update-log-content'])assert(html.includes(`id="${id}"`));
  assert(html.indexOf('id="update-upload-form"')>html.indexOf('id="update-check-form"'));

@@ -294,6 +294,21 @@ if test "$profile" = full;then
  chmod 644 "$version_tmp"
  mv -f "$version_tmp" "$store/installer-version.txt"
 fi
+if test "$profile" = full && test -f "$stage/payload/extras.list"; then
+ extra_parent() {
+  local directory
+  directory=$1
+  test ! -L "$directory" || fail "Symlink update directory: $directory"
+  if test -e "$directory"; then test -d "$directory" || fail "Not a directory: $directory"; return; fi
+  extra_parent "$(dirname "$directory")"
+  mkdir "$directory"; chmod 755 "$directory"
+ }
+ while read -r extra_source extra_target extra_mode; do
+  test -n "$extra_source" || continue
+  extra_parent "$(dirname "$extra_target")"
+  replace "$stage/payload/$extra_source" "$extra_target" "$extra_mode"
+ done < "$stage/payload/extras.list"
+fi
 sync
 printf '%s\n' "$profile" >"$tx/completed-profile"
 printf '%s\n%s\n%s\n' "$bundle_sha" "$requested_profile" "$profile" >"$tx/session-result"
