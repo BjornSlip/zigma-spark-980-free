@@ -15,6 +15,8 @@ language files in its web directory at runtime. To add French, copy a regular
 JSON file named `lang-fr.json` to `/root/zigma-free/src/` over SSH, then reload
 the web page. The Language selector in Settings shows the new language
 automatically. No manifest edit, package rebuild or robot update is needed.
+Language files added to this repository with the same filename pattern are
+included automatically in subsequent deployment packages and updates.
 
 The filename must be `lang-xx.json`, with a two-letter lowercase language code.
 Use the keys in `lang-en.json` and translate only the values. Missing keys fall

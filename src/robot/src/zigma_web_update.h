@@ -8,6 +8,7 @@
 #define WU_CHUNK 6144
 static const char *wu_base = "/root/zigma-free";
 static pid_t wu_pid;
+static bool language_file(const char *name);
 
 static bool wu_name(const char *s) {
     if (!*s || *s == '/' || strlen(s) > 160 || strstr(s, "..") || strstr(s, "//"))
@@ -173,11 +174,6 @@ static bool wu_target(const char *logical, char out[512]) {
                                 "favicon.svg",
                                 "i18n.js",
                                 "lang-sources.json",
-                                "lang-en.json",
-                                "lang-de.json",
-                                "lang-es.json",
-                                "lang-pl.json",
-                                "lang-ru.json",
                                 "credits.json",
                                 NULL};
     if (!strncmp(logical, "runtime/", 8)) {
@@ -187,6 +183,10 @@ static bool wu_target(const char *logical, char out[512]) {
                 return true;
             }
     } else if (!strncmp(logical, "web/", 4)) {
+        if (language_file(logical + 4)) {
+            snprintf(out, 512, "%s/src/%s", wu_base, logical + 4);
+            return true;
+        }
         for (int i = 0; web[i]; i++)
             if (!strcmp(logical + 4, web[i])) {
                 snprintf(out, 512, "%s/src/%s", wu_base, web[i]);

@@ -151,7 +151,7 @@ class ManagedPayload(unittest.TestCase):
             self.full.setdefault(source, (b'#!/bin/sh\nexit 0\n', 0o700))
         for name in upgrade.TRANSPORT_FILES:
             self.full['stack/'+name] = (b'fixture transport asset', 0o644)
-        for name in upgrade.WEB_NAMES:
+        for name in upgrade.WEB_NAMES + ('lang-en.json', 'lang-pl.json', 'lang-fr.json'):
             self.full['stack/src/'+name] = (b'fixture web asset', 0o644)
         rows.append(dict(name='S98zigma-free', path='/root/etc/init.d/S98zigma-free', kind='script', sha256='new-hook'))
         self.full['stack/release.json'] = (json.dumps({'items':rows}).encode(), 0o600)
@@ -171,6 +171,7 @@ class ManagedPayload(unittest.TestCase):
         for name in upgrade.TRANSPORT_FILES:
             self.assertEqual(files[upgrade.BASE+'/'+name], self.full['stack/'+name])
         self.assertEqual(files[upgrade.BASE+'/src/lang-pl.json'], self.full['stack/src/lang-pl.json'])
+        self.assertEqual(files[upgrade.BASE+'/src/lang-fr.json'], self.full['stack/src/lang-fr.json'])
         rows = {row['name']:row for row in json.loads(files[upgrade.BASE+'/release.json'][0])['items']}
         self.assertEqual(rows['zigma-mode-backend']['version'], 'new')
         self.assertEqual(rows['zigma-free-service']['version'], 'new')
@@ -434,16 +435,16 @@ class Transaction(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(),b'old')
         self.assertEqual((self.stage/'state').read_text().strip(),'rolled-back')
 
-    def test_new_polish_pack_is_removed_on_rollback(self):
-        polish = self.base/'src/lang-pl.json'
-        data = b'{"example":"Polski"}\n'
+    def test_new_language_pack_is_removed_on_rollback(self):
+        language = self.base/'src/lang-fr.json'
+        data = b'{"example":"Francais"}\n'
         with (self.stage/'files.list').open('a') as out:
-            out.write(f'1 {polish} - 644 absent {hashlib.sha256(data).hexdigest()}\n')
+            out.write(f'1 {language} - 644 absent {hashlib.sha256(data).hexdigest()}\n')
         (self.stage/'1.new.gz').write_bytes(gzip.compress(data))
         process = self.start(); self.ready(process)
-        self.assertEqual(polish.read_bytes(), data)
+        self.assertEqual(language.read_bytes(), data)
         self.assertEqual(process.wait(timeout=6), 0)
-        self.assertFalse(polish.exists())
+        self.assertFalse(language.exists())
         self.assertEqual((self.stage/'state').read_text().strip(), 'rolled-back')
 
     def test_invalid_managed_script_rejects_before_any_write(self):

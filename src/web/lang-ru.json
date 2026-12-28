@@ -916,5 +916,6 @@
   "app.schedule_result_reboot_dispatch_recorded": "Запрос перезагрузки зарегистрирован",
   "app.schedule_result_dispatched": "Отправлено",
   "app.schedule_result_failed_or_uncertain": "Ошибка или результат не подтверждён",
-  "app.schedule_result_unknown": "Другой результат ({0})"
+  "app.schedule_result_unknown": "Другой результат ({0})",
+  "i18n.language_save_failed": "Не удалось сохранить язык робота. Проверьте доступ и попробуйте снова."
 }

@@ -916,5 +916,6 @@
   "app.schedule_result_reboot_dispatch_recorded": "Zarejestrowano żądanie ponownego uruchomienia",
   "app.schedule_result_dispatched": "Wysłano",
   "app.schedule_result_failed_or_uncertain": "Niepowodzenie lub brak potwierdzenia",
-  "app.schedule_result_unknown": "Inny wynik ({0})"
+  "app.schedule_result_unknown": "Inny wynik ({0})",
+  "i18n.language_save_failed": "Nie udało się zapisać języka robota. Sprawdź dostęp i spróbuj ponownie."
 }

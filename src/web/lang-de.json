@@ -916,5 +916,6 @@
   "app.schedule_result_reboot_dispatch_recorded": "Neustart-Anforderung protokolliert",
   "app.schedule_result_dispatched": "Gesendet",
   "app.schedule_result_failed_or_uncertain": "Fehlgeschlagen oder unbestätigt",
-  "app.schedule_result_unknown": "Anderes Ergebnis ({0})"
+  "app.schedule_result_unknown": "Anderes Ergebnis ({0})",
+  "i18n.language_save_failed": "Die Robotersprache konnte nicht gespeichert werden. Prüfe den Zugriff und versuche es erneut."
 }

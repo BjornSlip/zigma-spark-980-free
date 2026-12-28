@@ -87,6 +87,11 @@ int main(void) {
     assert(mkdtemp(folder));
     snprintf(data_dir, sizeof data_dir, "%s", folder);
     wu_base = folder;
+    char language_target[512];
+    assert(wu_target("web/lang-pl.json", language_target));
+    assert(wu_target("web/lang-fr.json", language_target));
+    assert(!wu_target("web/lang-p1.json", language_target));
+    assert(!wu_target("web/lang-../x.json", language_target));
     char profile[512], release[512], web[512];
     snprintf(profile, sizeof profile, "%s/installer-firmware", folder);
     assert(atomic_write(profile, "fixture /root/bin /root/lib\n"));

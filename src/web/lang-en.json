@@ -916,5 +916,6 @@
   "app.schedule_result_reboot_dispatch_recorded": "Reboot request recorded",
   "app.schedule_result_dispatched": "Sent",
   "app.schedule_result_failed_or_uncertain": "Failed or unconfirmed",
-  "app.schedule_result_unknown": "Other result ({0})"
+  "app.schedule_result_unknown": "Other result ({0})",
+  "i18n.language_save_failed": "Could not save the robot language. Check access and try again."
 }
