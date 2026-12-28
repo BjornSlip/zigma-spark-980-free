@@ -10,6 +10,7 @@ import ipaddress
 import json
 import re
 import runpy
+import secrets
 import shlex
 import struct
 import subprocess
@@ -369,7 +370,7 @@ def build(profile, key, base_url, name='Vacuum', telegram=False):
             info=tarfile.TarInfo(n);info.size=len(data);info.mode=mode;info.mtime=0
             tar.addfile(info,io.BytesIO(data))
     bundle=gzip.compress(archive.getvalue(),mtime=0)
-    substitutions={'PROFILE':profile,'PUBLIC_KEY':key,'SERVER_BASE':base_url,
+    substitutions={'REPORT_TOKEN':secrets.token_hex(16),'PROFILE':profile,'PUBLIC_KEY':key,'SERVER_BASE':base_url,
         'BUNDLE_SHA':digest(bundle),'BUNDLE_KIB':str((len(bundle)+1023)//1024),
         'PAYLOAD_KIB':str(sum((len(d)+1023)//1024 for d,_ in files.values())+128),
         'STACK_KIB':str(sum((len(d)+1023)//1024 for n,(d,_) in files.items() if n.startswith('stack/'))+128),
@@ -387,8 +388,42 @@ def build(profile, key, base_url, name='Vacuum', telegram=False):
           'vendor_binaries_distributed':False}
     return script.encode(),bundle,plan
 
-def handler_for(assets):
+def handler_for(assets, report_directory=None, report_scripts=()):
+    tokens = set()
+    for script in (*assets.values(), *report_scripts):
+        match = re.search(rb'^report_token=([a-f0-9]{32})$', script, re.MULTILINE)
+        if match:
+            tokens.add('/install-report/' + match[1].decode())
+
     class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.path not in tokens or report_directory is None:
+                self.send_error(404); return
+            length = self.headers.get('Content-Length', '')
+            if self.headers.get('Transfer-Encoding') or not re.fullmatch(r'[0-9]{1,10}', length):
+                self.send_error(400); return
+            length = int(length)
+            if not 0 < length <= 2 * 1024 * 1024:
+                self.send_error(413); return
+            self.connection.settimeout(10)
+            try:
+                data = self.rfile.read(length)
+                if len(data) != length:
+                    self.send_error(400); return
+                # Unique private files; never use client-controlled paths or print raw output.
+                path = Path(report_directory) / ('robot-install-' + secrets.token_hex(8) + '.log')
+                with path.open('xb') as output:
+                    path.chmod(0o600)
+                    output.write(data)
+            except OSError:
+                self.send_error(500); return
+            status = re.search(rb'ZIGMA_INSTALL_EXIT_CODE=([0-9]{1,3})\n$', data)
+            code = status[1].decode() if status else 'unknown'
+            print('Robot installer output saved:', path, 'exit code:', code, flush=True)
+            self.send_response(200)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
         def do_GET(self):
             content=assets.get(self.path)
             if content is None:self.send_error(404);return
@@ -398,7 +433,8 @@ def handler_for(assets):
         def log_message(self,format,*args):
             # Log asset names only; never reflect arbitrary request contents.
             path = getattr(self, 'path', '')
-            asset = path.rsplit('/', 1)[-1] if path in assets else 'rejected'
+            asset = ('install-report' if path in tokens else
+                     path.rsplit('/', 1)[-1] if path in assets else 'rejected')
             print('Installer request:', self.client_address[0],
                   getattr(self, 'command', None) or 'invalid', asset,
                   'TLS' if isinstance(self.connection, ssl.SSLSocket) else 'HTTP', flush=True)
@@ -515,7 +551,7 @@ def main():
         print('script_md5:',hashlib.md5(script).hexdigest())
         if a.serve:
             context = session_tls(a.output, str(ip))
-            with InstallerServer((str(ip),a.port),handler_for({'/install.sh':script,'/bundle.tar.gz':bundle}), context) as server:
+            with InstallerServer((str(ip),a.port),handler_for({'/install.sh':script,'/bundle.tar.gz':bundle}, a.output), context) as server:
                 print('Serving two allowlisted files over HTTP and legacy TLS. Stop with Ctrl+C after verifying SSH.',flush=True)
                 try:server.serve_forever()
                 except KeyboardInterrupt:pass

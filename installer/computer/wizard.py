@@ -351,9 +351,15 @@ def tls_context(directory, host):
     return context
 
 
-def observed_handler(assets, events, network):
-    parent = installer.handler_for(assets)
+def observed_handler(assets, events, network, report_directory=None, report_scripts=()):
+    parent = installer.handler_for(assets, report_directory, report_scripts)
     class Handler(parent):
+        def do_POST(self):
+            if ipaddress.ip_address(self.client_address[0]) not in network:
+                self.send_error(403)
+                return
+            super().do_POST()
+
         def do_GET(self):
             peer = self.client_address[0]
             asset = self.path if self.path in assets else '<not allowlisted>'
@@ -869,7 +875,7 @@ def continue_uart_install(source, network, args):
     events = queue.Queue()
     probes = queue.Queue()
     subnet = ipaddress.ip_network(f'{network.host}/{network.prefix}', strict=False)
-    handler = observed_handler({'/install.sh': script, '/bundle.tar.gz': bundle}, events, subnet)
+    handler = observed_handler({'/install.sh': script, '/bundle.tar.gz': bundle}, events, subnet, directory, (full_script,))
     with installer.InstallerServer(('0.0.0.0', args.port), handler, tls_context(directory, network.host)) as server, \
          RegistrationProbe(('0.0.0.0', probe_port), probes) as probe:
         worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1084,7 +1090,7 @@ def main():
     trace(f'[BUILD] Saved script={len(script)} bytes; bundle={len(bundle)} bytes; bundle SHA256={plan["bundle_sha256"]}.')
     events = queue.Queue()
     subnet = ipaddress.ip_network(f'{network.host}/{network.prefix}', strict=False)
-    handler = observed_handler({'/install.sh': script, '/bundle.tar.gz': bundle}, events, subnet)
+    handler = observed_handler({'/install.sh': script, '/bundle.tar.gz': bundle}, events, subnet, directory, (full_script,))
     # Wildcard bind survives losing the home IP during the AP visit.
     with installer.InstallerServer(('0.0.0.0', args.port), handler, tls_context(directory, network.host)) as server:
         worker = threading.Thread(target=server.serve_forever, daemon=True)

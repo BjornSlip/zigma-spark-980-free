@@ -246,7 +246,7 @@ def stage(args):
                 print('Full preflight passed. Reading and verifying the current 32 MiB NOR twice.')
                 download(robot, root / 'robot/build/free-zigma-agent-arm')
                 subnet = ipaddress.ip_network(address + '/24', strict=False)
-                handler = wizard.observed_handler({'/bundle.tar.gz': bundle}, queue.Queue(), subnet)
+                handler = wizard.observed_handler({'/bundle.tar.gz': bundle}, queue.Queue(), subnet, session, (script,))
                 with installer.InstallerServer((bind_address, args.port), handler,
                                                wizard.tls_context(session, address)) as server:
                     worker = threading.Thread(target=server.serve_forever, daemon=True)

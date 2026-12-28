@@ -107,7 +107,7 @@ def continue_session(session, network, port):
     (run/'full-install.sh').write_bytes(script)
     (run/'plan.json').write_text(json.dumps(plan,indent=2)+'\n')
     subnet=ipaddress.ip_network(f'{network.host}/{network.prefix}',strict=False)
-    handler=wizard.observed_handler({'/bundle.tar.gz':bundle},queue.Queue(),subnet)
+    handler=wizard.observed_handler({'/bundle.tar.gz':bundle},queue.Queue(),subnet,run,(script,))
     with installer.InstallerServer(('0.0.0.0',port),handler,wizard.tls_context(run,network.host)) as server:
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
         try:
