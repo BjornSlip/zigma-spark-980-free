@@ -39,7 +39,7 @@
   "Virtual wall": "html.virtual_wall.491b93",
   "Go-to": "html.go_to.d23f79",
   "Map: drag to explore or select an area using the tools": "html.map_drag_to_explore_or_select_an_area_us.2595b7",
-  "The map is not available yet.": "html.the_map_is_not_available_yet.633554",
+  "The map is not available yet. After a reboot or map restore, the map may appear once the robot starts cleaning and locates itself.": "html.the_map_is_not_available_yet.633554",
   "Drag to explore · Scroll to zoom": "html.drag_to_explore_scroll_to_zoom.acc244",
   "Zoom in": "html.zoom_in.452e6c",
   "Zoom out": "html.zoom_out.832992",
