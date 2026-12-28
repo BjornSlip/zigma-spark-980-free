@@ -170,6 +170,7 @@ class ManagedPayload(unittest.TestCase):
             self.assertEqual(files[path], self.full[source])
         for name in upgrade.TRANSPORT_FILES:
             self.assertEqual(files[upgrade.BASE+'/'+name], self.full['stack/'+name])
+        self.assertEqual(files[upgrade.BASE+'/src/lang-pl.json'], self.full['stack/src/lang-pl.json'])
         rows = {row['name']:row for row in json.loads(files[upgrade.BASE+'/release.json'][0])['items']}
         self.assertEqual(rows['zigma-mode-backend']['version'], 'new')
         self.assertEqual(rows['zigma-free-service']['version'], 'new')
@@ -432,6 +433,18 @@ class Transaction(unittest.TestCase):
         self.assertEqual(json.loads(self.inventory.read_text()),{'version':'old'})
         self.assertEqual(self.target.read_bytes(),b'old')
         self.assertEqual((self.stage/'state').read_text().strip(),'rolled-back')
+
+    def test_new_polish_pack_is_removed_on_rollback(self):
+        polish = self.base/'src/lang-pl.json'
+        data = b'{"example":"Polski"}\n'
+        with (self.stage/'files.list').open('a') as out:
+            out.write(f'1 {polish} - 644 absent {hashlib.sha256(data).hexdigest()}\n')
+        (self.stage/'1.new.gz').write_bytes(gzip.compress(data))
+        process = self.start(); self.ready(process)
+        self.assertEqual(polish.read_bytes(), data)
+        self.assertEqual(process.wait(timeout=6), 0)
+        self.assertFalse(polish.exists())
+        self.assertEqual((self.stage/'state').read_text().strip(), 'rolled-back')
 
     def test_invalid_managed_script_rejects_before_any_write(self):
         self.managed_script_files(invalid=True)

@@ -176,6 +176,7 @@ static bool wu_target(const char *logical, char out[512]) {
                                 "lang-en.json",
                                 "lang-de.json",
                                 "lang-es.json",
+                                "lang-pl.json",
                                 "lang-ru.json",
                                 "credits.json",
                                 NULL};

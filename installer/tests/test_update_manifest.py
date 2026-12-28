@@ -18,7 +18,7 @@ class UpdateManifest(unittest.TestCase):
             sources += ['robot/src/' + name for name in (
                 'zigma-mode', 'zigma-mode-backend', 'zigma-free-service', 'zigma-cron',
                 'zigma-settings', 'zigma-time-sync', 'firmware-profile.sh')]
-            sources += ['robot/activate.sh', 'web/src/app.js']
+            sources += ['robot/activate.sh', 'web/src/app.js', 'web/src/lang-pl.json']
             for name in sources:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,6 +38,7 @@ class UpdateManifest(unittest.TestCase):
             self.assertEqual(rows['bin/zigmactl']['source'], 'robot/build/zigmactl')
             self.assertEqual(rows['bin/zigma-time-sync']['mode'], '0700')
             self.assertEqual(rows['web/app.js']['mode'], '0644')
+            self.assertEqual(rows['web/lang-pl.json']['source'], 'web/src/lang-pl.json')
             self.assertEqual(rows['runtime/zigma-curl-arm']['requires'], 'telegram')
             self.assertNotIn('requires', rows['runtime/zigma-core-arm'])
             self.assertEqual(manifest['remove'], [])
