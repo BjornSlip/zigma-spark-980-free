@@ -2,12 +2,19 @@
 
 One technical dossier per firmware case, with the same numbered structure. Each dossier describes the original firmware, its memory layout, command protocols and supported features. The historical hacking narrative remains in [hack/HISTORY.md](../hack/HISTORY.md).
 
+Recorded SHA-256 values for `S50app`, `S51hoslam` and `S60wifi` are provenance,
+not installer identity checks. Full installation requires all three paths to
+exist; installer diagnostics report the first and third hashes even when no
+component profile is selected.
+
 ## Variant directory
 
 | Variant | Flash / kernel | Native family | App server version | Recorded MCU firmware (`app.afw`) | Installer profile |
 | --- | --- | --- | --- | --- | --- |
 | [abir-x8/issue-12](abir-x8-issue12.md) | direct / #20 | robojet | `3.0.9` (contributor-supplied) | `4.00.26` (contributor-supplied) | `abir-x8-issue12-kernel20` |
+| [abir-x8/issue-66](abir-x8-issue66.md) | overlay / #23 | robojet | Unknown (`/root/fwversion` is `4.0.30`) | Unknown | `okami-u100-plus-issue09-kernel23` (shared hashes) |
 | [abir-x8 / iHub X8 Argentina / issue-40](abir-x8-issue40.md) | direct / #16 | puron | `V2.7.2 21/10/16` (inferred) | Unknown | `abir-x8-argentina-puron-kernel16` |
+| [iHub X8 Argentina / issue-64](ihub-x8-issue64.md) | direct / #16 | robojet | `3.0.9` (inferred) | Unknown | `ihub-x8-issue64-kernel16` |
 | [okami-u100-plus/issue-09](okami-u100-plus-issue09.md) | overlay / #23 | robojet | `3.0.9` | `4.00.26` | `okami-u100-plus-issue09-kernel23` |
 | [okami-u100-plus/issue-15](okami-u100-plus-issue15.md) | direct / #11 | issue15 | `1.3.1` | `3.03.15` | `okami-u100-plus-issue15-kernel11` |
 | [puron/issue-01a](puron-issue01a.md) | overlay / #23 | puron | `V2.7.2 21/10/16` | `4.05.15` | `puron` |
@@ -54,7 +61,7 @@ date. Each dossier records the exact value and its evidence source.
 | Rootfs `/version` | Variants |
 | --- | --- |
 | `c94e41e38 2019.08.07 15:02:34` | OKAMI Issue15 |
-| `28f784ecd 2019.11.11 10:05:29` | Zigma Issue01b, Zigma Issue10, RoboJet Issue08; ABIR Issue40 inferred from its reported matching rootfs hash |
+| `28f784ecd 2019.11.11 10:05:29` | Zigma Issue01b, Zigma Issue10, RoboJet Issue08; iHub Issues 40 and 64 inferred from their reported matching rootfs hashes |
 | `2b8a8b4b0 2020.06.09 14:18:39` | Ciccio, Caccamora, Puron Issue03, ABIR Issue12; Zigma Issue20 inferred from its reported matching rootfs hash |
 | `f2e39dec5 2020.11.09 16:19:44` | Ciccia, Zigma Issue04, Puron Issue01a, OKAMI Issue09, RoboJet Issue16 |
 | `2bec86209 2021.05.14 08:56:00 4.14.201.A.H` | Zigma Issue34 |

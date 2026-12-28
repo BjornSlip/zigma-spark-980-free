@@ -8,6 +8,7 @@
 #define WU_CHUNK 6144
 static const char *wu_base = "/root/zigma-free";
 static pid_t wu_pid;
+static bool language_file(const char *name);
 
 static bool wu_name(const char *s) {
     if (!*s || *s == '/' || strlen(s) > 160 || strstr(s, "..") || strstr(s, "//"))
@@ -16,6 +17,12 @@ static bool wu_name(const char *s) {
         if (!isalnum((unsigned char)*p) && !strchr("/._-+", *p))
             return false;
     return s[strlen(s) - 1] != '/';
+}
+
+static bool wu_mode(const char *mode) {
+    return strlen(mode) == 4 && mode[0] == '0' &&
+           mode[1] >= '0' && mode[1] <= '7' && mode[2] >= '0' && mode[2] <= '7' &&
+           mode[3] >= '0' && mode[3] <= '7';
 }
 
 static bool wu_hash(const char *s) {
@@ -143,63 +150,52 @@ static cJSON *wu_status(void) {
 
 /* Fixed roots and package-owned destinations. Manifest data never becomes shell code. */
 static bool wu_target(const char *logical, char out[512]) {
-    static const char *runtime[] = {"free-zigma-agent-arm",
-                                    "zigma-observe-arm",
-                                    "zigma-core-arm",
-                                    "zigma-network-arm",
-                                    "zigma-area-arm",
-                                    "zigma-zones-arm",
-                                    "zigma-maps-arm",
-                                    "zigma-options-arm",
-                                    "zigma-curl-arm",
-                                    "zigma-mode",
-                                    "zigma-mode-backend",
-                                    "zigma-free-service",
-                                    "zigma-cron",
-                                    "zigma-settings",
-                                    "activate",
-                                    "firmware-profile.sh",
-                                    "telegram-ca.pem",
-                                    "licenses/transport.txt",
-                                    NULL};
-    static const char *web[] = {"app.js",
-                                "update.js",
-                                "index.html",
-                                "style.css",
-                                "api.html",
-                                "api.css",
-                                "openapi.json",
-                                "nor.js",
-                                "favicon.svg",
-                                "i18n.js",
-                                "lang-sources.json",
-                                "lang-en.json",
-                                "lang-de.json",
-                                "lang-es.json",
-                                "lang-ru.json",
-                                "credits.json",
-                                NULL};
-    if (!strncmp(logical, "runtime/", 8)) {
-        for (int i = 0; runtime[i]; i++)
-            if (!strcmp(logical + 8, runtime[i])) {
-                snprintf(out, 512, "%s/%s", wu_base, runtime[i]);
-                return true;
-            }
-    } else if (!strncmp(logical, "web/", 4)) {
-        for (int i = 0; web[i]; i++)
-            if (!strcmp(logical + 4, web[i])) {
-                snprintf(out, 512, "%s/src/%s", wu_base, web[i]);
-                return true;
-            }
-    } else if (!strcmp(logical, "bin/zigmactl") || !strcmp(logical, "bin/zigma-time-sync")) {
-        snprintf(out, 512, "/root/%s", logical);
-        return true;
+    if (!wu_name(logical) || !strncmp(logical, "./", 2) || strstr(logical, "/./") ||
+        !strcmp(logical + strlen(logical) - 1, "."))
+        return false;
+    int n = -1;
+    if (!strncmp(logical, "runtime/", 8))
+        n = snprintf(out, 512, "%s/%s", wu_base, logical + 8);
+    else if (!strncmp(logical, "web/", 4))
+        n = snprintf(out, 512, "%s/src/%s", wu_base, logical + 4);
+    else if (!strncmp(logical, "bin/", 4))
+        n = snprintf(out, 512, "/root/%s", logical);
+    else if (!strncmp(logical, "system/", 7)) {
+        const char *name = logical + 7;
+        static const char *roots[] = {"root/", "etc/", "usr/", "opt/", "var/", "lib/", "bin/", "sbin/", NULL};
+        for (int i = 0; roots[i]; i++)
+            if (!strncmp(name, roots[i], strlen(roots[i])))
+                n = snprintf(out, 512, "/%s", name);
     }
-    return false;
+    if (n <= 0 || n >= 512 || strstr(out, ".zigma-upgrade-new") ||
+        !strcmp(out, release_file))
+        return false;
+    if (!strncmp(out, wu_base, strlen(wu_base)) && out[strlen(wu_base)] == '/') {
+        const char *relative = out + strlen(wu_base) + 1;
+        static const char *reserved[] = {"data", "vendor-init", "activation", "songs", "access.token",
+            "device.conf", "installer-firmware", "installer-bundle.sha256", "installer-layout",
+            "installer-version.txt", "local-mode.lock", "release.json", NULL};
+        for (int i = 0; reserved[i]; i++) {
+            size_t length = strlen(reserved[i]);
+            if (!strncmp(relative, reserved[i], length) &&
+                (!relative[length] || relative[length] == '/')) return false;
+        }
+    }
+    return true;
+}
+
+static cJSON *wu_capabilities(void) {
+    cJSON *out = cJSON_CreateObject();
+    setnum(out, "updater_version", ZIGMA_WEB_UPDATER_VERSION);
+    setstr(out, "first_release", ZIGMA_WEB_UPDATER_RELEASE);
+    setnum(out, "max_files", 256);
+    setbool(out, "generic_files", true);
+    return out;
 }
 
 static bool wu_regular_path(const char *p, bool absent) {
     char parent[512];
+    if (strlen(p) >= sizeof parent) return false;
     snprintf(parent, sizeof parent, "%s", p);
     struct stat st;
     if (lstat(p, &st)) {
@@ -210,7 +206,12 @@ static bool wu_regular_path(const char *p, bool absent) {
     for (char *slash = strrchr(parent, '/'); slash && slash != parent;
          slash = strrchr(parent, '/')) {
         *slash = 0;
-        if (lstat(parent, &st) || !S_ISDIR(st.st_mode))
+        if (lstat(parent, &st)) {
+            if (absent && errno == ENOENT)
+                continue;
+            return false;
+        }
+        if (!S_ISDIR(st.st_mode))
             return false;
     }
     return true;
@@ -329,7 +330,7 @@ static void wu_start(int fd, cJSON *input) {
         return;
     }
     const char *raw = str(input, "manifest", ""), *sums = str(input, "checksums", "");
-    cJSON *manifest = strlen(raw) <= 65536 ? strict_json(raw) : NULL;
+    cJSON *manifest = strlen(raw) <= 262144 ? strict_json(raw) : NULL;
     cJSON *list = get(manifest, "files"), *sizes = get(input, "sizes");
     const char *error = "update_manifest";
     cJSON *plan = cJSON_CreateArray();
@@ -341,7 +342,7 @@ static void wu_start(int fd, cJSON *input) {
         strcmp(str(manifest, "project", ""), "zigma-free") ||
         !update_tag_valid(str(manifest, "version", "")) ||
         strcmp(str(manifest, "checksums", ""), "SHA256SUMS") || !cJSON_IsArray(list) ||
-        !cJSON_GetArraySize(list) || cJSON_GetArraySize(list) > 64 ||
+        !cJSON_GetArraySize(list) || cJSON_GetArraySize(list) > 256 ||
         !cJSON_IsArray(get(manifest, "compatible_profiles")) ||
         !cJSON_GetArraySize(get(manifest, "compatible_profiles")) ||
         cJSON_GetArraySize(get(manifest, "compatible_profiles")) > 64 ||
@@ -349,10 +350,30 @@ static void wu_start(int fd, cJSON *input) {
         !cJSON_IsArray(get(manifest, "components")) ||
         cJSON_GetArraySize(get(manifest, "components")) > 64 || strlen(sums) > 262144)
         goto fail;
+    cJSON *requirement = get(manifest, "updater_requirement");
+    if (requirement) {
+        cJSON *version = get(requirement, "version");
+        const char *first = str(requirement, "first_release", "");
+        if (!cJSON_IsObject(requirement) || !cJSON_IsNumber(version) ||
+            version->valuedouble != version->valueint || version->valueint < 1 ||
+            !update_tag_valid(first)) goto fail;
+        if (version->valueint > ZIGMA_WEB_UPDATER_VERSION) {
+            error = "update_updater_incompatible";
+            setnum(session, "required_updater_version", version->valueint);
+            setstr(session, "required_release", first);
+            char message[256];
+            snprintf(message, sizeof message,
+                     "Updater %d cannot install this package. Install %s first using the PC SSH updater (requires updater %d). No installed files changed.",
+                     ZIGMA_WEB_UPDATER_VERSION, first, version->valueint);
+            wu_log(stage, message);
+            goto fail;
+        }
+    }
     cJSON *roots = get(manifest, "destination_roots");
     if (strcmp(str(roots, "runtime", ""), "/root/zigma-free") ||
         strcmp(str(roots, "web", ""), "/root/zigma-free/src") ||
-        strcmp(str(roots, "bin", ""), "/root/bin"))
+        strcmp(str(roots, "bin", ""), "/root/bin") ||
+        (get(roots, "system") && strcmp(str(roots, "system", ""), "/")))
         goto fail;
     char expected[65], actual[65];
     if (!wu_checksum(sums, "update-manifest.json", expected))
@@ -413,8 +434,7 @@ static void wu_start(int fd, cJSON *input) {
         = str(v, "requires", "");
         char target[512];
         if (!wu_name(source) || !wu_target(logical, target) ||
-            (strcmp(permission, "0700") && strcmp(permission, "0755") &&
-             strcmp(permission, "0644")) ||
+            !wu_mode(permission) ||
             (get(v, "requires") && !cJSON_IsString(get(v, "requires"))) ||
             (*requires && strcmp(requires, "telegram")) || !wu_checksum(sums, source, expected))
             goto fail;
@@ -422,8 +442,11 @@ static void wu_start(int fd, cJSON *input) {
         cJSON_ArrayForEach(before, list) {
             if (before == v)
                 break;
-            if (!strcmp(str(before, "source", ""), source) ||
-                !strcmp(str(before, "destination", ""), logical))
+            char previous_target[512];
+            if (!wu_target(str(before, "destination", ""), previous_target) ||
+                !strcmp(str(before, "source", ""), source) || !strcmp(previous_target, target) ||
+                (!strncmp(previous_target, target, strlen(target)) && previous_target[strlen(target)] == '/') ||
+                (!strncmp(target, previous_target, strlen(previous_target)) && target[strlen(previous_target)] == '/'))
                 goto fail;
         }
         if (*requires && !telegram)
@@ -435,8 +458,10 @@ static void wu_start(int fd, cJSON *input) {
         all_total += (size_t)size->valueint;
         if (all_total > WU_MAX_TOTAL)
             goto fail;
+        struct stat installed_stat;
         bool unchanged = wu_regular_path(target, false) && release_digest(target, actual) &&
-                         !strcmp(actual, expected);
+                         !strcmp(actual, expected) && !lstat(target, &installed_stat) &&
+                         (installed_stat.st_mode & 0777) == (mode_t)strtoul(permission, NULL, 8);
         if (!unchanged)
             total += (size_t)size->valueint;
         if (total > WU_MAX_TOTAL)
@@ -476,10 +501,17 @@ fail:
     setstr(session, "phase", "failed");
     wu_save(stage, session);
     wu_log(stage, error);
+    cJSON *rejection = cJSON_CreateObject();
+    setstr(rejection, "error", error);
+    if (!strcmp(error, "update_updater_incompatible")) {
+        setnum(rejection, "updater_version", ZIGMA_WEB_UPDATER_VERSION);
+        setnum(rejection, "required_updater_version", num(session, "required_updater_version", 0));
+        setstr(rejection, "required_release", str(session, "required_release", ""));
+    }
     cJSON_Delete(plan);
     cJSON_Delete(session);
     cJSON_Delete(manifest);
-    error_response(fd, 400, error);
+    json_response(fd, 400, rejection);
 }
 
 static int wu_nibble(char c) {
@@ -694,7 +726,8 @@ static bool wu_plan_file(const char *stage, FILE *listing, int index, const char
     bool present = !lstat(target, &st);
     if (present && !release_digest(target, old))
         return false;
-    if (present && !strcmp(old, incoming))
+    if (present && !strcmp(old, incoming) &&
+        (st.st_mode & 0777) == (mode_t)strtoul(permission, NULL, 8))
         return true;
     if (present && !wu_pack(stage, index, "old", target))
         return false;
@@ -793,7 +826,7 @@ static void wu_install(const char *stage, cJSON *j) {
     const char *error = "update_checksum";
     char p[512], target[512], hash[65];
     cJSON *row;
-    int index = 0;
+    int index = 0, runtime_changes = 0;
     cJSON_ArrayForEach(row, get(j, "files")) {
         snprintf(p, sizeof p, "%s/%d.data", stage, index++);
         char message[256];
@@ -810,8 +843,22 @@ static void wu_install(const char *stage, cJSON *j) {
         if (lstat(p, &st) || st.st_size != num(row, "size", -1) || !release_digest(p, hash) ||
             strcmp(hash, str(row, "sha256", "")))
             goto fail;
+        char installed[65];
+        if (!wu_regular_path(str(row, "target", ""), false) ||
+            !release_digest(str(row, "target", ""), installed) || strcmp(installed, hash) ||
+            lstat(str(row, "target", ""), &st) ||
+            (st.st_mode & 0777) != (mode_t)strtoul(str(row, "mode", ""), NULL, 8))
+            runtime_changes++;
     }
     wu_log(stage, "All received runtime files match SHA256SUMS.");
+    if (!runtime_changes) {
+        setnum(j, "changed", 0);
+        setstr(j, "phase", "up-to-date");
+        if (!wu_save(stage, j))
+            goto fail;
+        wu_log(stage, "Already up to date: all package runtime files match. No installation or service restart needed.");
+        return;
+    }
     error = "update_idle";
     if (!wu_idle())
         goto fail;

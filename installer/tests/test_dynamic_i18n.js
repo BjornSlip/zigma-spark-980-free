@@ -4,7 +4,7 @@ const code=fs.readFileSync(path.join(root,'app.js'),'utf8');
 const helpers=code.slice(code.indexOf('function systemText('),code.indexOf('function eventElement('));
 const english=JSON.parse(fs.readFileSync(path.join(root,'lang-en.json'),'utf8'));
 const sources=JSON.parse(fs.readFileSync(path.join(root,'lang-sources.json'),'utf8'));
-for(const language of ['en','es','de','ru']){
+for(const language of ['en','es','de','pl','ru']){
  const words=JSON.parse(fs.readFileSync(path.join(root,'lang-'+language+'.json'),'utf8'));
  const c={zigmaI18n:{english,sources},t:key=>{assert(key in words,key);return words[key];},tf:(key,...values)=>words[key].replace(/\{(\d+)\}/g,(_,n)=>values[n])};
  vm.createContext(c);vm.runInContext(helpers,c);
@@ -16,4 +16,4 @@ for(const language of ['en','es','de','ru']){
  assert(c.scheduleResultLabel('future_result_code').includes('future_result_code'));
  assert.equal(c.systemText('User-written schedule name'),'User-written schedule name');
 }
-console.log('Dynamic i18n PASS: activity, cron messages, schedule result codes, unknown diagnostics and user text in four languages');
+console.log('Dynamic i18n PASS: activity, cron messages, schedule result codes, unknown diagnostics and user text in five languages');

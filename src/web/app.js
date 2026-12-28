@@ -164,7 +164,7 @@ async function api(url, options={}) {
   if(!response.ok) {
    if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal();
    const code=value.error||'',message=code.startsWith('update_')&&typeof updateUploadMessage==='function'?updateUploadMessage(code):code||t("app.the_request_could_not_be_completed.2b13bd");
-   const error=new Error(message);error.code=code;throw error;
+   const error=new Error(message);error.code=code;error.status=response.status;throw error;
   }
   return value;
 }
@@ -192,6 +192,17 @@ function syncFanPower(s){
  const level=[1,2,3].includes(s.fan_setting?.level)?s.fan_setting.level:s.fan?.level;
  if([1,2,3].includes(level)&&level!==app.reportedFan){app.reportedFan=level;$('clean-fan-power').value=String(level);}
 }
+function updateWifiSignal(wifi){
+ const available=wifi?.available===true&&Number.isFinite(wifi.signal_dbm);
+ const percent=available?Math.round(Math.max(0,Math.min(100,2*(wifi.signal_dbm+100)))):null;
+ const signal=$('wifi-signal');
+ signal.replaceChildren(document.createTextNode(available?String(percent):'—'),...(available?[unit(`% (${wifi.signal_dbm} dBm)`)]:[]));
+ const description=available?`${wifi.signal_dbm} dBm · ${t('app.wifi_signal_estimate')}`:t('app.wi_fi_signal_unavailable.6a5c5a');
+ signal.title=description;
+ $('wifi-bars').title=description;
+ $('wifi-bars').classList.toggle('unavailable',!available);
+ $('wifi-bars').querySelectorAll('i').forEach((bar,index)=>bar.classList.toggle('active',available&&percent>index*25));
+}
 function renderStatus() {
  manualPad.update();
  const s=app.status;if(!s)return;
@@ -218,9 +229,7 @@ function renderStatus() {
  if(s.status_report_recent)$('robot-state-detail').textContent=tf("app.local_status_report_received_s_ago_senso.139a8e", s.status_report_age_s);
  if(s.telemetry_state==='clock_mismatch')$('robot-state-detail').textContent=t("app.robot_report_time_is_in_the_future_state.976583");
  $('battery').replaceChildren(document.createTextNode(Number.isFinite(s.battery_level)?String(s.battery_level):'—'),unit('%'));
- const wifi=s.wifi;const wifiAvailable=wifi?.available&&Number.isFinite(wifi.signal_dbm);
- $('wifi-signal').replaceChildren(document.createTextNode(wifiAvailable?String(wifi.signal_dbm):'—'),unit('dBm'));
- $('wifi-signal').title=wifiAvailable?t("app.current_wi_fi_signal_closer_to_0_is_stro.fcb647"):t("app.wi_fi_signal_unavailable.6a5c5a");
+ updateWifiSignal(s.wifi);
  $('battery').title=s.fresh?t("app.recent_robot_report.e7fdad"):t("app.last_reported_battery_current_value_unco.9c17e4");
  $('clean-area').title=$('clean-time').title=s.statistics_available===false?tf("app.statistics_units_unverified_raw_area_raw.22654e", s.vendor_clean_area_raw??'—', s.vendor_clean_time_raw??'—'):s.fresh?t("app.recent_robot_report.567f4f"):t("app.last_reported_statistics.23ddd3");
  $('battery-fill').style.height=`${Math.max(0,Math.min(100,s.battery_level || 0))}%`;
@@ -1137,14 +1146,14 @@ async function loadCredits(){
 }
 
 async function loadSoftware(){
- const status=$('software-status');status.textContent=t("app.checking_installed_software.f5d4de");for(const id of ['installer-version','app-server-version','app-afw-version'])$(id).textContent=t("app.loading.dbac60");
- try{const data=await api('/api/about');$('installer-version').textContent=data.installer_version||t("app.not_recorded.3925b5");$('app-server-version').textContent=data.app_server_version||t("app.not_recorded.3925b5");$('app-afw-version').textContent=data.app_afw_version||t("app.not_recorded.3925b5");const rows=[];
+ const status=$('software-status');status.textContent=t("app.checking_installed_software.f5d4de");for(const id of ['installer-version','installer-firmware-variant','app-server-version','app-afw-version'])$(id).textContent=t("app.loading.dbac60");
+ try{const data=await api('/api/about');$('installer-firmware-variant').textContent=data.installer_firmware_variant||t('app.installer_firmware_not_recorded');$('installer-version').textContent=data.installer_version||t("app.not_recorded.3925b5");$('app-server-version').textContent=data.app_server_version||t("app.not_recorded.3925b5");$('app-afw-version').textContent=data.app_afw_version||t("app.not_recorded.3925b5");const rows=[];
   for(const item of [...(data.items||[])].sort((a,b)=>a.name.localeCompare(b.name,t("app.en.8f379b"),{sensitivity:'base',numeric:true}))){const row=document.createElement('tr'),name=document.createElement('td');
    const label=document.createElement('strong');label.textContent=item.name;const path=document.createElement('code');path.textContent=item.path;name.append(label,path);row.append(name);
    const date=item.compiled_at?new Date(item.compiled_at).toLocaleString(t("app.en_gb.147cd1"),{timeZone:robotTimezone}):item.prepared_at?t("app.packaged.84fdbd")+new Date(item.prepared_at).toLocaleString(t("app.en_gb.991a21"),{timeZone:robotTimezone}):t("app.not_recorded_legacy_build.1ba268");
    for(const [heading,value] of [[t('html.version'),item.version||t("app.unknown.dbd273")],[t("app.build_date.89493f"),date],[t('html.status'),({verified:t('app.software_verified'),modified:t('app.software_modified'),missing:t('app.software_missing')})[item.status]||item.status]]){const cell=document.createElement('td');cell.dataset.label=heading;cell.textContent=value;row.append(cell);}rows.push(row);
   }$('software-list').replaceChildren(...rows);status.textContent=data.available?t("app.installed_files_checked_against_the_rele.46f6b0")+robotTimezone+'.':t("app.no_release_manifest_installed.bd10d1");
- }catch(error){$('installer-version').textContent=t("app.unavailable.b765c9");$('app-server-version').textContent=t("app.unavailable.b765c9");$('app-afw-version').textContent=t("app.unavailable.b765c9");status.textContent=t("app.software_versions_could_not_be_checked.ef6110");throw error;}
+ }catch(error){$('installer-firmware-variant').textContent=t('app.unavailable.b765c9');$('installer-version').textContent=t("app.unavailable.b765c9");$('app-server-version').textContent=t("app.unavailable.b765c9");$('app-afw-version').textContent=t("app.unavailable.b765c9");status.textContent=t("app.software_versions_could_not_be_checked.ef6110");throw error;}
 }
 
 

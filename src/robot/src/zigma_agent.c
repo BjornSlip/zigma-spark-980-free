@@ -2009,6 +2009,35 @@ static bool credit_names(const cJSON *root, const char *key) {
     return true;
 }
 
+static bool valid_credits(const cJSON *credits) {
+    const cJSON *version = cJSON_GetObjectItemCaseSensitive(credits, "version");
+    if (!cJSON_IsObject(credits) || !cJSON_IsNumber(version) || version->valuedouble != 1 ||
+        !credit_names(credits, "code") || !credit_names(credits, "firmware") ||
+        !credit_names(credits, "issues"))
+        return false;
+    for (const cJSON *field = credits->child; field; field = field->next)
+        if (strcmp(field->string, "version") && strcmp(field->string, "code") &&
+            strcmp(field->string, "firmware") && strcmp(field->string, "issues") &&
+            strcmp(field->string, "last_reviewed_at"))
+            return false;
+    const cJSON *reviewed = cJSON_GetObjectItemCaseSensitive(credits, "last_reviewed_at");
+    if (!reviewed)
+        return true; /* Existing locally maintained credits remain supported. */
+    if (!cJSON_IsString(reviewed) || !reviewed->valuestring || strlen(reviewed->valuestring) != 20)
+        return false;
+    const char *date = reviewed->valuestring, *format = "0000-00-00T00:00:00Z";
+    for (size_t i = 0; i < 20; i++)
+        if (format[i] == '0' ? !isdigit((unsigned char)date[i]) : date[i] != format[i])
+            return false;
+    int year, month, day, hour, minute, second;
+    if (sscanf(date, "%4d-%2d-%2dT%2d:%2d:%2dZ", &year, &month, &day, &hour, &minute, &second) != 6 ||
+        year < 1 || month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59)
+        return false;
+    const int days[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    int limit = days[month - 1] + (month == 2 && (year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)));
+    return day >= 1 && day <= limit;
+}
+
 static void serve_credits(int fd) {
     char local[1024], bundled[1024];
     path(local, sizeof(local), "credits.json");
@@ -2040,16 +2069,7 @@ static void serve_credits(int fd) {
     }
     raw[n] = 0;
     cJSON *credits = strict_json(raw);
-    const cJSON *version = credits ? cJSON_GetObjectItemCaseSensitive(credits, "version") : NULL;
-    bool valid = cJSON_IsObject(credits) && cJSON_IsNumber(version) && version->valuedouble == 1 &&
-                 credit_names(credits, "code") && credit_names(credits, "firmware") &&
-                 credit_names(credits, "issues");
-    if (valid) {
-        for (const cJSON *field = credits->child; field; field = field->next)
-            if (strcmp(field->string, "version") && strcmp(field->string, "code") &&
-                strcmp(field->string, "firmware") && strcmp(field->string, "issues"))
-                valid = false;
-    }
+    bool valid = valid_credits(credits);
     if (!valid) {
         cJSON_Delete(credits);
         error_response(fd, 500, "Credits JSON is invalid");
@@ -3629,6 +3649,10 @@ static void nor_download(int fd) {
 
 static void api(int fd, const char *method, const char *url, const char *body,
                 const char *request) {
+    if (!strcmp(method, "GET") && !strcmp(url, "/api/update/capabilities")) {
+        json_response(fd, 200, wu_capabilities());
+        return;
+    }
     if (!strcmp(method, "GET") && !strcmp(url, "/api/update/upload")) {
         json_response(fd, 200, wu_status());
         return;
@@ -4134,6 +4158,22 @@ static void handle(int fd) {
         file = "favicon.svg";
         type = "image/svg+xml";
     }
+    if (!file && url[0] == '/' && wu_name(url + 1) && url[1] != '.' &&
+        !strstr(url, "/.")) {
+        file = url + 1;
+        type = "application/octet-stream";
+        const char *extension = strrchr(file, '.');
+        static const char *types[][2] = {{".html", "text/html; charset=utf-8"},
+            {".js", "text/javascript; charset=utf-8"}, {".css", "text/css; charset=utf-8"},
+            {".json", "application/json; charset=utf-8"}, {".svg", "image/svg+xml"},
+            {".png", "image/png"}, {".jpg", "image/jpeg"}, {".jpeg", "image/jpeg"},
+            {".gif", "image/gif"}, {".webp", "image/webp"}, {".ico", "image/x-icon"},
+            {".woff", "font/woff"}, {".woff2", "font/woff2"}, {".pdf", "application/pdf"},
+            {".txt", "text/plain; charset=utf-8"}, {NULL, NULL}};
+        for (int i = 0; extension && types[i][0]; i++)
+            if (!strcmp(extension, types[i][0]))
+                type = types[i][1];
+    }
     if (!file) {
         error_response(fd, 404, "No encontrado");
         return;
@@ -4143,20 +4183,32 @@ static void handle(int fd) {
         error_response(fd, 404, "Recurso no disponible");
         return;
     }
-    if (language_file(file)) {
-        struct stat st;
-        if (lstat(p, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 || st.st_size > 1024 * 1024) {
-            error_response(fd, 404, "Recurso no disponible");
-            return;
-        }
-    }
-    char *s = read_file(p, 1024 * 1024);
-    if (!s) {
+    if (!wu_regular_path(p, false)) {
         error_response(fd, 404, "Recurso no disponible");
         return;
     }
-    response(fd, 200, type, s, strlen(s));
-    free(s);
+    int asset = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    struct stat st;
+    size_t limit = language_file(file) ? 1024 * 1024 : WU_MAX_FILE;
+    if (asset < 0 || fstat(asset, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+        (size_t)st.st_size > limit) {
+        if (asset >= 0) close(asset);
+        error_response(fd, 404, "Recurso no disponible");
+        return;
+    }
+    size_t asset_length = (size_t)st.st_size, asset_used = 0;
+    char *bytes = malloc(asset_length + 1);
+    if (!bytes) { close(asset); error_response(fd, 503, "Recurso no disponible"); return; }
+    while (asset_used < asset_length) {
+        ssize_t got = read(asset, bytes + asset_used, asset_length - asset_used);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) break;
+        asset_used += (size_t)got;
+    }
+    close(asset);
+    if (asset_used == asset_length) response(fd, 200, type, bytes, asset_length);
+    else error_response(fd, 404, "Recurso no disponible");
+    free(bytes);
 }
 
 static int cron_client(int id) {

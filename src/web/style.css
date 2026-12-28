@@ -268,7 +268,7 @@ select:focus,select:focus-visible{outline:none!important;border-color:var(--acce
 .field{display:grid;gap:6px;width:100%;margin-bottom:14px;font-size:12px;font-weight:550;color:var(--muted);min-width:0}
 .field input,.field select{width:100%;height:40px;min-width:0;padding:0 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px;font-weight:500;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}
 .field textarea{width:100%;min-height:120px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--ink);font:12px/1.5 var(--mono);resize:vertical}
-.field input::placeholder,.field textarea::placeholder{color:var(--faint)}
+.field input::placeholder,.field textarea::placeholder,input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 2px 10px var(--accent-ring);background:var(--surface)}
 .field input[type=checkbox],.field input[type=radio]{width:18px;height:18px;min-height:0;padding:0;flex-shrink:0;accent-color:var(--accent);border:0;background:none;box-shadow:none}
 .field input[type=range]{height:auto;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;accent-color:var(--accent)}
@@ -754,4 +754,60 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* ==========================================================================
+   Additional upstream features adapted to the redesigned theme
+   ========================================================================== */
+/* Wi-Fi signal bars: inactive bars keep the accent tile readable in both themes. */
+.stat-icon.wifi-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:8px 7px}
+.wifi-bars i{display:block;flex:0 0 4px;width:4px;background:var(--line-strong);border-radius:2px 2px 0 0}
+.wifi-bars i:nth-child(1){height:5px}
+.wifi-bars i:nth-child(2){height:10px}
+.wifi-bars i:nth-child(3){height:15px}
+.wifi-bars i:nth-child(4){height:20px}
+.wifi-bars i.active{background:var(--accent-ink)}
+.wifi-bars.unavailable{opacity:.45}
+
+@media(max-width:760px){
+  .stat-icon.wifi-bars{padding:6px 5px;gap:2px}
+  .wifi-bars i{flex-basis:3px;width:3px}
+}
+@media(max-width:480px){
+  .stat-icon.wifi-bars{display:none}
+}
+
+@media(min-width:1000px){
+  /* Robot state and telemetry share one compact desktop overview row. */
+  .control-overview{display:grid;grid-template-columns:minmax(190px,.36fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:20px}
+  .control-overview .page-heading{flex-direction:column;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:5px;margin-bottom:0;min-width:0}
+  .control-overview .page-heading h1{font-size:27px;overflow-wrap:anywhere}
+  .control-overview .page-heading-status{justify-content:flex-start;gap:8px;min-width:0;font-size:11px}
+  .control-overview .robot-summary,.control-overview .page-heading-status .robot-summary{min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;gap:7px;font-size:11px}
+  .control-overview .page-heading-clock{font-size:12px}
+  .control-overview .stats-row{margin:0}
+  .control-overview .stat{min-height:66px;padding:10px 14px;gap:10px}
+  .control-overview .stat-value{font-size:23px}
+  .control-overview .stat-label{line-height:1.25}
+
+  /* Saved maps and About use structured desktop grids without changing mobile order. */
+  .maps-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+  .maps-columns>section{min-width:0}
+  .maps-columns h2{margin-bottom:4px}
+  .robot-library>h2{font-size:17px;font-weight:650;margin:0 0 4px}
+  .maps-columns .master-library{margin-top:0;padding:0 0 0 22px;border-top:0;border-left:1px solid var(--line)}
+  .about-grid{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,2fr);grid-template-areas:"versions project" "api project" "software software";gap:16px;align-items:stretch;margin-bottom:14px}
+  .about-versions{grid-area:versions}
+  .about-project{grid-area:project}
+  .about-api{grid-area:api}
+  .about-software{grid-area:software}
+  #page-about .about-grid .settings-card{margin-bottom:0}
+}
+@media(min-width:1000px) and (max-width:1199px){
+  .control-overview{grid-template-columns:minmax(160px,.32fr) minmax(0,1fr);gap:12px}
+  .control-overview .stat{padding:9px 10px;gap:7px}
+  .control-overview .stat-icon:not(.wifi-bars){display:none}
+  .control-overview .battery-track{display:none}
+  .maps-columns{gap:16px}
+  .maps-columns .master-library{padding-left:16px}
 }

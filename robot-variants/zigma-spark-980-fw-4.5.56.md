@@ -81,7 +81,7 @@ A complete received-image partition inventory is not available in this dossier. 
 
 ## 4. Executables and component hashes
 
-These are the installer’s reviewed expected hashes, with component overrides applied. They are acceptance inputs, not a new measurement of a running robot. Numeric calibration templates and explicit alternatives retain their own scope.
+These are reviewed firmware hashes, with component overrides applied. The recorded `S50app`, `S51hoslam` and `S60wifi` hashes are provenance only: Full installation requires those scripts to exist but never compares their hashes. Other catalogued paths remain installer acceptance inputs, not new measurements of a running robot.
 
 | Runtime path | Expected SHA-256 |
 | --- | --- |
@@ -107,7 +107,6 @@ These are the installer’s reviewed expected hashes, with component overrides a
 | /root/yg/ygclient | `2bc882825a5d8d56286f5f792add41a842593d292ee059317ff2d3fbc8c95d2e` |
 | /usr/sbin/dropbear | `4384269322e256de64f34cbff3d3a9f08735f86e5a4a27daff3997ad3dcbff06` |
 
-Normalized calibration template: `ae34c42ee68144c45f72cbb5fda55df743ce6ace2736328d3f7c6fcc390d9e9b`. This is a separate acceptance rule, not permission to substitute an arbitrary script.
 
 ## 5. Process memory and address contracts
 
@@ -258,7 +257,7 @@ busybox, `S70user`, `inittab`, `hold380`, `S35prepare`, `S60wifi`.
 | `/root/app_server/daemon` | `2f542c25…` | `a0a587b6…` |
 | `/root/lib/libnl.so.1` | `5286469b…` | `9ab8d584…` |
 | `/root/etc/init.d/S50app` | `756e79e9…` | `07c8aa36…` |
-| `/root/etc/init.d/S51hoslam` | `c6c43421…` (template `ae34c42e…`) | `7805c5c4…` (template `fd7bca14…`) |
+| `/root/etc/init.d/S51hoslam` (observed, not an installer identity check) | `c6c43421…` | `7805c5c4…` |
 | `/root/etc/init.d/S70yg` | `f35a6e78…` | `4763d5eb…` |
 | `/root/etc/init.d/S99daemon` | `de2d94a3…` | `09569de8…` |
 

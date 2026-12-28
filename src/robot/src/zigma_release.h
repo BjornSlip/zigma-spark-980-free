@@ -4,6 +4,7 @@
 static const char *release_file = "/root/zigma-free/release.json";
 /* Display-only label: no digest, expected value, status or integrity decision. */
 static const char *installer_version_file = "/root/zigma-free/installer-version.txt";
+static const char *installer_firmware_file = "/root/zigma-free/installer-firmware";
 static const char *factory_version_file = "/root/app_server/version";
 
 static void installer_version_view(cJSON *out) {
@@ -25,6 +26,34 @@ static void installer_version_view(cJSON *out) {
         cJSON_AddStringToObject(out, "installer_version", text);
     else
         cJSON_AddNullToObject(out, "installer_version");
+}
+
+/* Historical installation record, not a new firmware or hardware detection. */
+static void installer_firmware_view(cJSON *out) {
+    cJSON_AddNullToObject(out, "installer_firmware_variant");
+    char text[1024];
+    int fd = open(installer_firmware_file, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0)
+        return;
+    struct stat st;
+    ssize_t n = -1;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size < (off_t)sizeof(text))
+        n = read(fd, text, sizeof(text) - 1);
+    close(fd);
+    if (n <= 0 || memchr(text, 0, (size_t)n))
+        return;
+    text[n] = 0;
+    size_t length = strcspn(text, " \t\r\n");
+    if (!length || length > 128)
+        return;
+    for (size_t i = 0; i < length; i++)
+        if (!((text[i] >= 'a' && text[i] <= 'z') ||
+              (text[i] >= 'A' && text[i] <= 'Z') ||
+              (text[i] >= '0' && text[i] <= '9') || text[i] == '-' || text[i] == '_'))
+            return;
+    text[length] = 0;
+    cJSON_DeleteItemFromObjectCaseSensitive(out, "installer_firmware_variant");
+    cJSON_AddStringToObject(out, "installer_firmware_variant", text);
 }
 
 /* Informational vendor metadata. app.afw is a recorded value, not an MCU probe. */
@@ -104,6 +133,7 @@ static cJSON *release_view(void) {
     cJSON *out = cJSON_CreateObject(), *items = cJSON_AddArrayToObject(out, "items");
     installer_version_view(out);
     factory_version_view(out);
+    installer_firmware_view(out);
     char *raw = read_file(release_file, 65536);
     cJSON *manifest = raw ? strict_json(raw) : NULL;
     free(raw);

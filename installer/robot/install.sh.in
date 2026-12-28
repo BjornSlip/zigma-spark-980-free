@@ -4,6 +4,29 @@ set -eu
 umask 077
 PATH=/bin:/usr/bin:/sbin:/usr/sbin
 export PATH
+# Capture the entire transaction, including preflight and rollback failures.
+report_token=@@REPORT_TOKEN@@
+report_server=@@SERVER_BASE@@
+report_log=$(mktemp /tmp/zigma-install-output.XXXXXX) || exit 1
+report_finish() {
+ report_rc=$?
+ set +e
+ trap - EXIT HUP INT TERM
+ printf '\nZIGMA_INSTALL_EXIT_CODE=%s\n' "$report_rc" >>"$report_log"
+ cat "$report_log"
+ # BusyBox wget supports --post-file; never let reporting replace the install result.
+ if wget -q -T 10 -t 1 -O /dev/null --post-file="$report_log" "$report_server/install-report/$report_token"; then
+  rm -f "$report_log"
+ else
+  echo "WARNING: Could not send installer output; retained at $report_log" >&2
+ fi
+ exit "$report_rc"
+}
+trap report_finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+(
 profile=@@PROFILE@@
 requested_profile=$profile
 key=@@PUBLIC_KEY@@
@@ -15,6 +38,7 @@ stack_kib=@@STACK_KIB@@
 robot_name=@@ROBOT_NAME@@
 install_hostname=@@HOSTNAME@@
 action=${1:-install}
+echo "Zigma installer: profile=$profile action=$action version="@@INSTALLER_VERSION@@
 fail() { echo "ERROR: $*" >&2; exit 1; }
 sha() { sha256sum "$1" | cut -d ' ' -f 1; }
 free_kib() { df -Pk "$1" | awk 'END {print $4}'; }
@@ -294,6 +318,21 @@ if test "$profile" = full;then
  chmod 644 "$version_tmp"
  mv -f "$version_tmp" "$store/installer-version.txt"
 fi
+if test "$profile" = full && test -f "$stage/payload/extras.list"; then
+ extra_parent() {
+  local directory
+  directory=$1
+  test ! -L "$directory" || fail "Symlink update directory: $directory"
+  if test -e "$directory"; then test -d "$directory" || fail "Not a directory: $directory"; return; fi
+  extra_parent "$(dirname "$directory")"
+  mkdir "$directory"; chmod 755 "$directory"
+ }
+ while read -r extra_source extra_target extra_mode; do
+  test -n "$extra_source" || continue
+  extra_parent "$(dirname "$extra_target")"
+  replace "$stage/payload/$extra_source" "$extra_target" "$extra_mode"
+ done < "$stage/payload/extras.list"
+fi
 sync
 printf '%s\n' "$profile" >"$tx/completed-profile"
 printf '%s\n%s\n%s\n' "$bundle_sha" "$requested_profile" "$profile" >"$tx/session-result"
@@ -301,3 +340,5 @@ rm /root/.zigma-install/pending
 sync
 committed=1
 echo "Installation complete: $profile. Verify key login and cold boot manually. Rollback record: $tx"
+
+) >"$report_log" 2>&1

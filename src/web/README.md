@@ -10,11 +10,17 @@ Keep the page and schema aligned with the implemented routes, especially the
 
 ## Interface languages
 
-English, Spanish, German and Russian are installed with the interface. The robot lists
+The source includes English, Spanish, German, Polish and Russian. All language
+files are included automatically in new packages, without release-specific
+exclusions. The published v1.2.1 omitted Polish for legacy updater compatibility;
+it is included from v1.2.2 onward. New packages require the updater installed by
+v1.2.1. The robot lists
 language files in its web directory at runtime. To add French, copy a regular
 JSON file named `lang-fr.json` to `/root/zigma-free/src/` over SSH, then reload
 the web page. The Language selector in Settings shows the new language
 automatically. No manifest edit, package rebuild or robot update is needed.
+Language files added to this repository with the same filename pattern are
+included automatically in subsequent deployment packages and updates.
 
 The filename must be `lang-xx.json`, with a two-letter lowercase language code.
 Use the keys in `lang-en.json` and translate only the values. Missing keys fall
@@ -25,7 +31,7 @@ machine-readable terms. Install the file atomically (copy to a temporary name,
 then rename it) so the browser cannot read a partially written dictionary.
 
 The browser stores its choice locally and reloads the interface when it
-changes. Updates replace the four built-in packs and leave additional
+changes. Updates replace the five built-in packs and leave additional
 `lang-xx.json` files in the robot's web directory untouched. A fresh
 installation has only the built-in packs.
 
@@ -45,3 +51,9 @@ password. Existing SSH keys remain unchanged. The network service uses
 path for installations using a different data directory.
 
 Local regression tests: `make -C src/robot test-pairing-password`.
+
+### Maintaining contributor credits
+
+`credits.json` keeps the About page credits in the `code`, `firmware` and `issues` arrays. A person may appear in more than one group; retain previous names and avoid case-insensitive duplicates within a group. Firmware credits include shared dumps and diagnostic firmware data.
+
+`last_reviewed_at` is an ISO 8601 UTC timestamp through which GitHub contributions have been reviewed. For the next update, review issues and pull requests **updated at or after** that timestamp, including new comments, reviews and reopened older discussions. Use the review start time as the next cutoff so changes arriving during the review are picked up next time. Advance the timestamp only after completing the review; it is a review cutoff, not the package build date. The initial dated review covered the full issue and pull request history.

@@ -23,7 +23,16 @@ BASE = '/root/zigma-free'
 BINARY_NAMES = ('free-zigma-agent-arm', 'zigma-observe-arm', 'zigma-core-arm',
                 'zigma-network-arm', 'zigma-area-arm', 'zigma-zones-arm',
                 'zigma-maps-arm', 'zigma-options-arm', 'zigma-curl-arm', 'zigmactl')
-WEB_NAMES = ('app.js', 'update.js', 'index.html', 'style.css', 'api.html', 'api.css', 'openapi.json', 'nor.js', 'favicon.svg', 'i18n.js', 'lang-sources.json', 'lang-en.json', 'lang-de.json', 'lang-es.json', 'lang-ru.json', 'credits.json')
+WEB_NAMES = ('app.js', 'update.js', 'index.html', 'style.css', 'api.html', 'api.css', 'openapi.json', 'nor.js', 'favicon.svg', 'i18n.js', 'lang-sources.json', 'credits.json')
+
+
+def language_names(full):
+    names = sorted(source.removeprefix('stack/src/') for source in full
+                   if source.startswith('stack/src/') and
+                   re.fullmatch(r'lang-[a-z]{2}\.json', source.removeprefix('stack/src/')))
+    if 'lang-en.json' not in names:
+        raise ValueError('Package is missing the English web language pack')
+    return tuple(names)
 # Only package-owned runtime files. Device records, credentials, jobs, vendor
 # wrappers and boot hooks are preserved (timezone hooks have their own migration).
 SCRIPT_NAMES = ('zigma-mode', 'zigma-mode-backend', 'zigma-free-service',
@@ -205,29 +214,15 @@ def idle(robot):
 
 def firmware_gate():
     # Managed installs retain the original init files in vendor-init.
+    # S51hoslam is not a firmware identity input; timezone migration tracks
+    # that file separately in its own verified transaction.
     checks = installer.firmware_checks().replace('value=$(sha256sum "$1"', '''case "$1" in
  /etc/inittab) set -- /root/zigma-free/vendor-init/inittab.original;;
  /root/etc/init.d/S70yg) set -- /root/zigma-free/vendor-init/S70yg;;
  /root/etc/init.d/S99daemon) set -- /root/zigma-free/vendor-init/S99daemon;;
  esac
  value=$(sha256sum "$1"''')
-    # Strip only our exact preamble for the vendor digest/calibration checks.
-    checks = checks.replace('value=$(sha256sum "$1"',
-                            'value=$(upgrade_firmware_bytes "$1" | sha256sum')
-    checks = checks.replace("value=$(sed ", 'value=$(upgrade_navigation_original "$1" | sed ')
-    checks = checks.replace("' \"$1\" | sha256sum)", "' | sha256sum)")
     return '''set -eu
-upgrade_navigation_original() {
- test -f "$1" && test ! -L "$1" || return 1
- if test "$(sed -n '2p' "$1")" = '# zigma-selected-timezone-v1'; then
-  test "$(sed -n '3p' "$1")" = 'if [ -f /root/etc/localtime ]; then TZ=:/root/etc/localtime; export TZ; fi' || return 1
-  head -n 1 "$1"
-  tail -n +4 "$1"
- else cat "$1"; fi
-}
-upgrade_firmware_bytes() {
- case "$1" in /root/etc/init.d/S51hoslam) upgrade_navigation_original "$1";; *) cat "$1";; esac
-}
 profile=full
 requested_profile=full
 layout=$(awk 'NR>1 {gsub(/"/,"",$4); printf "%s:%s;",$4,$2}' /proc/mtd)
@@ -268,8 +263,19 @@ def payload(old):
         files[target] = full[source]
     for name in TRANSPORT_FILES if telegram else ():
         files[BASE+'/'+name] = full['stack/'+name]
-    for name in WEB_NAMES:
-        files[BASE+'/src/'+name] = full['stack/src/'+name]
+    for source, value in full.items():
+        if source.startswith('stack/src/'):
+            files[BASE+'/src/'+source.removeprefix('stack/src/')] = value
+    for line in full.get('extras.list', (b'', 0))[0].decode().splitlines():
+        if line.strip():
+            source, target, permission = line.split()
+            data, mode = full[source]
+            if target in files or mode != int(permission, 8):
+                raise ValueError('Duplicate extra update destination or invalid permissions')
+            files[target] = (data, mode)
+    targets = sorted(files)
+    if any(b.startswith(a+'/') for a, b in zip(targets, targets[1:])):
+        raise ValueError('Conflicting update destinations')
     old['items'] = [rows.get(row['name'], row) for row in old['items']]
     files[BASE+'/release.json'] = ((json.dumps(old, indent=2)+'\n').encode(), 0o600)
     return files
@@ -327,7 +333,7 @@ def upgrade(session=None):
                                  'elif test ! -e '+q+'; then echo absent; else exit 1; fi; }')
         index = str(len(listing))
         if presence == 'absent':
-            if path not in {BASE+'/src/'+name for name in WEB_NAMES} | {TIMEZONE_INIT} | {BASE+'/'+name for name in TRANSPORT_FILES + LEGACY_HELPERS}:
+            if path in {BASE+'/'+name for name in BINARY_NAMES} | {'/root/bin/zigmactl'}:
                 raise ValueError('Required installed component is missing: '+path)
             previous_mode, previous_sha = '-', 'absent'
         elif presence == 'present':
@@ -336,7 +342,7 @@ def upgrade(session=None):
                 raise ValueError('Navigation startup changed during upgrade preparation')
             if path == TIMEZONE_INIT and before != data:
                 raise ValueError('Unrecognized existing timezone boot script')
-            if before == data:
+            if before == data and int(previous_mode, 8) == mode:
                 continue
             previous_sha = installer.digest(before)
             before_zip = gzip.compress(before, mtime=0)

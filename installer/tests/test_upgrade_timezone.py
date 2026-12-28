@@ -1,9 +1,7 @@
 """Offline timezone migration and exact vendor-script recognition."""
-import hashlib
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -38,27 +36,10 @@ class TimezoneMigration(unittest.TestCase):
         self.assertEqual(set(files), {upgrade.NAV_INIT, upgrade.TIMEZONE_INIT})
         self.assertEqual(files[upgrade.TIMEZONE_INIT][0], (root/'init/S04zigma-timezone').read_bytes())
 
-    def test_firmware_gate_recognizes_only_exact_preamble(self):
+    def test_firmware_gate_checks_startup_presence_without_identity(self):
         script = upgrade.firmware_gate()
         subprocess.run(['sh', '-n'], input=script, text=True, check=True)
-        definitions = script[:script.index('profile=full')]
-        definitions += script[script.index('firmware_digest()'):script.index('verify_firmware_files()')]
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)/'root'; nav = root/'etc/init.d/S51hoslam'; nav.parent.mkdir(parents=True)
-            original = b'#!/bin/sh\nexport HOSLAM_LASER_ANGLE=-2.386655\n# untouched'
-            code = definitions.replace('/root', str(root))
-            literal = upgrade.TIMEZONE_BLOCK.decode().splitlines()[1]
-            code = code.replace(literal.replace('/root', str(root)), literal)
-            for data in (original, upgrade.navigation_timezone(original)):
-                nav.write_bytes(data)
-                out = subprocess.check_output(['sh', '-c', code+'\nfirmware_digest "'+str(nav)+'"'], text=True)
-                self.assertEqual(out, hashlib.sha256(original).hexdigest())
-            nav.write_bytes(upgrade.navigation_timezone(original)+b'\n# foreign change')
-            out = subprocess.check_output(['sh', '-c', code+'\nfirmware_digest "'+str(nav)+'"'], text=True)
-            self.assertNotEqual(out, hashlib.sha256(original).hexdigest())
-            # Calibration normalization must operate on the stripped vendor script too.
-            values = []
-            for data in (original, upgrade.navigation_timezone(original)):
-                nav.write_bytes(data)
-                values.append(subprocess.check_output(['sh', '-c', code+'\nfirmware_calibration_digest "'+str(nav)+'"']))
-            self.assertEqual(values[0], values[1])
+        self.assertIn('for startup in /root/etc/init.d/S50app /root/etc/init.d/S51hoslam /root/etc/init.d/S60wifi', script)
+        self.assertIn('Firmware INFO: $startup SHA256=', script)
+        self.assertIn('/root/zigma-free/vendor-init/S70yg', script)
+        self.assertIn('/root/zigma-free/vendor-init/S99daemon', script)

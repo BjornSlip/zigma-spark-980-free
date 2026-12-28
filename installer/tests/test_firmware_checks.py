@@ -6,8 +6,6 @@ from pathlib import Path
 import shlex
 import subprocess
 import unittest
-import tempfile
-import hashlib
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('zigma_installer', ROOT/'computer/installer.py')
@@ -18,11 +16,15 @@ BASE = 'ciccio-original-kernel20'
 OVERLAY = 'ciccia-original-kernel23'
 APP = '/root/app_server/wifi_app_server_grit'
 NAV = '/root/hoslam/demo_rplidar'
+STARTUP = ('/root/etc/init.d/S50app', '/root/etc/init.d/S51hoslam',
+           '/root/etc/init.d/S60wifi')
 
 class FirmwareChecks(unittest.TestCase):
     def run_checks(self, name=BASE, pair=None, changed=None, requested='full', catalog=None):
         variant = CATALOG['variants'][name]
         hashes = dict(variant['files'])
+        for path in STARTUP:
+            hashes.setdefault(path, 'c' * 64)
         if pair:
             hashes.update(next(p['files'] for p in CATALOG['variants'][BASE]['native_pairs']
                                if p['name'] == pair))
@@ -31,7 +33,14 @@ class FirmwareChecks(unittest.TestCase):
                 hashes.pop(path, None)
             else:
                 hashes[path] = value
-        fake = ['sha256sum() {', ' case "$1" in']
+        fake = ['test() {',
+                ' if [ "$1" = -e ]; then',
+                '  case "$2" in']
+        for path in STARTUP:
+            present = (changed or {}).get(path, 'present') is not None
+            fake.append('   ' + path + ') ' + ('return 0' if present else 'return 1') + ';;')
+        fake += ['  esac', ' fi', ' command test "$@"', '}',
+                 'sha256sum() {', ' case "$1" in']
         for path, value in hashes.items():
             fake.append(' ' + shlex.quote(path) + ') printf "%s  %s\\n" ' + shlex.quote(value) + ' "$1";;')
         fake += [' *) return 1;;', ' esac', '}']
@@ -81,6 +90,51 @@ class FirmwareChecks(unittest.TestCase):
         changed = dict(cp['files'])
         changed['/root/yg/ygclient'] = CATALOG['variants'][base]['files']['/root/yg/ygclient']
         self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:full:0:'))
+
+    def test_issue64_ihub_strict_profile(self):
+        base = 'direct-kernel16'
+        cp = next(p for p in CATALOG['variants'][base]['component_profiles']
+                  if p['name'] == 'ihub-x8-issue64-kernel16')
+        robojet = next(p for p in CATALOG['variants'][base]['component_profiles']
+                       if p['name'] == 'robojet-issue08-kernel16')
+        differences = {path for path in cp['files'] if cp['files'][path] != robojet['files'][path]}
+        self.assertEqual(differences, {'/root/yg/ygclient', '/root/etc/init.d/S70yg'})
+        for requested in ('ssh', 'tools', 'full'):
+            result, output = self.run_checks(base, changed=cp['files'], requested=requested)
+            self.assertEqual(result, 'RESULT:' + requested + ':0:/usr/bin:/usr/lib:/lib')
+            self.assertIn('Firmware recognized: ihub-x8-issue64-kernel16', output)
+        for path in ('/root/etc/init.d/S99daemon',):
+            changed = dict(cp['files']); changed[path] = 'a' * 64
+            with self.subTest(unverified_script=path):
+                self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:ssh:1:'))
+        changed = dict(cp['files']); changed['/root/yg/ygclient'] = 'a' * 64
+        result, output = self.run_checks(base, changed=changed)
+        self.assertEqual(result, 'RESULT:full:0:/usr/bin:/usr/lib:/lib')
+        self.assertIn('Firmware WARNING: /root/yg/ygclient', output)
+        changed['/root/yg/ygclient'] = None
+        self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:ssh:1:'))
+
+    def test_issue66_abir_shares_okami_issue09_profile(self):
+        reported = json.loads((ROOT/'tests/fixtures/issue66-reported-hashes.json').read_text())['files']
+        base = 'ciccia-original-kernel23'
+        profile = next(p for p in CATALOG['variants'][base]['component_profiles']
+                       if p['name'] == 'okami-u100-plus-issue09-kernel23')
+        self.assertEqual(len(profile['files']), 17)
+        self.assertTrue(all(reported[path] == digest for path, digest in profile['files'].items()))
+        for requested in ('ssh', 'tools', 'full'):
+            result, output = self.run_checks(base, changed=reported, requested=requested)
+            self.assertTrue(result.startswith(f'RESULT:{requested}:0:'))
+            self.assertIn('Firmware recognized: okami-u100-plus-issue09-kernel23', output)
+            for path in (STARTUP[0], STARTUP[2]):
+                self.assertIn(f'Firmware INFO: {path} SHA256={reported[path]}', output)
+        for path in ('/dev/mtd2', APP, NAV, '/root/etc/init.d/S70yg'):
+            changed = dict(reported, **{path: 'a' * 64})
+            with self.subTest(required_hash=path):
+                self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:ssh:1:'))
+        for path in STARTUP:
+            changed = dict(reported, **{path: 'a' * 64})
+            with self.subTest(presence_only=path):
+                self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:full:0:'))
 
     def test_issue20_full_and_strict_components(self):
         # Hash differences reported in diagnostic-20261201-204110-144463.json.
@@ -135,20 +189,16 @@ class FirmwareChecks(unittest.TestCase):
         name = 'robojet-x-style-issue16-kernel23'
         component = next(p for p in CATALOG['variants'][OVERLAY]['component_profiles'] if p['name'] == name)
         hashes = dict(component['files'])
-        hashes['/root/etc/init.d/S51hoslam'] = component['navigation_startup_alternative_sha256']
+        hashes['/root/etc/init.d/S51hoslam'] = 'a' * 64
         result, output = self.run_checks(name=OVERLAY, changed=hashes)
         self.assertEqual(result, 'RESULT:full:0:/root/bin:/root/lib:/lib:/usr/lib')
-        self.assertIn('exact reviewed hardware adaptation', output)
-        for path in hashes:
+        self.assertNotIn('/root/etc/init.d/S51hoslam', output)
+        for path in component['files']:
             for value in ((None,) if path == "/root/yg/ygclient" else (None, 'a'*64)):
                 with self.subTest(path=path, value=value):
                     bad = dict(hashes); bad[path] = value
                     result, _ = self.run_checks(name=OVERLAY, changed=bad)
                     self.assertTrue(result.startswith('RESULT:ssh:1:'))
-        invalid = copy.deepcopy(CATALOG)
-        cp = next(p for p in invalid['variants'][OVERLAY]['component_profiles'] if p['name'] == name)
-        cp['navigation_startup_alternative_sha256'] = 'bad'
-        with self.assertRaises(ValueError): installer.firmware_checks(invalid)
 
     def test_issue15_reconstructed_navigation_identity(self):
         repaired = "74781c54f9f95f30a2783d3a156fd47aaa5e40a16840ddd9281071e0c03317c6"
@@ -241,7 +291,7 @@ class FirmwareChecks(unittest.TestCase):
         old = copy.deepcopy(CATALOG)
         old['variants']['direct-kernel16']['component_profiles'] = [
             p for p in old['variants']['direct-kernel16']['component_profiles']
-            if p['name'] != 'ciccio-issue10-kernel16']
+            if p['name'] not in ('ciccio-issue10-kernel16', 'ihub-x8-issue64-kernel16')]
         old['variants']['direct-kernel16'].pop('component_selector_files')
         for base, variant in old['variants'].items():
             cases = [{}] + [p['files'] for p in variant.get('native_pairs', [])]
@@ -324,7 +374,7 @@ class FirmwareChecks(unittest.TestCase):
                 with self.subTest(path=path, value=value):
                     self.assertTrue(self.run_checks(base, changed=changed)[0].startswith('RESULT:ssh:1:'))
         adapted = CATALOG['variants']['ciccia-hybrid-01b-kernel23']['component_profiles'][0]['files']
-        for path in ('/root/modules/8189fs.ko', '/root/etc/init.d/S51hoslam', APP, NAV):
+        for path in ('/root/modules/8189fs.ko', APP, NAV):
             changed = dict(cp['files'])
             changed[path] = adapted[path] if path not in (APP, NAV) else CATALOG['variants'][base]['files'][path]
             with self.subTest(mixed_component=path):
@@ -575,21 +625,29 @@ class FirmwareChecks(unittest.TestCase):
             if mode == 'not-a-dict': cp['replace_module_checks'] = []
             with self.subTest(mode=mode), self.assertRaises(ValueError): installer.firmware_checks(c)
 
-    def test_navigation_calibration_digest_only_ignores_numeric_exports(self):
+    def test_startup_scripts_require_presence_without_hash_identity(self):
         script = installer.firmware_checks(CATALOG)
-        helper = script[script.index('firmware_calibration_digest() {'):script.index('verify_firmware_files() {')]
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d)/'S51hoslam'
-            def digest(text):
-                path.write_text(text)
-                return subprocess.check_output(['sh', '-c', helper+'\nfirmware_calibration_digest "$1"', 'test', str(path)], text=True)
-            template = '#!/bin/sh\n\texport HOSLAM_LASER_ANGLE=CALIBRATION\nexport HOSLAM_LIDAR_MODEL=camsense\n'
-            expected = hashlib.sha256(template.encode()).hexdigest()
-            for value in ('-2.870378', '+1.25', '0', '43.000000'):
-                self.assertEqual(digest(template.replace('CALIBRATION', value)), expected)
-            for value in ('1; reboot', '$(id)', '1 # comment', 'nan', ''):
-                self.assertNotEqual(digest(template.replace('CALIBRATION', value)), expected)
-            self.assertNotEqual(digest(template.replace('CALIBRATION', '1').replace('camsense', 'other')), expected)
+        self.assertIn('for startup in ' + ' '.join(STARTUP), script)
+        self.assertNotIn('firmware_calibration_digest', script)
+        for variant in CATALOG['variants'].values():
+            self.assertFalse(set(STARTUP) & variant['files'].keys())
+            for component in variant.get('component_profiles', []):
+                self.assertFalse(set(STARTUP) & component['files'].keys())
+        for base, variant in CATALOG['variants'].items():
+            candidates = [{}] + [p['files'] for p in variant.get('component_profiles', [])]
+            for candidate in candidates:
+                original = self.run_checks(base, changed=candidate)[0]
+                for path in STARTUP:
+                    with self.subTest(base=base, component=candidate.get(APP), path=path):
+                        arbitrary, info = self.run_checks(base, changed={**candidate, path: 'a' * 64})
+                        self.assertEqual(arbitrary, original)
+                        if path != STARTUP[1]:
+                            self.assertIn(f'Firmware INFO: {path} SHA256=' + 'a' * 64, info)
+                        missing, output = self.run_checks(base, changed={**candidate, path: None})
+                        self.assertTrue(missing.startswith('RESULT:ssh:1:'))
+                        self.assertIn(path + ' missing', output)
+                        if path != STARTUP[1]:
+                            self.assertIn(f'Firmware INFO: {path} SHA256=MISSING', output)
 
     def test_legacy_decisions_identical_without_issue04_extension(self):
         legacy = copy.deepcopy(CATALOG)
@@ -663,7 +721,7 @@ class FirmwareChecks(unittest.TestCase):
         name = 'redmond-r670s-ywls-167-overlay'
         variant = CATALOG['variants'][name]
         self.assertFalse(variant['strict'])
-        self.assertEqual(len(variant['files']), 24)
+        self.assertEqual(len(variant['files']), 21)
         for requested in ('ssh', 'tools', 'full'):
             result, output = self.run_checks(name, requested=requested)
             self.assertEqual(result, f'RESULT:{requested}:0:/root/bin:/root/lib:/lib:/usr/lib')
@@ -673,7 +731,7 @@ class FirmwareChecks(unittest.TestCase):
         self.assertIn('Firmware WARNING: /root/yg/ygclient has unknown SHA-256', output)
         self.assertTrue(self.run_checks(name, changed={'/root/yg/ygclient': None})[0].startswith('RESULT:ssh:1:'))
         for path in ('/root/bin/wpa_cli', '/root/bin/hostapd',
-                     '/root/etc/init.d/S60wifi', '/root/etc/init.d/S61network', APP, NAV):
+                     '/root/etc/init.d/S61network', APP, NAV):
             with self.subTest(path=path):
                 result, _ = self.run_checks(name, changed={path: 'a' * 64})
                 self.assertTrue(result.startswith('RESULT:ssh:1:'))
@@ -691,31 +749,24 @@ class FirmwareChecks(unittest.TestCase):
                         self.assertEqual(self.run_checks(name, changed=changed, catalog=old)[0],
                                          self.run_checks(name, changed=changed)[0])
 
-    def test_issue34_calibration_template_scoped_to_base(self):
-        name = 'spark980-fw4558-issue34-overlay20'
-        template = CATALOG['variants'][name]['navigation_calibration_template_sha256']
-        self.assertEqual(template, CATALOG['variants']['spark980-fw4556-overlay20']['navigation_calibration_template_sha256'])
-        script = installer.firmware_checks(CATALOG)
-        start = script.index(' firmware_variant=' + name)
-        branch = script[start:script.index('\n ;;', start)]
-        self.assertIn('firmware_calibration_template=' + template, branch)
-        self.assertTrue(branch.rstrip().endswith('firmware_calibration_template='))
-
-    def test_base_navigation_calibration_template(self):
-        name = 'spark980-fw4556-overlay20'
-        template = CATALOG['variants'][name]['navigation_calibration_template_sha256']
-        script = installer.firmware_checks(CATALOG)
-        start = script.index(' firmware_variant=' + name)
-        branch = script[start:script.index('\n ;;', start)]
-        self.assertIn('firmware_calibration_template=' + template, branch)
-        self.assertTrue(branch.rstrip().endswith('firmware_calibration_template='))
-        for mode in ('bad-hash', 'no-nav-init', 'not-a-string'):
-            c = copy.deepcopy(CATALOG); v = c['variants'][name]
-            if mode == 'bad-hash': v['navigation_calibration_template_sha256'] = 'abc'
-            if mode == 'no-nav-init': v['files'].pop('/root/etc/init.d/S51hoslam')
-            if mode == 'not-a-string': v['navigation_calibration_template_sha256'] = ['a'*64]
-            with self.subTest(mode=mode), self.assertRaises(ValueError):
-                installer.firmware_checks(c)
+    def test_catalog_rejects_future_startup_identity_entries(self):
+        for path in STARTUP:
+            for scope in ('base', 'component'):
+                catalog = copy.deepcopy(CATALOG)
+                base = catalog['variants']['direct-kernel16']
+                target = base['files'] if scope == 'base' else base['component_profiles'][0]['files']
+                target[path] = 'a' * 64
+                with self.subTest(scope=scope, path=path), self.assertRaises(ValueError):
+                    installer.firmware_checks(catalog)
+        for field in ('navigation_calibration_template_sha256',
+                      'navigation_startup_alternative_sha256'):
+            for scope in ('base', 'component'):
+                catalog = copy.deepcopy(CATALOG)
+                base = catalog['variants']['direct-kernel16']
+                target = base if scope == 'base' else base['component_profiles'][0]
+                target[field] = 'a' * 64
+                with self.subTest(field=field, scope=scope), self.assertRaises(ValueError):
+                    installer.firmware_checks(catalog)
 
 if __name__ == '__main__':
     unittest.main()

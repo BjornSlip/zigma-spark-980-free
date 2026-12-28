@@ -122,6 +122,10 @@ settings, tokens and factory firmware. RC17 also migrates the boot timezone:
 it installs `S04zigma-timezone` and adds the selected-zone preamble to `S51hoslam`,
 preserving its launch commands, calibrations and permissions. These two files use
 the same verified PC backups and rollback transaction as the runtime update.
+`S50app`, `S51hoslam` and `S60wifi` must exist for Full installation, but
+their hashes do not gate firmware identity. The diagnostic records the hashes
+of `S50app` and `S60wifi` for provenance. The updater still verifies the exact
+bytes of `S51hoslam` that it changes so it can restore them if needed.
 If the boot hook was absent, rollback removes the newly added copy. Unknown edits
 or concurrent changes are refused. Repeating the migration does not duplicate it.
 
@@ -253,3 +257,21 @@ After installing Zigma Free, you can also control your robot using the community
 ## Using your robot
 
 See [Instructions and troubleshooting](../USAGE.md) for everyday use, SSH commands, and help with common problems.
+
+### Robot installation output
+
+Generated `install.sh` captures stdout and stderr, including preflight errors and
+transaction rollback output. At completion it prints the captured output and
+POSTs it, with `ZIGMA_INSTALL_EXIT_CODE`, to the local installer server. Reporting
+never changes the installation exit code. The wizard and CLI save each received
+report as `robot-install-*.log` in the private session/output directory and print
+its path and exit code. Reports are not available through HTTP GET.
+
+Keep the installer server running and reachable until the report arrives. The
+endpoint uses a per-script random token and accepts at most 2 MiB per report.
+Delivery uses the robot's BusyBox `wget --post-file`, with a bounded timeout. If
+sending fails (including an unavailable server or unsupported wget), the robot
+retains `/tmp/zigma-install-output.*` and prints its path. No final report can be
+guaranteed after power loss, SIGKILL, failure to create the initial temporary log,
+or a shell parse error. Temporary robot logs do not survive reboot. Output is
+shown after completion rather than streamed while the installation runs.

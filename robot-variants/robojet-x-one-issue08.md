@@ -98,7 +98,7 @@ Data is mounted at `/root`; vendor executables live in this writable JFFS2 tree.
 
 ## 4. Executables and component hashes
 
-These are the installer’s reviewed expected hashes, with component overrides applied. They are acceptance inputs, not a new measurement of a running robot. Numeric calibration templates and explicit alternatives retain their own scope.
+These are reviewed firmware hashes, with component overrides applied. The recorded `S50app`, `S51hoslam` and `S60wifi` hashes are provenance only: Full installation requires those scripts to exist but never compares their hashes. Other catalogued paths remain installer acceptance inputs, not new measurements of a running robot.
 
 | Runtime path | Expected SHA-256 |
 | --- | --- |

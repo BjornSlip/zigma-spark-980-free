@@ -94,7 +94,7 @@ The data JFFS2 supplies the overlay upper over SquashFS. The separate firmware J
 
 ## 4. Executables and component hashes
 
-These are the installer’s reviewed expected hashes, with component overrides applied. They are acceptance inputs, not a new measurement of a running robot. Numeric calibration templates and explicit alternatives retain their own scope.
+These are reviewed firmware hashes, with component overrides applied. The recorded `S50app`, `S51hoslam` and `S60wifi` hashes are provenance only: Full installation requires those scripts to exist but never compares their hashes. Other catalogued paths remain installer acceptance inputs, not new measurements of a running robot.
 
 | Runtime path | Expected SHA-256 |
 | --- | --- |
@@ -119,7 +119,6 @@ These are the installer’s reviewed expected hashes, with component overrides a
 | /root/yg/ygclient | `ce73b4c04b012c7ea57d0e46b8bacd20ab4110596093205fa62cce86b5c77d39` |
 | /usr/sbin/dropbear | `4384269322e256de64f34cbff3d3a9f08735f86e5a4a27daff3997ad3dcbff06` |
 
-Normalized navigation calibration template SHA-256: `31b734aa1656672ef1f88f9840150fb1ac63e56d0633b7449bc021d026d13420`. Only the reviewed numeric fields may differ.
 
 ### Archived filesystem binary/library inventory
 
@@ -129,7 +128,6 @@ Paths retain the archive namespace (for example `/upper`); these are regular-fil
 | --- | --- | --- |
 | /upper/root/app_server/daemon | 17096 | `4e14e5402705225964c977ce3b93b3fed0f0dcaab50f07767dc66cb468897177` |
 
-Normalized calibration template: `31b734aa1656672ef1f88f9840150fb1ac63e56d0633b7449bc021d026d13420`. This is a separate acceptance rule, not permission to substitute an arbitrary script.
 
 ## 5. Process memory and address contracts
 

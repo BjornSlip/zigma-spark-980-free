@@ -7,11 +7,13 @@
 int main(void) {
     char folder[] = "/tmp/zigma-release-XXXXXX";
     assert(mkdtemp(folder));
-    char manifest[512], label[512], component[512], factory[512];
+    char manifest[512], label[512], component[512], factory[512], firmware[512];
     snprintf(manifest, sizeof(manifest), "%s/release.json", folder);
     snprintf(label, sizeof(label), "%s/installer-version.txt", folder);
     snprintf(component, sizeof(component), "%s/component", folder);
     snprintf(factory, sizeof(factory), "%s/factory-version", folder);
+    snprintf(firmware, sizeof(firmware), "%s/installer-firmware", folder);
+    installer_firmware_file = firmware;
     release_file = manifest;
     installer_version_file = label;
     factory_version_file = factory;
@@ -29,6 +31,7 @@ int main(void) {
     fclose(f);
     cJSON *o = release_view();
     assert(cJSON_IsNull(get(o, "installer_version")));
+    assert(cJSON_IsNull(get(o, "installer_firmware_variant")));
     assert(cJSON_IsNull(get(o, "app_server_version")));
     assert(cJSON_IsNull(get(o, "app_afw_version")));
     cJSON_Delete(o);
@@ -51,6 +54,35 @@ int main(void) {
         assert(!strcmp(str(cJSON_GetArrayItem(items, 0), "status", ""), "verified"));
         cJSON_Delete(o);
     }
+    const char *records[] = {
+        "okami-u100-plus-issue09-kernel23 /root/bin /root/lib:/lib:/usr/lib\n",
+        "zigma_original /root/bin /lib\n", "", "bad<variant> /root/bin /lib\n",
+        "\n", " bad /root/bin /lib\n"
+    };
+    for (unsigned i = 0; i < sizeof(records) / sizeof(records[0]); i++) {
+        assert(atomic_write(firmware, records[i]));
+        o = release_view();
+        if (i < 2)
+            assert(!strcmp(str(o, "installer_firmware_variant", ""),
+                           i ? "zigma_original" : "okami-u100-plus-issue09-kernel23"));
+        else
+            assert(cJSON_IsNull(get(o, "installer_firmware_variant")));
+        assert(!strcmp(str(cJSON_GetArrayItem(get(o, "items"), 0), "status", ""), "verified"));
+        cJSON_Delete(o);
+    }
+    char oversized[1100];
+    memset(oversized, 'a', sizeof(oversized) - 1);
+    oversized[sizeof(oversized) - 1] = 0;
+    assert(atomic_write(firmware, oversized));
+    o = release_view();
+    assert(cJSON_IsNull(get(o, "installer_firmware_variant")));
+    cJSON_Delete(o);
+    unlink(firmware);
+    assert(!symlink(component, firmware));
+    o = release_view();
+    assert(cJSON_IsNull(get(o, "installer_firmware_variant")));
+    cJSON_Delete(o);
+    unlink(firmware);
     unlink(label);
     unlink(factory);
     unlink(manifest);

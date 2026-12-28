@@ -4,6 +4,7 @@ const web=path.join(__dirname,'../../src/web');
 const english=JSON.parse(fs.readFileSync(path.join(web,'lang-en.json')));
 const german=JSON.parse(fs.readFileSync(path.join(web,'lang-de.json')));
 const spanish=JSON.parse(fs.readFileSync(path.join(web,'lang-es.json')));
+const polish=JSON.parse(fs.readFileSync(path.join(web,'lang-pl.json')));
 const russian=JSON.parse(fs.readFileSync(path.join(web,'lang-ru.json')));
 const sources=JSON.parse(fs.readFileSync(path.join(web,'lang-sources.json')));
 const engine=fs.readFileSync(path.join(web,'i18n.js'),'utf8').split('function translateStatic()')[0];
@@ -27,6 +28,7 @@ for(const name of ['app.js','nor.js','update.js']){
 for(const [source,key] of Object.entries(sources))assert.equal(english[key],source);
 assert.deepEqual(Object.keys(german).sort(),Object.keys(english).sort());
 assert.deepEqual(Object.keys(spanish).sort(),Object.keys(english).sort());
+assert.deepEqual(Object.keys(polish).sort(),Object.keys(english).sort());
 assert.deepEqual(Object.keys(russian).sort(),Object.keys(english).sort());
 const html=fs.readFileSync(path.join(web,'index.html'),'utf8');
 const app=fs.readFileSync(path.join(web,'app.js'),'utf8');
@@ -59,9 +61,13 @@ assert.equal(pauseNode.nodeValue,'Пауза');
 assert.equal(iconNode.nodeValue,'');
 assert.equal(proxyNode.nodeValue,russian['html.proxy_domain_warning']);
 assert.equal(commandBox.value,russian['html.help_show_help_status_robot_status_and_s.f20ca7']);
-for(const dictionary of [german,spanish,russian])for(const [key,value] of Object.entries(dictionary)){
+for(const dictionary of [german,spanish,polish,russian])for(const [key,value] of Object.entries(dictionary)){
  assert.equal(typeof english[key],'string',key);
  const markers=s=>[...new Set([...s.matchAll(/\{\d+\}/g)].map(x=>x[0]))].sort();
- assert.deepEqual(markers(value),markers(english[key]),key);
+ // Polish has no English plural suffix for cop{1}; the complete Polish noun is already present.
+ const omitted=dictionary===polish&&key==='app.protected_cop_kb_of_mb_up_to_copies_incl.c1f41a'?['{1}']:[];
+ assert.deepEqual(markers(value),markers(english[key]).filter(marker=>!omitted.includes(marker)),key);
+ const tags=s=>[...s.matchAll(/<[^>]+>/g)].map(match=>match[0]);
+ assert.deepEqual(tags(value),tags(english[key]),key);
 }
 console.log('i18n dictionaries and fallback PASS');
