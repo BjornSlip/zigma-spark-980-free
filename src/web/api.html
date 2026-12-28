@@ -41,14 +41,14 @@
 </section>
 <section class="operation" id="get-api-about"><h3><span class="method get">GET</span> <code>/api/about</code></h3>
 <p class="summary">Read installed components and factory versions</p>
-<p>Returns release/component inventory and informational factory version fields.</p>
+<p>Returns release/component inventory and informational factory version fields. installer_firmware_variant is the first field of /root/zigma-free/installer-firmware recorded at installation, or null when absent or invalid; it is not a live firmware detection.</p>
 <h4>Responses</h4><ul>
 <li><code>200</code> Read installed components and factory versions.</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
 <li><code>403</code> Host or Origin not allowed.</li>
 </ul>
 <h4>200 response fields</h4>
-<p>No JSON fields.</p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>installer_firmware_variant</code></td><td>string</td><td>No</td><td>Variant recorded by the installer; null when not recorded or invalid.</td></tr></tbody></table></div>
 </section>
 <section class="operation" id="get-api-laser"><h3><span class="method get">GET</span> <code>/api/laser</code></h3>
 <p class="summary">Read current lidar scan</p>

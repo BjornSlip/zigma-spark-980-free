@@ -918,5 +918,9 @@
   "app.schedule_result_reboot_dispatch_recorded": "Solicitud de reinicio registrada",
   "app.schedule_result_dispatched": "Enviado",
   "app.schedule_result_failed_or_uncertain": "Fallo o resultado sin confirmar",
-  "app.schedule_result_unknown": "Otro resultado ({0})"
+  "app.schedule_result_unknown": "Otro resultado ({0})",
+  "html.installer_firmware_variant": "Variante detectada al instalar",
+  "html.installer_firmware_source": "Origen de la variante de instalación",
+  "html.installer_firmware_hint": "Primer campo de /root/zigma-free/installer-firmware, registrado por el instalador. No es una nueva comprobación del firmware ni del hardware actual.",
+  "app.installer_firmware_not_recorded": "No registrada"
 }

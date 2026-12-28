@@ -134,7 +134,7 @@
           "Status and reports"
         ],
         "summary": "Read installed components and factory versions",
-        "description": "Returns release/component inventory and informational factory version fields.",
+        "description": "Returns release/component inventory and informational factory version fields. installer_firmware_variant is the first field of /root/zigma-free/installer-firmware recorded at installation, or null when absent or invalid; it is not a live firmware detection.",
         "responses": {
           "200": {
             "description": "Read installed components and factory versions.",
@@ -142,7 +142,13 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {},
+                  "properties": {
+                    "installer_firmware_variant": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Variant recorded by the installer; null when not recorded or invalid."
+                    }
+                  },
                   "additionalProperties": true
                 }
               }
