@@ -722,8 +722,10 @@ canvas.addEventListener('pointerup',event=>{
  const d=app.drag;if(d?.mode==='roomline'&&app.roomLine&&Math.hypot(app.roomLine.b.x-app.roomLine.a.x,app.roomLine.b.y-app.roomLine.a.y)<2){app.roomLine=null;renderRooms();drawMap();}
  if(d?.mode!=='roompick'||d.moved||d.pointerId!==event.pointerId||!roomsAligned())return;toggleRoom(roomAtPoint(toEditGrid(event),app.rooms.rooms));
 });
-for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>app.drag=null);
-canvas.addEventListener('pointerup',()=>app.drag=null);
+// Releasing the lifted finger's capture must not clear a drag handed to another finger.
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
+ if(app.drag&&(app.drag.pointerId===undefined||app.drag.pointerId===event.pointerId))app.drag=null;
+});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
  if(!mapPointers.has(event.pointerId))return;
  mapPointers.delete(event.pointerId);
