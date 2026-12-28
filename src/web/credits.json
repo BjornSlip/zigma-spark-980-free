@@ -1,9 +1,13 @@
 {
   "version": 1,
+  "last_reviewed_at": "2026-12-28T17:52:36Z",
   "code": [
     "DoerakkerHA",
     "isabekov",
-    "zugr09"
+    "zugr09",
+    "RomanZw",
+    "shiny-spark",
+    "ChristianG-2026"
   ],
   "firmware": [
     "BjornSlip",
@@ -14,7 +18,17 @@
     "SoiledBrush",
     "achrneu-dot",
     "dedmamn",
-    "AlexTheLazerHamster"
+    "AlexTheLazerHamster",
+    "Daywalker221",
+    "El-Basta",
+    "angeliniyamil",
+    "Sheri81",
+    "djtenx",
+    "emiramm",
+    "kiriondario",
+    "hoedman85",
+    "janekkindinger-a11y",
+    "FatieievAlexandr"
   ],
   "issues": [
     "AlexTheLazerHamster",
@@ -39,6 +53,19 @@
     "Figurix123",
     "hijmekarels-png",
     "ralfz77",
-    "nahmanides"
+    "nahmanides",
+    "angeliniyamil",
+    "Sheri81",
+    "djtenx",
+    "zugr09",
+    "polygontwist",
+    "isabekov",
+    "virido88",
+    "Daywalker221",
+    "El-Basta",
+    "khyberDPW",
+    "shiny-spark",
+    "ubcidorra",
+    "owaysmidou-rgb"
   ]
 }

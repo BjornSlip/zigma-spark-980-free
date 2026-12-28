@@ -51,3 +51,9 @@ password. Existing SSH keys remain unchanged. The network service uses
 path for installations using a different data directory.
 
 Local regression tests: `make -C src/robot test-pairing-password`.
+
+### Maintaining contributor credits
+
+`credits.json` keeps the About page credits in the `code`, `firmware` and `issues` arrays. A person may appear in more than one group; retain previous names and avoid case-insensitive duplicates within a group. Firmware credits include shared dumps and diagnostic firmware data.
+
+`last_reviewed_at` is an ISO 8601 UTC timestamp through which GitHub contributions have been reviewed. For the next update, review issues and pull requests **updated at or after** that timestamp, including new comments, reviews and reopened older discussions. Use the review start time as the next cutoff so changes arriving during the review are picked up next time. Advance the timestamp only after completing the review; it is a review cutoff, not the package build date. The initial dated review covered the full issue and pull request history.

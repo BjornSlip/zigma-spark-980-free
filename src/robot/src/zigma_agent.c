@@ -2009,6 +2009,35 @@ static bool credit_names(const cJSON *root, const char *key) {
     return true;
 }
 
+static bool valid_credits(const cJSON *credits) {
+    const cJSON *version = cJSON_GetObjectItemCaseSensitive(credits, "version");
+    if (!cJSON_IsObject(credits) || !cJSON_IsNumber(version) || version->valuedouble != 1 ||
+        !credit_names(credits, "code") || !credit_names(credits, "firmware") ||
+        !credit_names(credits, "issues"))
+        return false;
+    for (const cJSON *field = credits->child; field; field = field->next)
+        if (strcmp(field->string, "version") && strcmp(field->string, "code") &&
+            strcmp(field->string, "firmware") && strcmp(field->string, "issues") &&
+            strcmp(field->string, "last_reviewed_at"))
+            return false;
+    const cJSON *reviewed = cJSON_GetObjectItemCaseSensitive(credits, "last_reviewed_at");
+    if (!reviewed)
+        return true; /* Existing locally maintained credits remain supported. */
+    if (!cJSON_IsString(reviewed) || !reviewed->valuestring || strlen(reviewed->valuestring) != 20)
+        return false;
+    const char *date = reviewed->valuestring, *format = "0000-00-00T00:00:00Z";
+    for (size_t i = 0; i < 20; i++)
+        if (format[i] == '0' ? !isdigit((unsigned char)date[i]) : date[i] != format[i])
+            return false;
+    int year, month, day, hour, minute, second;
+    if (sscanf(date, "%4d-%2d-%2dT%2d:%2d:%2dZ", &year, &month, &day, &hour, &minute, &second) != 6 ||
+        year < 1 || month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59)
+        return false;
+    const int days[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    int limit = days[month - 1] + (month == 2 && (year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)));
+    return day >= 1 && day <= limit;
+}
+
 static void serve_credits(int fd) {
     char local[1024], bundled[1024];
     path(local, sizeof(local), "credits.json");
@@ -2040,16 +2069,7 @@ static void serve_credits(int fd) {
     }
     raw[n] = 0;
     cJSON *credits = strict_json(raw);
-    const cJSON *version = credits ? cJSON_GetObjectItemCaseSensitive(credits, "version") : NULL;
-    bool valid = cJSON_IsObject(credits) && cJSON_IsNumber(version) && version->valuedouble == 1 &&
-                 credit_names(credits, "code") && credit_names(credits, "firmware") &&
-                 credit_names(credits, "issues");
-    if (valid) {
-        for (const cJSON *field = credits->child; field; field = field->next)
-            if (strcmp(field->string, "version") && strcmp(field->string, "code") &&
-                strcmp(field->string, "firmware") && strcmp(field->string, "issues"))
-                valid = false;
-    }
+    bool valid = valid_credits(credits);
     if (!valid) {
         cJSON_Delete(credits);
         error_response(fd, 500, "Credits JSON is invalid");
