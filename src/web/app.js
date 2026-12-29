@@ -429,10 +429,23 @@ function statusUnavailable(error){
 }
 function systemText(value){const text=String(value??'');const key=zigmaI18n.sources[text]||Object.keys(zigmaI18n.english).find(k=>zigmaI18n.english[k]===text);return key?t(key):text;}
 function scheduleResultLabel(code){const key='app.schedule_result_'+code;return Object.hasOwn(zigmaI18n.english,key)?t(key):tf('app.schedule_result_unknown',code);}
+function scheduleEventActionLabel(code){const clean=String(code??'').replace(/[^a-z_]/g,''),key='app.event_schedule_action_'+clean;return Object.hasOwn(zigmaI18n.english,key)?t(key):String(code??'').replaceAll('_',' ');}
+function scheduleEventSkipReason(code){const clean=String(code??'').replace(/[^a-z_]/g,''),key='app.event_schedule_skip_'+clean;return Object.hasOwn(zigmaI18n.english,key)?t(key):String(code??'').replaceAll('_',' ');}
+function scheduleEventDetail(message){const text=String(message??'');return text==='update_busy'?t('app.event_schedule_update_busy'):systemText(text);}
+function eventText(value){
+ const text=String(value??''),direct=systemText(text);
+ if(direct!==text)return direct;
+ if(text==='update_busy')return t('app.event_schedule_update_busy');
+ let match;
+ if((match=text.match(/^Schedule (\d+): (.+)$/)))return tf('app.event_schedule_detail',match[1],scheduleEventDetail(match[2]));
+ if((match=text.match(/^Schedule (\d+) \(([^)]+)\): ([^;]+); no retry today$/)))return tf('app.event_schedule_skipped',match[1],scheduleEventActionLabel(match[2]),scheduleEventSkipReason(match[3]));
+ if((match=text.match(/^Area command for (\d+) areas dispatched; waiting for robot feedback$/)))return tf('app.event_area_command_for_areas_dispatched_waiting_for_robot_feedback',match[1]);
+ return text;
+}
 function eventElement(event,compact=false) {
  const row=document.createElement('div');row.className=compact?'recent-event':'activity-row';
  const badge=document.createElement('span');badge.className='event-icon';badge.innerHTML=icon(event.kind==='schedule'?'calendar':event.kind==='map'?'area':event.kind==='error'?'info':'check');
- const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=systemText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
+ const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=eventText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
 }
 async function loadCleaningReports() {
  const host=$('cleaning-reports');if(!host)return;
