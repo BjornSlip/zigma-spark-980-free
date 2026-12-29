@@ -46,3 +46,32 @@ for(const app_server_profile of profiles){
 }
 assert(!ctx.geometryIdle(null));assert(!ctx.geometryIdle({},true));
 console.log(`Normalized idle states and zone readiness: ${profiles.length} app profiles PASS`);
+
+// Render the production toolbar state with the same real readiness predicates.
+// A rejected click must also look unavailable while the robot is cleaning.
+const toolbar={zone:{},wall:{}};
+ctx.document={querySelector:selector=>toolbar[selector.includes('"wall"')?'wall':'zone']};
+ctx.t=key=>key;
+const toolbarCode=text.split('\n').filter(line=>/^ const (zoneButton|wallButton)=/.test(line)).join('\n');
+vm.runInContext(`function renderZoneTools(){const s=app.status;${toolbarCode}}`,ctx);
+function renderTools(overrides={},mapOverrides={}){
+ ctx.app={map:{...map,cells:Array(map.width*map.height).fill(0),...mapOverrides},mapView:'map',connected:true,status:{...status,working_status:'Standby',capabilities:{map_edit:true,virtual_walls:true}},...overrides};
+ ctx.renderZoneTools();
+}
+renderTools();assert.equal(toolbar.wall.disabled,false);
+assert.equal(toolbar.wall.title,'app.drag_between_the_two_wall_endpoints.04f52c');
+for(const working_status of ['AutoClean','PlanningRect','BackCharging','Pause','Relocation']){
+ renderTools({status:{...ctx.app.status,working_status}});
+ assert.equal(toolbar.zone.disabled,true,working_status);
+ assert.equal(toolbar.wall.disabled,true,working_status);
+ assert.equal(toolbar.wall.title,toolbar.zone.title,working_status);
+}
+for(const overrides of [{busy:true},{connected:false},{pendingZones:{}},{activeArea:{locked:true}}]){
+ renderTools(overrides);assert.equal(toolbar.wall.disabled,true,JSON.stringify(overrides));
+}
+renderTools({}, {zones_read_only:true});assert.equal(toolbar.wall.disabled,true);
+renderTools();
+renderTools({status:{...ctx.app.status,capabilities:{map_edit:true,virtual_walls:false}}});
+assert.equal(toolbar.zone.disabled,false);assert.equal(toolbar.wall.disabled,true);
+renderTools();assert.equal(toolbar.wall.disabled,false,'Available again after returning idle');
+console.log('Virtual wall toolbar follows zone readiness during cleaning, locking, disconnection and recovery: PASS');

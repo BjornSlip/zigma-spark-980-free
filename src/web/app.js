@@ -259,6 +259,7 @@ function renderStatus() {
  document.querySelector('[data-tool="goto"]').disabled=!gotoReady();
  document.querySelector('[data-tool="area"]').disabled=!editableMapFrame()||!app.map?.available||app.busy||Boolean(app.activeArea?.locked)||!app.connected||!s.capabilities.area_clean||!geometryIdle(s,true);
  const zoneButton=document.querySelector('[data-tool="zone"]');zoneButton.disabled=!zoneEditingReady();zoneButton.title=zoneEditingReady()?t("app.create_a_no_go_zone.a19df8"):!app.connected?t("app.connect_to_the_robot_first.139bcf"):!s.capabilities.map_edit?t("app.reload_the_page_to_load_the_zone_editor.6682e5"):!(s.fresh||(s.cache_available&&s.local_link_active))?t("app.waiting_for_recent_robot_status_and_loca.88312e"):app.activeArea?.locked?t("app.waiting_for_area_cleaning_to_finish.4210a6"):app.pendingZones?t("app.waiting_for_the_robot_to_confirm_the_pre.b53822"):t("app.zone_editing_requires_an_idle_robot_with.2d4b10");
+ const wallButton=document.querySelector('[data-tool="wall"]');wallButton.disabled=zoneButton.disabled||!s.capabilities.virtual_walls;wallButton.title=wallButton.disabled?zoneButton.title:t("app.drag_between_the_two_wall_endpoints.04f52c");
 }
 // Configure both options with any accessory: Y-pattern can be prepared before
 // fitting the tank, and DND is useful during vacuuming too.
