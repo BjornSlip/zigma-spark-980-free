@@ -68,7 +68,7 @@ class ZoneCacheStartup(unittest.TestCase):
         app='8e323cfe110e4aa78d680b34c6c26a4276ada7869d58f49de64c0440fa551f6c'
         nav='f793e93abb85a1a7b1cbe8cec1f53b2c6d9aac7c21c8fb3b956f460fe693f88c'
         for a,n,expected in [(app,nav,0),(app,'b10fc7b48d1bdb990a2c37b82f7d45fa4fd7358f428f42d58ae885aca2970255',1),(ISSUE04,nav,1),('unknown',nav,1)]:
-            script='set -eu\napp_pid=1\nnav_pid=2\nsha256sum() { case "$1" in /proc/1/exe) echo '+a+';; *) echo '+n+';; esac; }\n'+block
+            script='set -eu\napp_pid=1\nnav_pid=2\nnative_hash() { case "$1" in app) echo '+a+';; *) echo '+n+';; esac; }\n'+block
             self.assertEqual(subprocess.run(['sh'],input=script,text=True,capture_output=True).returncode,expected)
 
     def test_uart_exact_pair_and_cache_refresh(self):
@@ -79,7 +79,7 @@ class ZoneCacheStartup(unittest.TestCase):
         text = SERVICE.read_text()
         block = text[text.index('  # RC15 owner-supervised'):text.index('  native_ids', text.index('  # RC15 owner-supervised'))]
         for a, n, expected in [(app, nav, 0), (app, 'unknown', 1), ('unknown', nav, 1), (app, '1b2751efd2a4d5afc208fce099401d90c581f0cec41cfe440e9a39d519ece664', 1), (ISSUE04, nav, 1)]:
-            script = 'set -eu\napp_pid=1\nnav_pid=2\nsha256sum() { case "$1" in /proc/1/exe) echo ' + a + ';; *) echo ' + n + ';; esac; }\n' + block
+            script = 'set -eu\napp_pid=1\nnav_pid=2\nnative_hash() { case "$1" in app) echo ' + a + ';; *) echo ' + n + ';; esac; }\n' + block
             with self.subTest(app=a, nav=n):
                 self.assertEqual(subprocess.run(['sh'], input=script, text=True, capture_output=True).returncode, expected)
 
@@ -89,6 +89,6 @@ class ZoneCacheStartup(unittest.TestCase):
         russian='1b2751efd2a4d5afc208fce099401d90c581f0cec41cfe440e9a39d519ece664'
         ciccia='b10fc7b48d1bdb990a2c37b82f7d45fa4fd7358f428f42d58ae885aca2970255'
         for nav in (russian, ciccia, 'unknown'):
-            script='set -eu\napp_pid=1\nnav_pid=2\nsha256sum() { case "$1" in /proc/1/exe) echo '+ISSUE04+';; *) echo '+nav+';; esac; }\n'+block
+            script='set -eu\napp_pid=1\nnav_pid=2\napp_sha='+ISSUE04+'\nnav_sha='+nav+'\n'+block
             result=subprocess.run(['sh'],input=script,text=True,capture_output=True)
             self.assertEqual(result.returncode, 1 if nav=='unknown' else 0)

@@ -120,7 +120,17 @@ test-setfan:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_setfan.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-setfan
 	build/tests/test-setfan
 
-.PHONY: test-release
+.PHONY: test-release test-http-work test-map-wire
+test-http-work:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_http_work.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-http-work
+	build/tests/test-http-work
+
+test-map-wire:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_map_wire.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-map-wire
+	build/tests/test-map-wire
+
 test-release:
 	mkdir -p build/tests
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_release.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-release
@@ -388,3 +398,15 @@ test-pairing-password:
 	build/tests/test-pairing-password
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_pairing_password_auth.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-pairing-password-auth
 	build/tests/test-pairing-password-auth
+
+.PHONY: test-system-metrics
+test-system-metrics:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_system_metrics.c $(CJSON) -lm -o build/tests/test-system-metrics
+	build/tests/test-system-metrics
+
+.PHONY: test-telegram-temp
+test-telegram-temp:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_telegram_temp.c -o build/tests/test-telegram-temp
+	build/tests/test-telegram-temp

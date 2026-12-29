@@ -12,6 +12,34 @@ sha() { sha256sum "$1" | cut -d ' ' -f 1; }
 sameboot() { test "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat "$stage/boot")"; }
 lock() { exec 7>"$stage/lock"; flock 7; }
 unlock() { flock -u 7; exec 7>&-; }
+cleanup_payload() (
+ # Keep receipts/logs, never payloads after an accepted install or safe rollback.
+ # A failed rollback retains every backup for recovery.
+ set --
+ for file in "$stage"/*.data "$stage"/*.old.gz "$stage"/*.new.gz; do
+  test -f "$file" && test ! -L "$file" || continue
+  name=${file##*/}; index=${name%%.*}
+  case "$index" in ''|*[!0-9]*) continue;; esac
+  set -- "$@" "$file"
+ done
+ if test "$#" -gt 0; then rm -f "$@"; fi
+ rm -f "$stage/probe" "$stage/script-syntax.sh"
+)
+finish_run() {
+ rc=$?
+ trap - 0
+ final=$(cat "$stage/state" 2>/dev/null || true)
+ if test "$rc" -ne 0 && test "$final" = starting; then
+  printf 'Preflight failed: %s %s (exit %s)\n' "$phase" "${path:-}" "$rc" >&2
+  echo failed > "$stage/state"
+  final=failed
+ fi
+ case "$final" in
+  accepted) if test -f "$stage/done"; then cleanup_payload || echo 'WARNING: Temporary payload cleanup failed' >&2; fi;;
+  rolled-back|failed) cleanup_payload || echo 'WARNING: Temporary payload cleanup failed' >&2;;
+ esac
+ exit "$rc"
+}
 identity() {
  for name in wifi_app_server_grit demo_rplidar; do
   p=$(pidof "$name"); case "$p" in ''|*[!0-9]*) return 1;; esac
@@ -135,7 +163,7 @@ case "$action" in
   # Publish preflight failures even when set -e exits before the first write.
   echo starting > "$stage/state"
   phase=initialization; path=
-  trap 'rc=$?; if test "$rc" -ne 0 && test "$(cat "$stage/state" 2>/dev/null)" = starting; then printf "Preflight failed: %s %s (exit %s)\n" "$phase" "${path:-}" "$rc" >&2; echo failed > "$stage/state"; fi' 0
+  trap finish_run 0
   phase=installer-lock
   test ! -L /root/.zigma-install
   mkdir -p /root/.zigma-install

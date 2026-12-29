@@ -40,6 +40,8 @@ case "$2" in
  accept) echo accepted > state; touch done;;
 esac
 '''.replace('ROLLBACK', 'rolled-back' if rollback else 'rollback-failed'))
+            for name in ('0.data', '0.old.gz', '0.new.gz'):
+                (root/name).write_bytes(b'working copy')
             source = SOURCE.read_text().replace('base=/root/zigma-free', 'base=' + str(base))
             source = source.replace('/root/bin/zigmactl', str(base / 'zigmactl'))
             source = source.replace('sleep 2', 'sleep 0.01').replace('"$n" -lt 235', '"$n" -lt 20')
@@ -48,6 +50,8 @@ esac
             log = (root / 'installer.log').read_text()
             self.assertIn('Checking firmware', log)
             self.assertIn('Result:', log)
+            for name in ('0.data', '0.old.gz', '0.new.gz', 'probe'):
+                self.assertEqual((root/name).exists(), (root/'result').read_text().strip() == 'rollback-failed', name)
             return result.returncode, (root / 'result').read_text().strip(), log
 
     def test_success_keeps_log(self):

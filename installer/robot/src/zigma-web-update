@@ -9,7 +9,24 @@ base=/root/zigma-free
 cd "$stage"
 exec >>installer.log 2>&1
 stamp() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
-finish() { printf '%s\n' "$1" > result.new; mv result.new result; stamp; echo "Result: $1"; }
+cleanup_payload() (
+ set --
+ for file in ./*.data ./*.old.gz ./*.new.gz; do
+  test -f "$file" && test ! -L "$file" || continue
+  name=${file##*/}; index=${name%%.*}
+  case "$index" in ''|*[!0-9]*) continue;; esac
+  set -- "$@" "$file"
+ done
+ if test "$#" -gt 0; then rm -f "$@"; fi
+ rm -f probe script-syntax.sh
+)
+finish() {
+ printf '%s\n' "$1" > result.new; mv result.new result; stamp; echo "Result: $1"
+ case "$1" in
+  success|rolled-back|failed|incompatible|unhealthy)
+   cleanup_payload || echo 'WARNING: Temporary payload cleanup failed' >&2;;
+ esac
+}
 worker=
 trap 'rc=$?; if test "$rc" -ne 0 && test ! -f result; then if test -n "$worker"; then : > rollback.now; wait "$worker" || :; finish "$(cat state 2>/dev/null || echo failed)"; else finish failed; fi; fi' 0
 stamp; echo 'Checking firmware and local control before installation'

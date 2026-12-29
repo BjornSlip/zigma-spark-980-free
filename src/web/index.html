@@ -41,10 +41,34 @@
     <section class="page" id="page-control">
       <div class="control-overview"><div class="page-heading"><div><h1 id="robot-name">Vacuum Robot</h1></div><div class="page-heading-status"><div class="robot-summary"><span class="status-dot"></span><span id="summary-state">Connecting</span></div><span class="page-heading-clock" id="clock"></span></div></div>
       <div class="stats-row">
-        <div class="stat"><span class="stat-icon" data-icon="battery"></span><div><span class="stat-label">Battery</span><div class="stat-value" id="battery">—<small>%</small></div></div><div class="battery-track"><div id="battery-fill"></div></div></div>
-        <div class="stat"><span class="stat-icon" data-icon="area"></span><div><span class="stat-label">Cleaning area</span><div class="stat-value" id="clean-area">—<small>m²</small></div></div></div>
-        <div class="stat"><span class="stat-icon" data-icon="clock"></span><div><span class="stat-label">Cleaning time</span><div class="stat-value" id="clean-time">—<small>min</small></div></div></div>
-        <div class="stat"><span class="stat-icon wifi-bars" id="wifi-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><span class="stat-label">Wi-Fi signal</span><div class="stat-value" id="wifi-signal">—</div></div></div>
+        <button type="button" class="stat metric-card" id="metrics-cleaning" data-metric-tooltip="metrics-cleaning-tooltip" aria-describedby="metrics-cleaning-tooltip" aria-expanded="false">
+          <span class="metric-card-title" data-i18n="html.metric_group_cleaning">Cleaning</span>
+          <span class="metric-pair">
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_area">Area</span><span class="stat-value" id="clean-area">—</span></span>
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_time">Time</span><span class="stat-value" id="clean-time">—</span></span>
+          </span>
+        </button>
+        <button type="button" class="stat metric-card" id="metrics-state" data-metric-tooltip="metrics-state-tooltip" aria-describedby="metrics-state-tooltip" aria-expanded="false">
+          <span class="metric-card-title" data-i18n="html.metric_group_state">State</span>
+          <span class="metric-pair">
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_battery">Battery</span><span class="stat-value" id="battery">—</span><span class="metric-bar metric-bar-battery" id="metric-bar-battery" aria-hidden="true"><span></span></span></span>
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_wifi">Wi-Fi</span><span class="stat-value" id="wifi-signal">—</span><span class="metric-bar metric-bar-wifi" id="metric-bar-wifi" aria-hidden="true"><span></span></span></span>
+          </span>
+        </button>
+        <button type="button" class="stat metric-card" id="metrics-memory" data-metric-tooltip="metrics-memory-tooltip" aria-describedby="metrics-memory-tooltip" aria-expanded="false">
+          <span class="metric-card-title" data-i18n="html.metric_group_memory">Memory</span>
+          <span class="metric-pair">
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_ram">RAM</span><span class="stat-value" id="system-ram">—</span><span class="metric-bar metric-bar-ram" id="metric-bar-ram" aria-hidden="true"><span></span></span></span>
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_disk">Disk</span><span class="stat-value" id="system-storage">—</span><span class="metric-bar metric-bar-disk" id="metric-bar-disk" aria-hidden="true"><span></span></span></span>
+          </span>
+        </button>
+        <button type="button" class="stat metric-card" id="metrics-system" data-metric-tooltip="metrics-system-tooltip" aria-describedby="metrics-system-tooltip" aria-expanded="false">
+          <span class="metric-card-title" data-i18n="html.metric_group_system">System</span>
+          <span class="metric-pair">
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_cpu">CPU</span><span class="stat-value" id="system-cpu">—</span><span class="metric-bar metric-bar-cpu" id="metric-bar-cpu" aria-hidden="true"><span></span></span></span>
+            <span class="metric"><span class="stat-label" data-i18n="html.metric_label_uptime">Uptime</span><span class="stat-value" id="system-uptime">—</span></span>
+          </span>
+        </button>
       </div>
       </div>
       <div class="control-layout">
@@ -254,6 +278,24 @@ reboot - Restart the robot</textarea></label><button type="button" id="telegram-
   <dialog id="schedule-dialog"><form id="schedule-form"><div class="dialog-heading"><div><span class="eyebrow">A SIMPLER ROUTINE</span><h2 id="schedule-dialog-title">New schedule</h2></div><button type="button" class="icon-button" id="close-schedule" aria-label="Close"><span data-icon="close"></span></button></div><label class="field">Name<input id="schedule-label" maxlength="48" required placeholder="For example, ready before I get home"></label><div class="schedule-time-row"><label class="field">Start time<span class="time-field"><input type="time" id="schedule-time" required value="09:30"><button type="button" class="time-picker-button" id="schedule-time-button" aria-label="Choose time" data-i18n-aria="app.choose_time" aria-haspopup="dialog" aria-expanded="false"><span data-icon="clock"></span></button></span></label><div><strong>Europe/Madrid</strong><small>Robot local time</small></div></div><fieldset><legend>Repeat on</legend><div class="day-picker" id="day-picker"></div><div class="day-presets"><button type="button" id="weekdays-preset">Weekdays</button><button type="button" id="everyday-preset">Every day</button></div></fieldset><label class="field">Action<select id="schedule-action"><option value="clean">Full clean</option><option value="dock">Return to dock</option><option value="reboot">Reboot robot</option><option value="restore_master">Restore master map</option><option value="random_song">Random song</option><option value="play_song">Play song</option><option value="custom_command">Custom command</option></select></label><label class="field" id="schedule-fan-field">Fan power<select id="schedule-fan-power"><option value="1">1 · Quiet</option><option value="2">2 · Normal</option><option value="3" selected>3 · Full</option></select></label><label class="field hidden" id="schedule-song-field">Audio file on robot<input id="schedule-song" list="schedule-song-list" maxlength="256" spellcheck="false" placeholder="59.mp3 or /tmp/alert.wav"><datalist id="schedule-song-list"></datalist></label><label class="field hidden" id="schedule-command-field">Command<input id="schedule-command" maxlength="256" spellcheck="false" placeholder="/root/bin/my-script"></label><label class="field hidden" id="schedule-master-field">Master copy<select id="schedule-master"></select></label><p id="schedule-action-note">Starts only when the robot is idle and its state is recent.</p><label class="field hidden" id="schedule-confirm-field"><span><input type="checkbox" id="schedule-action-confirm"> I confirm this automatic action at the selected times.</span></label><div class="form-error hidden" id="schedule-error" role="alert"></div><div class="dialog-footer"><button type="button" class="quiet-button" id="cancel-schedule">Cancel</button><button class="primary-button fit" type="submit">Save schedule</button></div></form></dialog>
   <dialog id="map-action-dialog"><form method="dialog"><div class="dialog-heading"><h2 id="map-action-title"></h2></div><p id="map-action-detail"></p><label id="map-action-backup-field" class="field hidden"><span><input type="checkbox" id="map-action-backup" checked> Save a backup first</span><small>Uncheck to delete without saving a new copy. This cannot be undone unless you already have a saved copy.</small></label><label id="map-action-typed-field" class="field hidden"><span>Type <strong id="map-action-word">CLEAR</strong> to confirm</span><input id="map-action-typed" autocomplete="off" spellcheck="false"></label><div class="dialog-footer"><button value="cancel" class="quiet-button" formnovalidate>Cancel</button><button value="confirm" class="primary-button fit" id="map-action-confirm">Confirm</button></div></form></dialog>
   <dialog id="access-dialog"><form id="access-form"><div class="dialog-heading"><h2>Robot access</h2><button type="button" class="icon-button" id="close-access" aria-label="Close"><span data-icon="close"></span></button></div><p>Enter the local agent access password. It stays in this tab only.</p><label class="field">Access password<input id="access-key" type="password" autocomplete="off" required></label><div class="form-error hidden" id="access-error" role="alert"></div><div class="dialog-footer"><button type="button" class="quiet-button" id="clear-access">Forget key</button><button class="primary-button fit" type="submit">Connect</button></div></form></dialog>
+  <div id="metrics-cleaning-tooltip" class="metric-tooltip" role="tooltip" hidden>
+    <div><strong data-i18n="html.metric_label_area">Area</strong><span id="metric-area-full">—</span><small id="metric-area-detail">—</small></div>
+    <div><strong data-i18n="html.metric_label_time">Time</strong><span id="metric-time-full">—</span><small id="metric-time-detail">—</small></div>
+  </div>
+  <div id="metrics-state-tooltip" class="metric-tooltip" role="tooltip" hidden>
+    <div><strong data-i18n="html.metric_label_battery">Battery</strong><span id="metric-battery-full">—</span><small id="metric-battery-detail">—</small></div>
+    <div><strong data-i18n="html.metric_label_wifi">Wi-Fi</strong><span id="metric-wifi-full">—</span><small id="metric-wifi-detail">—</small></div>
+  </div>
+  <div id="metrics-memory-tooltip" class="metric-tooltip" role="tooltip" hidden>
+    <div><strong data-i18n="html.metric_label_ram">RAM</strong><span id="system-ram-full">—</span><small id="system-ram-detail">—</small></div>
+    <div><strong data-i18n="html.metric_label_disk">Disk</strong><span id="system-storage-full">—</span><small id="system-storage-detail">—</small></div>
+    <p data-i18n="html.system_storage_hint">Filesystem containing Zigma-Free data, not the total flash capacity</p>
+  </div>
+  <div id="metrics-system-tooltip" class="metric-tooltip" role="tooltip" hidden>
+    <div><strong data-i18n="html.metric_label_cpu">CPU</strong><span id="system-cpu-full">—</span><small id="system-cpu-detail">—</small><span class="metric-load" id="system-cpu-load">—</span><small data-i18n="app.system_load_hint">Load averages: 1 / 5 / 15 min; not CPU %</small></div>
+    <div><strong data-i18n="html.metric_label_uptime">Uptime</strong><span id="system-uptime-full">—</span><small id="system-uptime-detail">—</small></div>
+  </div>
+  <span id="battery-fill" class="hidden" aria-hidden="true"></span><span class="hidden wifi-bars" id="wifi-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 </body>
 </html>

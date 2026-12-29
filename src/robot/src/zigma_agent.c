@@ -25,6 +25,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "cJSON.h"
+#include "zigma_system_metrics.h"
 #include "zigma_access_key.h"
 #include "zigma_grid_units.h"
 #include "zigma_spatial_profiles.h"
@@ -2963,18 +2964,16 @@ static cJSON *reset_placeholder(void) {
     return o;
 }
 
-static void map_response(int fd, const char *request) {
-    /* Cache the validated wire document, invalidating on atomic file replacement
-       or when a recent position estimate expires. Authentication happens first. */
-    static struct stat previous;
-    static char *wire = NULL;
-    static double expires = 0;
-    static unsigned revision = 0;
+#include "zigma_http_work.h"
+
+static void map_response_sync(int fd, const char *request) {
+    /* Cache the validated map_wire document, invalidating on atomic file replacement
+       or when a recent position estimate map_expires. Authentication happens first. */
     if (reset_waiting()) {
         if (update_map_reset()) {
-            free(wire);
-            wire = NULL;
-            expires = 0;
+            free(map_wire);
+            map_wire = NULL;
+            map_expires = 0;
         } else {
             json_response(fd, 200, reset_placeholder());
             return;
@@ -2988,38 +2987,43 @@ static void map_response(int fd, const char *request) {
         json_response(fd, 200, demo_map());
         return;
     }
-    bool changed = !wire || previous.st_ino != current.st_ino ||
-                   previous.st_size != current.st_size ||
-                   previous.st_mtim.tv_sec != current.st_mtim.tv_sec ||
-                   previous.st_mtim.tv_nsec != current.st_mtim.tv_nsec ||
-                   (expires && (now >= expires || now < expires - 6));
+    bool changed = !map_wire || map_previous.st_ino != current.st_ino ||
+                   map_previous.st_size != current.st_size ||
+                   map_previous.st_mtim.tv_sec != current.st_mtim.tv_sec ||
+                   map_previous.st_mtim.tv_nsec != current.st_mtim.tv_nsec ||
+                   (map_expires && (now >= map_expires || now < map_expires - 6));
     if (changed) {
         cJSON *map = demo_map();
+        if (strcmp(mode, "demo") && !strcmp(str(map, "source", ""), "synthetic")) {
+            cJSON_Delete(map);
+            error_response(fd, 503, "map_refresh_pending");
+            return;
+        }
         cJSON *at = get(get(map, "position_estimate"), "received_at");
-        expires = legacy_spatial ? now + 2.5 : cJSON_IsNumber(at) ? at->valuedouble + 6 : 0;
+        map_expires = legacy_spatial ? now + 2.5 : cJSON_IsNumber(at) ? at->valuedouble + 6 : 0;
         char *next = cJSON_PrintUnformatted(map);
         cJSON_Delete(map);
         if (!next) {
             error_response(fd, 500, "Map encoding failed");
             return;
         }
-        free(wire);
-        wire = next;
-        previous = current;
-        revision++;
+        free(map_wire);
+        map_wire = next;
+        map_previous = current;
+        map_revision++;
     }
     char tag[96], match[128], head[512];
-    snprintf(tag, sizeof(tag), "\"map-%ld-%u\"", (long)getpid(), revision);
+    snprintf(tag, sizeof(tag), "\"map-%ld-%u\"", (long)map_cache_owner, map_revision);
     bool unchanged =
         header_value(request, "If-None-Match", match, sizeof(match)) && !strcmp(match, tag);
     snprintf(head, sizeof(head),
              "HTTP/1.1 %d %s\r\nContent-Type: application/json\r\nContent-Length: %zu\r\nETag: "
              "%s\r\nCache-Control: private, no-cache\r\nX-Content-Type-Options: "
              "nosniff\r\nConnection: close\r\n\r\n",
-             unchanged ? 304 : 200, unchanged ? "Not Modified" : "OK", strlen(wire), tag);
+             unchanged ? 304 : 200, unchanged ? "Not Modified" : "OK", strlen(map_wire), tag);
     send_all(fd, head, strlen(head));
     if (!unchanged)
-        send_all(fd, wire, strlen(wire));
+        send_all(fd, map_wire, strlen(map_wire));
 }
 
 /* Catalog and saved-file previews are demand-driven, never part of telemetry polling. */
@@ -3755,7 +3759,12 @@ static void api(int fd, const char *method, const char *url, const char *body,
         return;
     }
     if (!strcmp(method, "GET") && !strcmp(url, "/api/status")) {
-        json_response(fd, 200, status_json());
+        cJSON *o = status_json();
+        cJSON_DeleteItemFromObjectCaseSensitive(o, "system");
+        /* Demo mode must never present the development host as the robot. */
+        if (strcmp(mode, "demo"))
+            cJSON_AddItemToObject(o, "system", system_metrics(data_dir));
+        json_response(fd, 200, o);
         return;
     }
     if (!strcmp(method, "GET") && !strcmp(url, "/api/map")) {
@@ -4089,6 +4098,11 @@ static void handle(int fd) {
         return;
     }
     bool is_api = !strncmp(url, "/api/", 5);
+    http_route = !strcmp(url, "/api/status")          ? "status"
+                 : !strcmp(url, "/api/map")           ? "map"
+                 : !strncmp(url, "/api/sessions", 13) ? "history"
+                 : is_api                             ? "api"
+                                                      : "asset";
     if (is_api && !authorized(req)) {
         error_response(fd, 401, "Enter the robot access password");
         return;
@@ -4521,6 +4535,7 @@ int main(int argc, char **argv) {
     printf("Zigma Free · %s · %s\nhttp://%s:%d\n", robot, mode, bind_ip, port);
     fflush(stdout);
     while (running) {
+        map_worker_tick();
         report_maintenance();
         manual_web_tick();
         if (nor_pid > 0 && waitpid(nor_pid, NULL, WNOHANG) == nor_pid)
@@ -4543,9 +4558,13 @@ int main(int argc, char **argv) {
             continue;
         }
         client_timeouts(fd);
+        long long http_started = http_clock_ms(), http_cpu = http_cpu_ms();
+        http_route = "headers";
         handle(fd);
+        http_slow(http_route, http_started, http_cpu);
         close(fd);
     }
+    map_worker_cleanup();
     manual_web_release();
     update_stop();
     tg_stop();

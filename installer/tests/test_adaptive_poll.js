@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const text=fs.readFileSync(require('node:path').join(__dirname,'../../src/web/app.js'),'utf8');
+const ctx=vm.createContext({});
+vm.runInContext(text.split('\n').find(line=>line.startsWith('function pollingBudget(')),ctx);
+assert.equal(ctx.pollingBudget({working_status:'AutoClean'}).mapMs,5000);
+assert.equal(ctx.pollingBudget({working_status:'AutoClean'}).waitMs,3000);
+assert.equal(ctx.pollingBudget({working_status:'Standby'}).waitMs,2500);
+assert.equal(ctx.pollingBudget({working_status:'AutoClean'},2).waitMs,12000);
+assert.equal(ctx.pollingBudget({working_status:'AutoClean'},99).waitMs,15000);
+assert.equal(ctx.pollingBudget({working_status:'Standby'},0,12000).waitMs,6000);
+assert.equal(ctx.pollingBudget({working_status:'AutoClean'},0).waitMs,3000);
+console.log('Adaptive polling: independent map cadence, bounded backoff and cooldown after slow replies PASS');

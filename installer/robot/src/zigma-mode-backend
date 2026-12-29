@@ -1,7 +1,7 @@
 #!/bin/sh
 # BEGIN ZIGMA VERSION
 if [ "$#" -eq 1 ];then
- case "$1" in -v|--version) printf '%s\n' 'zigma-mode-backend V1.5 (packaged 2026-12-29T00:00:00+01:00)';exit 0;;esac
+ case "$1" in -v|--version) printf '%s\n' 'zigma-mode-backend V1.6 (packaged 2026-12-29T00:00:00+01:00)';exit 0;;esac
 fi
 # END ZIGMA VERSION
 # Robot operations for the selector coordinator. No reboot or motion commands.
@@ -26,6 +26,7 @@ done
 decision() {
  "$base/zigma-free-service" log-decision source=backend "$@" 6>&- 8>&- 9>&- 2>/dev/null || true
 }
+monotime() { awk '{printf "%.0f",$1}' /proc/uptime; }
 repair_service() {
  repair_action=$1;repair_reason=$2
  previous_agent=$(cat /tmp/zigma-free/agent.pid 2>/dev/null || echo unknown)
@@ -224,14 +225,33 @@ case "$action" in
     if [ -f "$runtime/web.failures" ];then
      decision event=web_recovered consecutive_failures="$(cat "$runtime/web.failures")"
     fi
-    rm -f "$runtime/web.failures"
+    rm -f "$runtime/web.failures" "$runtime/web.first-failure"
    else
+    now=$(monotime)
+    identity="$(cat /tmp/zigma-free/agent.pid 2>/dev/null || echo unknown):$(cat /tmp/zigma-free/agent.birth 2>/dev/null || echo unknown)"
+    first=$now;previous_identity=
+    if [ -f "$runtime/web.first-failure" ];then read -r previous_identity first <"$runtime/web.first-failure" || first=$now;fi
+    case "$first" in ''|*[!0-9]*) first=$now;;esac
+    if [ "$previous_identity" != "$identity" ] || [ "$first" -gt "$now" ];then
+     first=$now;rm -f "$runtime/web.failures"
+    fi
+    printf '%s %s\n' "$identity" "$first" >"$runtime/web.first-failure"
     failures=$(cat "$runtime/web.failures" 2>/dev/null || echo 0)
+    case "$failures" in ''|*[!0-9]*) failures=0;;esac
     failures=$((failures+1));printf '%s\n' "$failures" >"$runtime/web.failures"
-    decision event=web_check_failed consecutive_failures="$failures" threshold=3 receive_timeout_s=2
-    if [ "$failures" -ge 3 ];then
-     repair_service repair-web web_unresponsive
-     rm -f "$runtime/web.failures"
+    elapsed=$((now-first))
+    decision event=web_check_failed consecutive_failures="$failures" elapsed_s="$elapsed" grace_s=60 receive_timeout_s=2
+    if [ "$elapsed" -ge 60 ];then
+     last=0
+     if [ -f "$runtime/web.last-repair" ];then read -r last <"$runtime/web.last-repair" || last=0;fi
+     case "$last" in ''|*[!0-9]*) last=0;;esac
+     if [ "$last" -gt 0 ] && [ "$now" -ge "$last" ] && [ "$((now-last))" -lt 120 ];then
+      decision event=restart_deferred reason=web_restart_cooldown retry_after_s="$((120-now+last))"
+     else
+      printf '%s\n' "$now" >"$runtime/web.last-repair"
+      repair_service repair-web web_unresponsive
+      rm -f "$runtime/web.failures" "$runtime/web.first-failure"
+     fi
     fi
    fi
   fi

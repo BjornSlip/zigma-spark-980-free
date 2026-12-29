@@ -2,10 +2,12 @@
  * HTTPS runs in a bounded child process; the web loop never waits for the network.
  * Credentials stay in 0600 data files and a private pipe, never argv or responses. */
 #include "zigma_errors.h"
+#include "zigma_telegram_temp.h"
 static const char *telegram_curl = NULL, *telegram_ca = NULL;
 static cJSON *tg_config;
 #include "zigma_telegram_i18n.h"
 static char tg_ram[256], tg_code[33], tg_result[160] = "Not configured";
+static int tg_ram_lock = -1;
 static time_t tg_expires, tg_since, tg_next, tg_poll, tg_session, tg_last_finish;
 static long long tg_offset;
 static time_t tg_return_at;
@@ -51,6 +53,7 @@ static bool tg_store(cJSON *o) {
 static void tg_init(void) {
     if (tg_config)
         return;
+    tg_tmp_sweep("/tmp", "/proc");
     char p[1024];
     path(p, sizeof p, "telegram.json");
     tg_config = tg_read(p, 8192);
@@ -136,12 +139,7 @@ static bool tg_random(char out[33]) {
 static bool tg_temp(void) {
     if (*tg_ram)
         return true;
-    snprintf(tg_ram, sizeof tg_ram, "/tmp/zigma-telegram-XXXXXX");
-    if (!mkdtemp(tg_ram)) {
-        *tg_ram = 0;
-        return false;
-    }
-    return true;
+    return tg_tmp_create("/tmp", tg_ram, sizeof tg_ram, &tg_ram_lock);
 }
 
 static void tg_file(char *p, size_t n, const char *name) {
@@ -641,6 +639,9 @@ static bool tg_start(int kind) {
         }
         if (listener >= 0)
             close(listener);
+        /* Keep the same lock through exec until the HTTPS child has exited. */
+        if (tg_ram_lock >= 0 && fcntl(tg_ram_lock, F_SETFD, 0))
+            _exit(126);
         execl(telegram_curl, telegram_curl, "-q", "--config", "-", (char *)NULL);
         _exit(127);
     }
@@ -979,12 +980,17 @@ static void tg_stop(void) {
         tg_drop();
     if (*tg_ram) {
         char p[512];
-        for (const char **n = (const char *[]){"body.json", "response.json", "caption.txt", NULL};
+        for (const char **n =
+                 (const char *[]){"body.json", "response.json", "caption.txt", ".owner", NULL};
              *n; n++) {
             tg_file(p, sizeof p, *n);
             unlink(p);
         }
         rmdir(tg_ram);
+    }
+    if (tg_ram_lock >= 0) {
+        close(tg_ram_lock);
+        tg_ram_lock = -1;
     }
 }
 

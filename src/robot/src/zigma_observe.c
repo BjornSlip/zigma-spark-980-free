@@ -949,6 +949,47 @@ static bool request_map(void) {
     return msgsnd(q, &message, strlen(message.text) + 1, IPC_NOWAIT) == 0;
 }
 
+/* A bounded wire grid avoids allocating one cJSON node per cell for every
+ * path-only update. Only generated 0..3 digits enter this raw JSON array. */
+static char *raster_wire, *raster_source;
+static int raster_width, raster_height;
+
+static cJSON *raster_cells(cJSON *encoded, int w, int h) {
+    if (!cJSON_IsString(encoded))
+        return NULL;
+    if (!raster_wire || raster_width != w || raster_height != h || !raster_source ||
+        strcmp(raster_source, encoded->valuestring)) {
+        size_t len;
+        unsigned char *data = decode(encoded, &len);
+        if (!data || len != ((size_t)w * h + 3) / 4) {
+            free(data);
+            return NULL;
+        }
+        size_t count = (size_t)w * h;
+        char *wire = malloc(count * 2 + 2), *source = strdup(encoded->valuestring);
+        if (!wire || !source) {
+            free(data);
+            free(wire);
+            free(source);
+            return NULL;
+        }
+        wire[0] = '[';
+        for (size_t i = 0; i < count; i++) {
+            wire[1 + i * 2] = (char)('0' + ((data[i / 4] >> (6 - 2 * (i % 4))) & 3));
+            wire[2 + i * 2] = i + 1 == count ? ']' : ',';
+        }
+        wire[count * 2 + 1] = 0;
+        free(data);
+        free(raster_wire);
+        free(raster_source);
+        raster_wire = wire;
+        raster_source = source;
+        raster_width = w;
+        raster_height = h;
+    }
+    return cJSON_CreateRaw(raster_wire);
+}
+
 static cJSON *spatial_document(cJSON *raw, bool geometry_only) {
     int w = number(raw, "MapWidth"), h = number(raw, "MapHigh");
     cJSON *origin = get(raw, "MapOrigin");
@@ -961,17 +1002,11 @@ static cJSON *spatial_document(cJSON *raw, bool geometry_only) {
         return NULL;
     cJSON *o = cJSON_CreateObject();
     if (!geometry_only) {
-        size_t len;
-        unsigned char *data = decode(get(raw, "MapData"), &len);
-        if (!data || len != ((size_t)w * h + 3) / 4) {
-            free(data);
+        cJSON *cells = raster_cells(get(raw, "MapData"), w, h);
+        if (!cells) {
             cJSON_Delete(o);
             return NULL;
         }
-        cJSON *cells = cJSON_CreateArray();
-        for (int i = 0; i < w * h; i++)
-            cJSON_AddItemToArray(cells, cJSON_CreateNumber((data[i / 4] >> (6 - 2 * (i % 4))) & 3));
-        free(data);
         cJSON_AddItemToObject(o, "cells", cells);
     }
     cJSON_AddItemToObject(o, "map_origin", cJSON_Duplicate(origin, 1));
@@ -1413,6 +1448,8 @@ int main(int argc, char **argv) {
     laser_close();
     free(last_path_signature);
     free(published_zone_signature);
+    free(raster_wire);
+    free(raster_source);
     cJSON_Delete(map_geometry);
     return 0;
 }

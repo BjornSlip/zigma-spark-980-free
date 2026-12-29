@@ -756,5 +756,40 @@ class Transaction(unittest.TestCase):
         self.assertEqual(target.read_bytes(), b'old')
 
 
+    def test_completed_upgrade_releases_payload_after_done(self):
+        (self.stage/'0.data').write_bytes(b'working copy')
+        (self.stage/'probe').write_bytes(b'probe binary')
+        process = self.start(); self.ready(process)
+        # Rollback copies remain available throughout verification.
+        self.assertTrue((self.stage/'0.old.gz').exists())
+        self.assertTrue((self.stage/'0.new.gz').exists())
+        subprocess.run(['sh', str(self.script), str(self.stage), 'accept'], check=True)
+        self.assertEqual(process.wait(timeout=5), 0)
+        for name in ('0.old.gz', '0.new.gz', '0.data', 'probe'):
+            self.assertFalse((self.stage/name).exists(), name)
+        self.assertTrue((self.stage/'done').exists())
+        self.assertEqual((self.stage/'state').read_text().strip(), 'accepted')
+        self.assertTrue((self.stage/'log').exists())
+
+    def test_completed_rollback_releases_working_copies(self):
+        (self.stage/'0.data').write_bytes(b'working copy')
+        process = self.start(); self.ready(process)
+        (self.stage/'rollback.now').touch()
+        process.wait(timeout=5)
+        self.assertEqual(self.target.read_bytes(), b'old')
+        self.assertEqual((self.stage/'state').read_text().strip(), 'rolled-back')
+        for name in ('0.old.gz', '0.new.gz', '0.data'):
+            self.assertFalse((self.stage/name).exists(), name)
+
+    def test_failed_rollback_retains_every_recovery_copy(self):
+        (self.stage/'0.data').write_bytes(b'working copy')
+        process = self.start(); self.ready(process)
+        self.target.write_bytes(b'concurrent edit')
+        (self.stage/'rollback.now').touch(); process.wait(timeout=5)
+        self.assertEqual((self.stage/'state').read_text().strip(), 'rollback-failed')
+        for name in ('0.old.gz', '0.new.gz', '0.data'):
+            self.assertTrue((self.stage/name).exists(), name)
+
+
 if __name__ == '__main__':
     unittest.main()

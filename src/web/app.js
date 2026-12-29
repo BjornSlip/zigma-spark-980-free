@@ -196,12 +196,69 @@ function updateWifiSignal(wifi){
  const available=wifi?.available===true&&Number.isFinite(wifi.signal_dbm);
  const percent=available?Math.round(Math.max(0,Math.min(100,2*(wifi.signal_dbm+100)))):null;
  const signal=$('wifi-signal');
- signal.replaceChildren(document.createTextNode(available?String(percent):'—'),...(available?[unit(`% (${wifi.signal_dbm} dBm)`)]:[]));
+ signal.replaceChildren(document.createTextNode(available?String(percent):'—'),...(available?[unit('%'),unit(` (${wifi.signal_dbm} dBm)`)]:[]));
  const description=available?`${wifi.signal_dbm} dBm · ${t('app.wifi_signal_estimate')}`:t('app.wi_fi_signal_unavailable.6a5c5a');
  signal.title=description;
  $('wifi-bars').title=description;
  $('wifi-bars').classList.toggle('unavailable',!available);
  $('wifi-bars').querySelectorAll('i').forEach((bar,index)=>bar.classList.toggle('active',available&&percent>index*25));
+}
+function updateMetricBar(name,value) {
+ const bar=$(`metric-bar-${name}`);if(!bar)return;
+ const known=Number.isFinite(value)&&value>=0&&value<=100;
+ bar.classList.toggle('unavailable',!known);
+ bar.dataset.percent=known?String(value):'';
+ bar.firstElementChild.style.width=known?`${value}%`:'0%';
+}
+function renderSystemMetrics(system) {
+ const s=system||{}, valid=n=>Number.isFinite(n)&&n>=0;
+ const number=n=>n.toLocaleString(t('app.en_gb.65a651'),{minimumFractionDigits:1,maximumFractionDigits:1});
+ const show=(name,value,detail,compact=value)=>{const node=$(`system-${name}`);if(!node)return;node.textContent=compact;$(`system-${name}-full`).textContent=value;$(`system-${name}-detail`).textContent=detail;};
+ const unavailable=t('app.system_unavailable');
+ const uptime=valid(s.uptime_s)?Math.floor(s.uptime_s):null;
+ show('uptime',uptime===null?'—':tf('app.system_uptime_value',Math.floor(uptime/86400),String(Math.floor(uptime/3600)%24).padStart(2,'0'),String(Math.floor(uptime/60)%60).padStart(2,'0'),String(uptime%60).padStart(2,'0')),t('app.system_uptime_hint'),uptime===null?'—':tf('app.system_uptime_compact',Math.floor(uptime/86400),Math.floor(uptime/3600)%24));
+ const load=Array.isArray(s.loadavg)&&s.loadavg.length===3&&s.loadavg.every(valid)?s.loadavg:null;
+ const cpu=valid(s.cpu_usage_percent)&&s.cpu_usage_percent<=100?s.cpu_usage_percent:null;
+ show('cpu',cpu===null?'—':`${number(cpu)}%`,cpu===null?t('app.system_cpu_waiting'):tf('app.system_cpu_usage_hint',valid(s.cpu_sample_s)&&s.cpu_sample_s>0?number(s.cpu_sample_s):'—'),cpu===null?'—':`${Math.round(cpu)}%`);
+ $('system-cpu-load').textContent=load?load.map(n=>n.toLocaleString(t('app.en_gb.65a651'),{minimumFractionDigits:2,maximumFractionDigits:2})).join(' / '):'—';
+ updateMetricBar('cpu',cpu);
+ const ram=s.ram,total=ram?.total_bytes,available=ram?.available_bytes;
+ const ramOk=valid(total)&&total>0&&valid(available)&&available<=total;
+ show('ram',ramOk?`${number(100*(total-available)/total)}%`:'—',ramOk?tf(ram.estimated?'app.system_memory_estimate':'app.system_used_mib',number((total-available)/1048576),number(total/1048576)):unavailable,ramOk?`${Math.round(100*(total-available)/total)}%`:'—');
+ updateMetricBar('ram',ramOk?100*(total-available)/total:null);
+ const disk=s.storage,diskOk=valid(disk?.total_bytes)&&disk.total_bytes>0&&valid(disk.used_bytes)&&disk.used_bytes<=disk.total_bytes;
+ show('storage',diskOk?`${number(100*disk.used_bytes/disk.total_bytes)}%`:'—',diskOk?tf('app.system_used_mib',number(disk.used_bytes/1048576),number(disk.total_bytes/1048576)):unavailable,diskOk?`${Math.round(100*disk.used_bytes/disk.total_bytes)}%`:'—');
+ updateMetricBar('disk',diskOk?100*disk.used_bytes/disk.total_bytes:null);
+}
+function renderOverviewDetails() {
+ for(const [name,id] of [['area','clean-area'],['time','clean-time'],['battery','battery'],['wifi','wifi-signal']]){
+  const source=$(id),value=$(`metric-${name}-full`),detail=$(`metric-${name}-detail`);
+  if(source&&value&&detail){value.textContent=source.textContent;detail.textContent=source.title;}
+ }
+}
+function initMetricTooltips() {
+ const pairs=[...document.querySelectorAll('[data-metric-tooltip]')].map(button=>({button,tooltip:$(button.dataset.metricTooltip)})).filter(pair=>pair.tooltip);
+ for(const {button,tooltip} of pairs){
+  let timer;
+  const hide=()=>{clearTimeout(timer);tooltip.hidden=true;button.setAttribute('aria-expanded','false');};
+  const show=()=>{
+   clearTimeout(timer);
+   for(const other of pairs)if(other.tooltip!==tooltip){other.tooltip.hidden=true;other.button.setAttribute('aria-expanded','false');}
+   tooltip.hidden=false;button.setAttribute('aria-expanded','true');
+   const rect=button.getBoundingClientRect(),width=tooltip.offsetWidth,height=tooltip.offsetHeight;
+   tooltip.style.left=`${Math.max(8,Math.min(rect.left,innerWidth-width-8))}px`;
+   tooltip.style.top=`${Math.max(8,rect.bottom+8+height<=innerHeight?rect.bottom+8:rect.top-height-8)}px`;
+  };
+  const leave=()=>{timer=setTimeout(()=>{if(document.activeElement!==button&&!tooltip.matches(':hover'))hide();},150);};
+  button.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')show();});
+  button.addEventListener('focus',show);button.addEventListener('click',show);
+  button.addEventListener('pointerleave',leave);tooltip.addEventListener('pointerenter',()=>clearTimeout(timer));
+  tooltip.addEventListener('pointerleave',leave);button.addEventListener('blur',hide);
+  document.addEventListener('pointerdown',event=>{if(!button.contains(event.target)&&!tooltip.contains(event.target))hide();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
+  const reposition=()=>{if(!tooltip.hidden){const rect=button.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight)hide();else show();}};
+  window.addEventListener('resize',reposition);window.addEventListener('scroll',reposition,true);
+ }
 }
 function renderStatus() {
  manualPad.update();
@@ -230,11 +287,15 @@ function renderStatus() {
  if(s.telemetry_state==='clock_mismatch')$('robot-state-detail').textContent=t("app.robot_report_time_is_in_the_future_state.976583");
  $('battery').replaceChildren(document.createTextNode(Number.isFinite(s.battery_level)?String(s.battery_level):'—'),unit('%'));
  updateWifiSignal(s.wifi);
+ renderSystemMetrics(s.system);
  $('battery').title=s.fresh?t("app.recent_robot_report.e7fdad"):t("app.last_reported_battery_current_value_unco.9c17e4");
  $('clean-area').title=$('clean-time').title=s.statistics_available===false?tf("app.statistics_units_unverified_raw_area_raw.22654e", s.vendor_clean_area_raw??'—', s.vendor_clean_time_raw??'—'):s.fresh?t("app.recent_robot_report.567f4f"):t("app.last_reported_statistics.23ddd3");
  $('battery-fill').style.height=`${Math.max(0,Math.min(100,s.battery_level || 0))}%`;
  $('clean-area').replaceChildren(document.createTextNode(Number.isFinite(s.clean_area_m2)?(s.clean_area_m2*(s.area_unit==='ft2'?10.7639104167:1)).toLocaleString(t("app.en_gb.65a651"),{maximumFractionDigits:1}):'—'),unit(s.area_unit==='ft2'?'ft²':'m²'));
  $('clean-time').replaceChildren(document.createTextNode(Number.isFinite(s.clean_time_s)?String(Math.floor(s.clean_time_s/60)):'—'),unit('min'));
+ renderOverviewDetails();
+ updateMetricBar('battery',s.battery_level);
+ updateMetricBar('wifi',s.wifi?.available===true&&Number.isFinite(s.wifi.signal_dbm)?Math.round(Math.max(0,Math.min(100,2*(s.wifi.signal_dbm+100)))):null);
  const demo=s.mode==='demo';
  $('footer-note').textContent=demo?t("app.prototype_simulated_controls_and_data.0379fe"):t("app.local_control_check_the_state_after_send.d4caa0");
  $('local-note-text').textContent=demo?t("app.demo_with_simulated_data_no_robot_is_con.a484ea"):s.fresh?t("app.local_control.40755d"):t("app.last_reported_state.c8b0b6");
@@ -311,17 +372,17 @@ async function sendCommand(action,extra={}) {
 }
 async function refresh() {
  if(manualHolding||app.apiBusy)return;app.apiBusy=true;
- try { const previousDisplay=displayedMap();const previous=app.map;const previousPose=app.status?.navigation_pose;const status=await api('/api/status');if(manualHolding)return;const map=app.page==='control'&&(app.mapView!=='laser'||laserView.overlay)?await api('/api/map'):app.map;if(manualHolding)return;app.status=status;app.map=map;app.connected=true;if(app.mapView==='detailed')await loadDetailedMap();const nextDisplay=displayedMap();if(previousDisplay.geometry!==nextDisplay.geometry||JSON.stringify(mapContext(previousDisplay.map))!==JSON.stringify(mapContext(nextDisplay.map)))app.view={zoom:1,panX:0,panY:0};if(nextDisplay.geometry&&!editableMapFrame()&&app.tool!=='pan')setTool('pan');
+ try { const previousDisplay=displayedMap();const previous=app.map;const previousPose=app.status?.navigation_pose;const status=await api('/api/status');if(manualHolding)return;let map=app.map;const readMap=arguments[0]?.map!==false||!map;if(readMap&&app.page==='control'&&(app.mapView!=='laser'||laserView.overlay)){app.lastMapAttemptAt=Date.now();try{map=await api('/api/map');app.lastMapAt=Date.now();app.mapFailures=0;}catch(error){if(error.status===401)throw error;if(error.code!=='map_refresh_pending')app.mapFailures=Math.min(2,(app.mapFailures||0)+1);}}if(manualHolding)return;app.status=status;app.map=map;app.connected=true;if(app.mapView==='detailed'&&readMap)await loadDetailedMap();const nextDisplay=displayedMap();if(previousDisplay.geometry!==nextDisplay.geometry||JSON.stringify(mapContext(previousDisplay.map))!==JSON.stringify(mapContext(nextDisplay.map)))app.view={zoom:1,panX:0,panY:0};if(nextDisplay.geometry&&!editableMapFrame()&&app.tool!=='pan')setTool('pan');
   if((app.selection||app.areaQueue.length)&&JSON.stringify(app.selectionContext)!==JSON.stringify(mapContext(map))){app.selection=null;app.areaQueue=[];app.drag=null;app.selectionContext=null;renderSelection();toast(t("app.the_map_changed_draw_the_area_again.bfdf2e"));}
   updateZoneFeedback();
   if(app.tool==='rooms'&&!roomsReady())setTool('pan');
   if(app.page==='control'&&(app.tool==='rooms'||roomsWaiting()))await loadRooms().catch(()=>{});
   if(app.tool==='zone'&&app.selection&&app.zoneBase&&zoneSignature(app.zoneBase)!==zoneSignature(map?.zones||[])){setTool('pan');toast(t("app.zones_changed_on_the_robot_select_again.f84f83"));}
-  $('connection-error').classList.add('hidden');renderStatus();renderSelection();renderZones();renderRooms();if(map!==previous||app.tool==='rooms'||displayedMap().geometry||app.mapView==='geometry'){drawMap();renderZones();}else if(map?.position_estimate||status.navigation_pose||previousPose){drawMap();}
+  $('connection-error').classList.add('hidden');renderStatus();renderSelection();renderZones();renderRooms();if(map!==previous||app.tool==='rooms'||displayedMap().geometry||app.mapView==='geometry'){drawMap();renderZones();}else if(map?.position_estimate||status.navigation_pose||previousPose){drawMap();}return true;
  } catch(error) { app.connected=false;manualPad.release();$('connection-label').textContent=t("app.disconnected.668bef");$('connection-error').textContent=t("app.no_recent_agent_data_commands_are_not_re.881e49");$('connection-error').classList.remove('hidden');
   if(app.status) {app.status.fresh=false;renderStatus();$('connection-label').textContent=t("app.disconnected.7230a2");}
   ['primary-command','pause-command','dock-command','apply-selection'].forEach(id=>$(id).disabled=true);
-  if(error.name!=='AbortError' && !error.message.includes('clave')) console.info('Agent unavailable');
+  if(error.name!=='AbortError' && !error.message.includes('clave')) console.info('Agent unavailable');return false;
  } finally {app.apiBusy=false;}
 }
 function systemText(value){const text=String(value??'');const key=zigmaI18n.sources[text]||Object.keys(zigmaI18n.english).find(k=>zigmaI18n.english[k]===text);return key?t(key):text;}
@@ -756,6 +817,7 @@ $('map-view').addEventListener('change',()=>{$('map-coordinates').textContent='X
 $('reset-map').addEventListener('click',()=>{app.view={zoom:1,panX:0,panY:0};drawMap();});
 $('zoom-in').addEventListener('click',()=>{app.view.zoom=Math.min(4,app.view.zoom*1.2);drawMap();});$('zoom-out').addEventListener('click',()=>{app.view.zoom=Math.max(.65,app.view.zoom/1.2);drawMap();});
 $('clean-fan-power').addEventListener('change',()=>sendCommand('setfan',{fan_power:Number($('clean-fan-power').value)}));
+initMetricTooltips();
 for(const option of ['y-mop','dnd']){
  const button=$(option+'-info'),tooltip=$(option+'-tooltip'),row=button.parentElement;
  const hide=()=>{tooltip.hidden=true;};
@@ -783,7 +845,8 @@ $('copy-cron').addEventListener('click',async()=>{try{await navigator.clipboard.
 $('access-button').addEventListener('click',()=>$('access-dialog').showModal());$('close-access').addEventListener('click',()=>$('access-dialog').close());
 $('clear-access').addEventListener('click',()=>{app.key='';laserSchedule();sessionStorage.removeItem('zigma-key');$('access-key').value='';$('access-dialog').close();refresh();});
 $('access-form').addEventListener('submit',async event=>{event.preventDefault();app.key=$('access-key').value.trim();try{await api('/api/status');sessionStorage.setItem('zigma-key',app.key);laserSchedule();$('access-error').classList.add('hidden');$('access-dialog').close();await refresh();await loadSchedules();await loadEvents();}catch(error){$('access-error').textContent=error.message;$('access-error').classList.remove('hidden');}});
-async function poll() {const started=Date.now();if(!document.hidden&&!manualHolding&&!app.busy){await refresh();if(!manualHolding&&!app.busy&&Date.now()-app.lastEvents>7000)await loadEvents().catch(()=>{});}setTimeout(poll,Math.max(250,2500-(Date.now()-started)));}
+function pollingBudget(status,failures=0,elapsed=0){const cleaning=['AutoClean','SpotClean','SelectClean','PlanningRect','BackCharging','Relocation','cleaning'].includes(status?.working_status);const base=cleaning?3000:2500;return {mapMs:cleaning?5000:2500,waitMs:Math.min(15000,Math.max(base*Math.pow(2,Math.min(3,failures)),elapsed/2))};}
+async function poll() {const started=Date.now();if(!document.hidden&&!manualHolding&&!app.busy&&!app.apiBusy){const budget=pollingBudget(app.status,app.pollFailures||0);const ok=await refresh({map:Date.now()-Math.max(app.lastMapAt||0,app.lastMapAttemptAt||0)>=Math.min(15000,budget.mapMs*Math.pow(2,app.mapFailures||0))});if(ok===false)app.pollFailures=Math.min(3,(app.pollFailures||0)+1);else if(ok===true)app.pollFailures=0;if(!manualHolding&&!app.busy&&app.connected&&Date.now()-app.lastEvents>10000)await loadEvents().catch(()=>{});}setTimeout(poll,pollingBudget(app.status,app.pollFailures||0,Date.now()-started).waitMs);}
 document.addEventListener('visibilitychange',()=>{laserSchedule();if(!document.hidden){refresh();loadUpdate().catch(()=>{});}});
 $('laser-overlay').addEventListener('click',()=>{laserView.overlay=!laserView.overlay;drawMap();if(laserView.overlay)refresh();});
 $('laser-rotate').addEventListener('click',()=>{laserView.mode=laserView.mode==='fixed'?'robot':'fixed';drawMap();});

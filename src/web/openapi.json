@@ -3813,6 +3813,80 @@
             },
             "additionalProperties": true,
             "description": "Actual capability gates for this robot/firmware."
+          },
+          "system": {
+            "type": "object",
+            "description": "Local Linux metrics, sampled at most once per five seconds; omitted in demo mode. Missing fields mean unavailable. Storage is the filesystem containing the Zigma-Free data directory, not the entire flash chip.",
+            "properties": {
+              "uptime_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "loadavg": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Load averages over 1, 5 and 15 minutes; not CPU utilization percentages."
+              },
+              "sampled_at": {
+                "type": "number",
+                "minimum": 0
+              },
+              "sample_age_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "ram": {
+                "type": "object",
+                "properties": {
+                  "total_bytes": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "available_bytes": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "estimated": {
+                    "type": "boolean",
+                    "description": "True when availability is estimated on kernels without MemAvailable."
+                  }
+                }
+              },
+              "storage": {
+                "type": "object",
+                "properties": {
+                  "total_bytes": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "used_bytes": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "available_bytes": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "cpu_usage_percent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Aggregate Linux CPU usage from consecutive /proc/stat samples. Idle and I/O-wait time are excluded; guest counters are not counted twice. Omitted on the first sample, unavailable input or counter/clock reset."
+              },
+              "cpu_sample_s": {
+                "type": "number",
+                "exclusiveMinimum": true,
+                "description": "Monotonic interval between the CPU usage samples, in seconds.",
+                "minimum": 0
+              }
+            }
           }
         },
         "additionalProperties": true,

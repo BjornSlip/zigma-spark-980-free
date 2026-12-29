@@ -24,7 +24,44 @@ Only fixed diagnostic fields are recorded, not credentials or process arguments.
 The journal is best effort: an unavailable filesystem or a busy journal lock
 does not delay or prevent recovery. It is not a Telegram delivery ledger and
 does not reconstruct decisions made before installing this version. Existing
-per-process RAM logs and health-check/restart thresholds remain in use.
+per-process RAM logs remain in use.
+
+## Web responsiveness under cleaning load
+
+The supervisor distinguishes a missing process from a slow HTTP response. A dead
+or invalid service is recovered without the HTTP grace period. A live agent gets
+60 seconds of continuously failing web checks, reset by a successful check or a
+new process identity. HTTP-triggered restarts are separated by at least 120 seconds;
+the decision history records elapsed failures and deferred restarts. These limits
+do not disable recovery of a dead process.
+
+Native executable hashes are reused from private RAM only while PID/start identity
+and dereferenced file metadata still match. Reviewed firmware hash gates remain
+enforced. Changed files/processes invalidate the cache.
+
+During cleaning, automatic web polling waits at least three seconds between status
+rounds and spaces map requests by at least five seconds. Slow responses and failures
+increase the delay up to 15 seconds; healthy responses restore the normal cadence.
+Actions still request an immediate refresh. Map failures preserve the last displayed
+map and do not mark a successfully read robot status disconnected; authentication
+errors remain errors. Commands retain their existing current-state/frame checks.
+
+The observer caches the validated lossless grid's JSON representation instead of
+allocating a JSON node per cell for each path update. It still processes the complete
+recorded path and emits the same JSON array format. Map HTTP preparation uses one
+child at a time, capped at 32 MiB address space, three CPU seconds and 15 wall-clock
+seconds. The parent keeps serving status/control while it works, then adopts the
+serialized response/ETag cache. The temporary spool is unlinked, so hard restarts
+cannot leave map cache files accumulating in RAM. Map reset/manual control cancels
+the worker; parent death kills it. Unavailable worker capacity returns a transient
+map response rather than queueing unbounded work.
+
+Requests taking at least 500 ms are recorded in RAM beside the observer status:
+`/tmp/zigma-free/observation/http-slow.log` and `.1`, limited to 16 KiB each.
+Records contain only a fixed route category, wall time, process CPU time and peak
+RSS; no URL parameters, access keys or request bodies. These timings identify slow
+handlers without treating a timeout as proof of a crash. CPU time from a map worker
+is recorded separately from the parent's dispatch time.
 
 Please consider that this part of the development has been 100% vibecoding with the help of ChatGPT :-D.
 
@@ -357,3 +394,13 @@ active ID, and retains revision, idle-state, backup and exact receiver checks.
 The sender rechecks the queue receiver before sending. Zigma active-map clearing
 and RoboJet's existing adapter are unchanged; Puron shares the same transport.
 A successful send means queue delivery, not confirmed deletion.
+
+The My robot page includes uptime, actual CPU usage, RAM usage and HDD/Flash usage. These Linux system metrics arrive with the existing authenticated status response and are cached for five seconds. RAM uses MemAvailable when supported, otherwise a marked estimate from free memory and reclaimable caches. Storage describes the filesystem containing the data directory, not the total flash capacity. Missing metrics show a dash; demo mode omits host metrics. The API documents raw byte values and the sample age.
+
+The overview has four equal cards: cleaning area/time, battery/Wi-Fi, RAM/disk and CPU/uptime. Desktop shows four cards in one row; mobile shows two per row. Each card pairs equally weighted values. Hover, keyboard focus or tapping opens its detailed tooltip; Escape or an outside tap closes it. The CPU summary shows usage percent and uptime shows days/hours; tooltips include the CPU sampling interval, all three load averages, complete uptime, Wi-Fi dBm, freshness and memory/filesystem amounts.
+
+Telegram reclaims its private orphaned RAM directories at startup. New directories hold an exclusive lock through the agent and HTTPS child, so an active send survives another process's cleanup. Recovery accepts only private same-owner directories and known regular files, never follows symlinks or removes unknown contents. Legacy directories are reclaimed only when no other installed agent/HTTPS client is alive. SIGKILL releases locks so the next start can reclaim abandoned images.
+
+Managed upgrades release incoming data, compressed working/rollback copies and the probe after accepted completion, successful rollback or a failure before mutation. The detached transaction performs this independently of browser/SSH disconnection; the web controller also handles preflight rejection. Logs/results remain available, and failed/incomplete rollback keeps all recovery data. First-install staging already uses its exit cleanup; failed output delivery preserves the diagnostic log.
+
+Battery, Wi-Fi, RAM, disk and CPU have thin percentage bars. Summary percentages are rounded; tooltips retain precision and detailed quantities. CPU usage is the aggregate /proc/stat delta excluding idle and I/O wait, without double-counting guest counters. Sampling uses the existing five-second status cache with no blocking delay or new HTTP request. The first sample, missing input, reset/wrap or reversed clock leaves usage unavailable until a valid pair exists; the load average never substitutes for usage. Bars are decorative, and unavailable samples show a dashed empty track. Cleaning area/time and uptime stay numeric because they have no fixed percentage maximum.

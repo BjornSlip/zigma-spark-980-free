@@ -93,7 +93,7 @@ class SupervisorDecisions(unittest.TestCase):
             self.assertRegex(line, r'process_state=unavailable$')
         self.assertLessEqual(self.journal.stat().st_size, 32768)
 
-    def backend(self, web=False, observer=True, service=True, repair_code=0):
+    def backend(self, web=False, observer=True, service=True, repair_code=0, now=100):
         self.script(self.base / 'zigma-free-service', f'''
 if [ "$1" = log-decision ];then exec sh "{self.helper}" "$@";fi
 if [ "$1" = status ];then exit {0 if service else 1};fi
@@ -106,6 +106,8 @@ case "$1" in --check-web) exit {0 if web else 1};;
 exit 2
 ''')
         text = (SOURCE / 'zigma-mode-backend').read_text()
+        text = text.replace("monotime() { awk '{printf \"%.0f\",$1}' /proc/uptime; }",
+                            f'monotime() {{ echo {now}; }}')
         begin = text.index('native_health() {')
         end = text.index('stop_local_core() {', begin)
         text = text[:begin] + 'native_health() { return 0; }\n' + text[end:]
@@ -114,17 +116,37 @@ exit 2
         return subprocess.run(['sh', str(backend), 'web-repair', str(self.base),
                                str(self.runtime), str(self.marker)], timeout=4)
 
-    def test_three_failed_checks_record_reason_and_one_repair(self):
-        for _ in range(3):
-            self.assertEqual(self.backend().returncode, 0)
+    def test_sustained_failure_records_reason_and_one_repair(self):
+        for now in (100, 105, 159):
+            self.assertEqual(self.backend(now=now).returncode, 0)
+        self.assertFalse((self.root / 'repairs').exists())
+        self.assertEqual(self.backend(now=160).returncode, 0)
         history = '\n'.join(self.entries())
-        self.assertEqual(history.count('event=web_check_failed'), 3)
-        self.assertIn('consecutive_failures=3', history)
+        self.assertEqual(history.count('event=web_check_failed'), 4)
+        self.assertIn('elapsed_s=60', history)
         self.assertIn('target=repair-web reason=web_unresponsive', history)
         self.assertIn('event=repair_result', history)
         self.assertIn('outcome=success', history)
         self.assertEqual((self.root / 'repairs').read_text(), 'repair-web\n')
         self.assertFalse((self.runtime / 'web.failures').exists())
+
+    def test_http_restart_cooldown_does_not_delay_dead_service(self):
+        self.backend(now=100);self.backend(now=160)
+        self.backend(now=165);self.backend(now=225)
+        history='\n'.join(self.entries())
+        self.assertIn('event=restart_deferred reason=web_restart_cooldown',history)
+        self.assertEqual((self.root/'repairs').read_text(),'repair-web\n')
+        self.backend(service=False,now=226)
+        self.assertEqual((self.root/'repairs').read_text(),'repair-web\nrepair\n')
+        self.backend(now=280)
+        self.assertEqual((self.root/'repairs').read_text(),'repair-web\nrepair\nrepair-web\n')
+
+    def test_good_response_resets_elapsed_grace(self):
+        self.backend(now=100);self.backend(now=159,web=True)
+        self.backend(now=160);self.backend(now=219)
+        self.assertFalse((self.root/'repairs').exists())
+        self.backend(now=220)
+        self.assertEqual((self.root/'repairs').read_text(),'repair-web\n')
 
     def test_healthy_checks_are_silent_and_recovery_clears_counter(self):
         self.backend(web=True)

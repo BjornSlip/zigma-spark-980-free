@@ -39,6 +39,12 @@ int main(void) {
     installer_version_file = version_file;
 
     assert(update_version_newer("v1.1-rc54", "v1.1-rc51"));
+    assert(update_version_newer("v1.2.2.RC02", "v1.2.2.RC01"));
+    assert(update_version_newer("v1.2.2.RC100", "v1.2.2.RC99"));
+    assert(update_version_newer("v1.2.2", "v1.2.2.RC01"));
+    assert(!update_version_newer("v1.2.2.RC01", "v1.2.2"));
+    assert(!update_version_newer("v1.2.2.RC00", "v1.2.1"));
+    assert(!update_version_newer("v1.2.2.RC01junk", "v1.2.1"));
     assert(!update_version_newer("v1.1-rc54", "v1.1-rc54"));
     assert(!update_version_newer("v1.1-rc51", "v1.1-rc54"));
     assert(update_version_newer("v1.1-rc10", "v1.1-rc9"));

@@ -336,6 +336,53 @@ int main(void) {
     assert(!strcmp(str(reply, "phase", ""), "failed") && cJSON_IsTrue(get(reply, "log_available")));
     cJSON_Delete(reply);
     cleanup(stage);
+    /* Final receipts release RAM payloads; active/failed rollback keeps them. */
+    cJSON_Delete(input);
+    input = metadata(folder);
+    reply = call("start", input, 200);
+    cJSON_Delete(reply);
+    assert(wu_stage(stage));
+    session = wu_read(stage);
+    setstr(session, "phase", "installing");
+    assert(wu_save(stage, session));
+    const char *working[] = {"0.data", "0.old.gz", "0.new.gz", "probe"};
+    for (size_t i = 0; i < sizeof working / sizeof *working; i++) {
+        snprintf(list, sizeof list, "%s/%s", stage, working[i]);
+        assert(atomic_write(list, "temporary payload"));
+    }
+    snprintf(list, sizeof list, "%s/state", stage);
+    assert(atomic_write(list, "ready\n"));
+    reply = wu_status();
+    cJSON_Delete(reply);
+    snprintf(list, sizeof list, "%s/0.old.gz", stage);
+    assert(!access(list, F_OK));
+    snprintf(list, sizeof list, "%s/state", stage);
+    assert(atomic_write(list, "rollback-failed\n"));
+    reply = wu_status();
+    cJSON_Delete(reply);
+    snprintf(list, sizeof list, "%s/0.old.gz", stage);
+    assert(!access(list, F_OK));
+    snprintf(list, sizeof list, "%s/state", stage);
+    assert(atomic_write(list, "accepted\n"));
+    reply = wu_status();
+    cJSON_Delete(reply);
+    snprintf(list, sizeof list, "%s/0.old.gz", stage);
+    assert(!access(list, F_OK));
+    snprintf(list, sizeof list, "%s/done", stage);
+    assert(atomic_write(list, "done\n"));
+    reply = wu_status();
+    assert(!strcmp(str(reply, "phase", ""), "success"));
+    cJSON_Delete(reply);
+    for (size_t i = 0; i < sizeof working / sizeof *working; i++) {
+        snprintf(list, sizeof list, "%s/%s", stage, working[i]);
+        assert(access(list, F_OK));
+    }
+    snprintf(list, sizeof list, "%s/installer.log", stage);
+    assert(!access(list, F_OK));
+    snprintf(list, sizeof list, "%s/upload.json", stage);
+    assert(!access(list, F_OK));
+    cJSON_Delete(session);
+    cleanup(stage);
     const char *future_manifest = "{\"format_version\":1,\"project\":\"zigma-free\",\"version\":\"v1.2.7\","
         "\"checksums\":\"SHA256SUMS\",\"files\":[{}],\"components\":[],\"remove\":[],"
         "\"compatible_profiles\":[\"fixture\"],\"updater_requirement\":{\"version\":3,\"first_release\":\"v1.2.5\"}}";

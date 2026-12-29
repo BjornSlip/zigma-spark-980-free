@@ -65,6 +65,15 @@ static bool update_version_parse(const char *text, update_version *v) {
                 return false;
         return true;
     }
+    if (!strncmp(p, ".RC", 3)) {
+        p += 3;
+        unsigned long candidate;
+        if (!update_number(&p, &candidate) || !candidate || *p)
+            return false;
+        v->prerelease = true;
+        snprintf(v->pre, sizeof v->pre, "rc%lu", candidate);
+        return true;
+    }
     if (*p == '-') {
         p++;
         if (!*p)

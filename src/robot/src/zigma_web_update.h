@@ -121,6 +121,8 @@ static bool wu_busy(const char *stage, cJSON *j) {
     return busy;
 }
 
+static void wu_release_payload(const char *stage, cJSON *j);
+
 static cJSON *wu_status(void) {
     char stage[128];
     cJSON *j = NULL;
@@ -134,7 +136,15 @@ static cJSON *wu_status(void) {
         if (result) {
             result[strcspn(result, "\r\n")] = 0;
             setstr(out, "phase", result);
+            if (!strcmp(result, "success") || !strcmp(result, "rolled-back") ||
+                !strcmp(result, "failed") || !strcmp(result, "incompatible") ||
+                !strcmp(result, "unhealthy"))
+                wu_release_payload(stage, j);
             free(result);
+        } else if (wu_pid <= 0 && (!strcmp(str(j, "phase", ""), "failed") ||
+                                   !strcmp(str(j, "phase", ""), "cancelled") ||
+                                   !strcmp(str(j, "phase", ""), "up-to-date"))) {
+            wu_release_payload(stage, j);
         }
         setstr(out, "id", str(j, "id", ""));
         setstr(out, "version", str(j, "version", ""));
@@ -268,16 +278,20 @@ static void wu_release_payload(const char *stage, cJSON *j) {
     if (!wu_stage_valid(stage))
         return;
     char p[256];
+    bool released = false;
     for (int i = 0; i <= cJSON_GetArraySize(get(j, "files")); i++) {
         const char *suffixes[] = {"data", "old.gz", "new.gz"};
         for (size_t s = 0; s < sizeof suffixes / sizeof *suffixes; s++) {
             snprintf(p, sizeof p, "%s/%d.%s", stage, i, suffixes[s]);
-            unlink(p);
+            if (!unlink(p))
+                released = true;
         }
     }
     snprintf(p, sizeof p, "%s/probe", stage);
-    unlink(p);
-    wu_log(stage, "Working copies released before the next update; installer log retained.");
+    if (!unlink(p))
+        released = true;
+    if (released)
+        wu_log(stage, "Temporary working copies released; installer log retained.");
 }
 
 static bool wu_idle(void) {
@@ -1051,6 +1065,10 @@ static void wu_reap(void) {
         wu_save(stage, j);
         wu_log(stage, "Installer preparation stopped before starting the transaction.");
     }
+    if (j &&
+        (!strcmp(str(j, "phase", ""), "failed") || !strcmp(str(j, "phase", ""), "up-to-date") ||
+         !strcmp(str(j, "phase", ""), "cancelled")))
+        wu_release_payload(stage, j);
     cJSON_Delete(j);
 }
 
