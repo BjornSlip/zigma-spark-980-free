@@ -4,6 +4,28 @@ The robot programs are in [robot/src/](robot/src/). The browser interface is in 
 
 These sources build the current development version. 
 
+## Supervisor decision history
+
+The robot keeps exceptional supervisor and service decisions in
+`/root/zigma-free/data/supervisor-decisions.log`. The previous file is
+`supervisor-decisions.log.1`; each is limited to 32 KiB (64 KiB total, plus an
+empty lock file). They survive agent restarts and robot reboots. Read the older
+file first when following a sequence across rotation.
+
+Entries include UTC time, boot ID and uptime, source, event and reason, affected
+PID/start identity when available, repair outcome, TERM/KILL escalation, and
+available/free memory and target RSS in KiB (`-1` means unavailable). Process
+creation is recorded when spawned, not as proof of healthy startup. Normal
+successful checks do not write entries; a successful web check after failures
+records recovery. Process start/stop, coordinator exits, state transitions,
+native/child/vendor recovery requests and trial watchdog expiry are also logged.
+Only fixed diagnostic fields are recorded, not credentials or process arguments.
+
+The journal is best effort: an unavailable filesystem or a busy journal lock
+does not delay or prevent recovery. It is not a Telegram delivery ledger and
+does not reconstruct decisions made before installing this version. Existing
+per-process RAM logs and health-check/restart thresholds remain in use.
+
 Please consider that this part of the development has been 100% vibecoding with the help of ChatGPT :-D.
 
 ## Install the build tools

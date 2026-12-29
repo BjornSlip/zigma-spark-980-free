@@ -1,7 +1,7 @@
 #!/bin/sh
 # BEGIN ZIGMA VERSION
 if [ "$#" -eq 1 ];then
- case "$1" in -v|--version) printf '%s\n' 'zigma-free-service V1.18 (packaged 2026-12-21T19:08:44+01:00)';exit 0;;esac
+ case "$1" in -v|--version) printf '%s\n' 'zigma-free-service V1.19 (packaged 2026-12-29T00:00:00+01:00)';exit 0;;esac
 fi
 # END ZIGMA VERSION
 # Persistent own runtime; telemetry, demand markers and process logs remain in RAM.
@@ -10,6 +10,52 @@ PATH=/bin:/usr/bin:/sbin:/usr/sbin
 export PATH
 base=/root/zigma-free
 ram=/tmp/zigma-free
+# A shared, best-effort journal for service and supervisor decisions. Keep it
+# independent of overwritten RAM logs and never let logging prevent recovery.
+# Internal callers pass fixed event/field names, never command lines or secrets.
+log_decision() (
+ set +e
+ umask 077
+ for field in "$@";do
+  case "$field" in ''|*[!a-zA-Z0-9_=./:+-]*) exit 0;;esac
+ done
+ directory=$base/data
+ test ! -L "$directory" || exit 0
+ mkdir -p "$directory" || exit 0
+ journal=$directory/supervisor-decisions.log
+ for file in "$journal" "$journal.1" "$journal.lock";do
+  test ! -L "$file" || exit 0
+  test ! -e "$file" || test -f "$file" || exit 0
+ done
+ exec 5>"$journal.lock" || exit 0
+ # A busy/broken logger must not stall the supervisor or inherit its locks.
+ flock -n 5 || exit 0
+ memory=$(awk '/^MemAvailable:/ {a=$2} /^MemFree:/ {f=$2} END {printf "mem_available_kib=%s mem_free_kib=%s", a==""?-1:a, f==""?-1:f}' /proc/meminfo)
+ uptime=$(cut -d ' ' -f 1 /proc/uptime)
+ boot=$(cat /proc/sys/kernel/random/boot_id)
+ target=none
+ for field in "$@";do case "$field" in pid=*) target=${field#pid=};;esac;done
+ rss=-1;process_state=unavailable
+ case "$target" in ''|*[!0-9]*) :;;*)
+  if test -r "/proc/$target/status";then
+   rss=$(awk '/^VmRSS:/ {print $2;found=1} END {if (!found) print -1}' "/proc/$target/status")
+   process_state=$(awk '/^State:/ {print $2}' "/proc/$target/status")
+  fi
+ ;;esac
+ fields=$(printf '%.512s' "$*")
+ line="$(date -u '+%Y-%m-%dT%H:%M:%SZ') uptime_s=$uptime boot_id=$boot $fields $memory rss_kib=$rss process_state=$process_state"
+ bytes=0
+ if test -f "$journal";then bytes=$(wc -c <"$journal") || exit 0;fi
+ if test "$((bytes+${#line}+1))" -gt 32768;then
+  # Files produced by this logger never exceed 32 KiB each.
+  mv -f "$journal" "$journal.1" || exit 0
+ fi
+ printf '%s\n' "$line" >>"$journal" || exit 0
+ chmod 600 "$journal" "$journal.lock"
+ exit 0
+)
+if test "${1:-}" = log-decision;then shift;log_decision "$@" 2>/dev/null || true;exit 0;fi
+decision() { log_decision source=service "$@" 2>/dev/null || true; }
 # Optional per-device settings; defaults retain existing Caccamora installs.
 robot_name=Caccamora
 if test -f "$base/device.conf"; then . "$base/device.conf"; fi
@@ -25,7 +71,10 @@ alive() {
  if test -f "$ram/$1.birth";then test "$(ticks "$pid")" = "$(cat "$ram/$1.birth")" || return 1;fi
  kill -0 "$pid" 2>/dev/null
 }
-identity() { printf '%s\n' "$2" >"$ram/$1.pid";ticks "$2" >"$ram/$1.birth"; }
+identity() {
+ printf '%s\n' "$2" >"$ram/$1.pid";ticks "$2" >"$ram/$1.birth"
+ decision event=process_started target="$1" pid="$2" start_ticks="$(cat "$ram/$1.birth")"
+}
 native_ids() {
  app_pid=$(pidof wifi_app_server_grit || true);nav_pid=$(pidof demo_rplidar || true)
  test -n "$app_pid" && test -n "$nav_pid" || return 1
@@ -36,12 +85,28 @@ native_ids() {
 stop_one() {
  process=$1
  if alive "$process" allow-deleted;then
-  own_pid=$pid;own_tick=$(ticks "$pid");kill -TERM "$pid";i=0
+  own_pid=$pid;own_tick=$(ticks "$pid")
+  decision event=stop_requested target="$process" pid="$pid" start_ticks="$own_tick" signal=TERM
+  if ! alive "$process" allow-deleted;then decision event=stop_skipped target="$process" pid="$own_pid" reason=identity_unavailable;return 0;fi
+  test "$pid" = "$own_pid" && test "$(ticks "$pid")" = "$own_tick" || return 1
+  if ! kill -TERM "$pid";then decision event=stop_failed target="$process" pid="$pid" signal=TERM;return 1;fi
+  i=0
   while alive "$process" allow-deleted;do
-   test "$pid" = "$own_pid" && test "$(ticks "$pid")" = "$own_tick" || return 1
-   i=$((i+1));if test "$i" -ge 8;then kill -KILL "$pid";sleep 1;alive "$process" allow-deleted && return 1;break;fi
+   if ! { test "$pid" = "$own_pid" && test "$(ticks "$pid")" = "$own_tick"; };then
+    decision event=stop_failed target="$process" pid="$own_pid" reason=identity_changed;return 1
+   fi
+   i=$((i+1));if test "$i" -ge 8;then
+    decision event=stop_escalated target="$process" pid="$pid" start_ticks="$own_tick" signal=KILL
+    if ! alive "$process" allow-deleted;then decision event=stop_skipped target="$process" pid="$own_pid" reason=identity_unavailable;return 0;fi
+    test "$pid" = "$own_pid" && test "$(ticks "$pid")" = "$own_tick" || return 1
+    if ! kill -KILL "$pid";then decision event=stop_failed target="$process" pid="$pid" signal=KILL;return 1;fi
+    sleep 1
+    if alive "$process" allow-deleted;then decision event=stop_failed target="$process" pid="$pid" reason=still_alive;return 1;fi
+    break
+   fi
    sleep 1
   done
+  decision event=process_stopped target="$process" pid="$own_pid" start_ticks="$own_tick"
  fi
 }
 stop_own() { stop_one agent;stop_one observe; }
@@ -56,11 +121,21 @@ cleanup_orphans() (
   tick=$(ticks "$orphan" || true);test -n "$tick" || continue
   actual=$(readlink "/proc/$orphan/exe" 2>/dev/null || true)
   case "$actual" in "$expected"|"$expected (deleted)") :;;*)continue;;esac
+  decision event=orphan_stop_requested target="$process" pid="$orphan" start_ticks="$tick" signal=TERM
+  test "$(ticks "$orphan" || true)" = "$tick" || continue
+  actual=$(readlink "/proc/$orphan/exe" 2>/dev/null || true)
+  case "$actual" in "$expected"|"$expected (deleted)") :;;*)continue;;esac
   kill -TERM "$orphan" 2>/dev/null || continue;i=0
   while test "$(ticks "$orphan" || true)" = "$tick";do
    actual=$(readlink "/proc/$orphan/exe" 2>/dev/null || true)
    case "$actual" in "$expected"|"$expected (deleted)") :;;*)break;;esac
-   i=$((i+1));if test "$i" -ge 8;then kill -KILL "$orphan" 2>/dev/null || true;break;fi
+   i=$((i+1));if test "$i" -ge 8;then
+    decision event=orphan_stop_escalated target="$process" pid="$orphan" start_ticks="$tick" signal=KILL
+    test "$(ticks "$orphan" || true)" = "$tick" || break
+    actual=$(readlink "/proc/$orphan/exe" 2>/dev/null || true)
+    case "$actual" in "$expected"|"$expected (deleted)") :;;*)break;;esac
+    kill -KILL "$orphan" 2>/dev/null || true;break
+   fi
    sleep 1
   done
  done
@@ -68,7 +143,18 @@ cleanup_orphans() (
 
 case "${1:-}" in
  status)
-  native_ids && alive agent && alive observe && test "$native_key" = "$(cat "$ram/native.identity" 2>/dev/null || true)"
+  if ! native_ids;then decision event=service_check_failed target=native reason=process_identity_unavailable;exit 1;fi
+  for process in agent observe;do
+   if ! alive "$process";then
+    previous_pid=$(cat "$ram/$process.pid" 2>/dev/null || echo unknown)
+    previous_tick=$(cat "$ram/$process.birth" 2>/dev/null || echo unknown)
+    decision event=service_check_failed target="$process" reason=process_identity_unavailable pid="$previous_pid" start_ticks="$previous_tick"
+    exit 1
+   fi
+  done
+  if test "$native_key" != "$(cat "$ram/native.identity" 2>/dev/null || true)";then
+   decision event=service_check_failed target=native reason=identity_changed;exit 1
+  fi
   ;;
  stop)
   mkdir -p "$ram";exec 6>"$ram/service.flock";flock 6
@@ -129,7 +215,10 @@ case "${1:-}" in
   native_ids
   # Native app identity changes invalidate adapters in both children. An isolated
   # observer failure otherwise leaves the agent and its Telegram receiver alone.
-  if test -f "$ram/native.identity" && test "$native_key" != "$(cat "$ram/native.identity")";then stop_own;fi
+  if test -f "$ram/native.identity" && test "$native_key" != "$(cat "$ram/native.identity")";then
+   decision event=restart_requested target=agent_and_observe reason=native_identity_changed
+   stop_own
+  fi
   printf '%s\n' "$native_key" >"$ram/native.identity"
   if ! alive observe;then
   nohup nice -n 10 "$base/zigma-observe-arm" "$ram/observation" /tmp/app_server.log --app-server-pid "$app_pid" --nav-pid "$nav_pid" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$ram/observer.log" 2>&1 </dev/null 6>&- &

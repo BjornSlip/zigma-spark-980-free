@@ -1,7 +1,7 @@
 #!/bin/sh
 # BEGIN ZIGMA VERSION
 if [ "$#" -eq 1 ];then
- case "$1" in -v|--version) printf '%s\n' 'zigma-mode-backend V1.4 (packaged 2026-12-13T00:00:00+01:00)';exit 0;;esac
+ case "$1" in -v|--version) printf '%s\n' 'zigma-mode-backend V1.5 (packaged 2026-12-29T00:00:00+01:00)';exit 0;;esac
 fi
 # END ZIGMA VERSION
 # Robot operations for the selector coordinator. No reboot or motion commands.
@@ -23,6 +23,24 @@ while ! flock -n 8;do
  attempt=$((attempt+1));[ "$attempt" -lt 40 ] || exit 1
  sleep 1 8>&-
 done
+decision() {
+ "$base/zigma-free-service" log-decision source=backend "$@" 6>&- 8>&- 9>&- 2>/dev/null || true
+}
+repair_service() {
+ repair_action=$1;repair_reason=$2
+ previous_agent=$(cat /tmp/zigma-free/agent.pid 2>/dev/null || echo unknown)
+ previous_observe=$(cat /tmp/zigma-free/observe.pid 2>/dev/null || echo unknown)
+ case "$repair_action" in repair-observer) previous_target=observe;previous_pid=$previous_observe;;*) previous_target=agent;previous_pid=$previous_agent;;esac
+ previous_tick=$(cat "/tmp/zigma-free/$previous_target.birth" 2>/dev/null || echo unknown)
+ decision event=repair_requested target="$repair_action" reason="$repair_reason" pid="$previous_pid" start_ticks="$previous_tick" agent_pid="$previous_agent" observer_pid="$previous_observe"
+ if "$base/zigma-free-service" "$repair_action" >"$runtime/web-repair.log" 2>&1 8>&-;then
+  decision event=repair_result target="$repair_action" reason="$repair_reason" outcome=success
+ else
+  repair_rc=$?
+  decision event=repair_result target="$repair_action" reason="$repair_reason" outcome=failed exit_code="$repair_rc"
+  return "$repair_rc"
+ fi
+}
 start() { awk '{print $22}' "/proc/$1/stat" 2>/dev/null; }
 alive() {
  [ -r "/proc/$1/stat" ] || return 1
@@ -39,16 +57,23 @@ stop_exact() {
  alive "$p" || return 0
  verify "$p" "$expected" || return 1
  [ "$(start "$p")" = "$tick" ] || return 1
+ decision event=stop_requested target="$expected" pid="$p" start_ticks="$tick" signal=TERM
+ alive "$p" || return 0
+ verify "$p" "$expected" && [ "$(start "$p")" = "$tick" ] || return 0
  kill -TERM "$p";i=0
  while alive "$p";do
   # A reused PID is no longer ours; never wait on or signal its new owner.
   [ "$(start "$p")" = "$tick" ] || return 0
   i=$((i+1));if [ "$i" -ge 8 ];then
    verify "$p" "$expected" && [ "$(start "$p")" = "$tick" ] || return 0
+   decision event=stop_escalated target="$expected" pid="$p" start_ticks="$tick" signal=KILL
+   alive "$p" || return 0
+   verify "$p" "$expected" && [ "$(start "$p")" = "$tick" ] || return 0
    kill -KILL "$p";sleep 1 8>&-;alive "$p" && return 1;break
   fi
   sleep 1 8>&-
  done
+ decision event=process_stopped target="$expected" pid="$p" start_ticks="$tick"
 }
 single() {
  name=$1;expected=$2
@@ -192,16 +217,20 @@ case "$action" in
   if [ -x "$base/zigma-free-service" ];then
    native_health
    if ! "$base/zigma-free-service" status >/dev/null 2>&1 8>&-;then
-    "$base/zigma-free-service" repair >"$runtime/web-repair.log" 2>&1 8>&-
+    repair_service repair service_unhealthy
    elif ! "$base/zigma-core-arm" --check-health /tmp/zigma-free/observation/status.json --check-exe "$base/zigma-observe-arm";then
-    "$base/zigma-free-service" repair-observer >"$runtime/web-repair.log" 2>&1 8>&-
+    repair_service repair-observer observer_health_failed
    elif "$base/zigma-core-arm" --check-web 8765;then
+    if [ -f "$runtime/web.failures" ];then
+     decision event=web_recovered consecutive_failures="$(cat "$runtime/web.failures")"
+    fi
     rm -f "$runtime/web.failures"
    else
     failures=$(cat "$runtime/web.failures" 2>/dev/null || echo 0)
     failures=$((failures+1));printf '%s\n' "$failures" >"$runtime/web.failures"
+    decision event=web_check_failed consecutive_failures="$failures" threshold=3 receive_timeout_s=2
     if [ "$failures" -ge 3 ];then
-     "$base/zigma-free-service" repair-web >"$runtime/web-repair.log" 2>&1 8>&-
+     repair_service repair-web web_unresponsive
      rm -f "$runtime/web.failures"
     fi
    fi
