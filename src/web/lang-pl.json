@@ -975,5 +975,10 @@
   "app.reboot_pending": "Ponowne uruchomienie zostało już zażądane.",
   "app.reboot_busy": "Przed ponownym uruchomieniem poczekaj na zakończenie bieżącej operacji.",
   "app.reboot_failed": "Nie udało się przyjąć żądania ponownego uruchomienia.",
-  "html.community_wear_description": "Aplikacja na Wear OS do sterowania robotem z zegarka, autor:"
+  "html.community_wear_description": "Aplikacja na Wear OS do sterowania robotem z zegarka, autor:",
+  "app.map_warning_cached_shared_memory_map": "Mapa z pamięci podręcznej pamięci współdzielonej; aktualność nieznana. Istniejące strefy zakazane nie są wyświetlane. Interpretacja siatki jest wstępna.",
+  "app.map_warning_recorded_walls_read_only": "Zapisane ściany i wielokąty zakazane · tylko do odczytu; klasy ograniczeń i aktualność nieznane. Pozycja podąża zapisaną trasą; kierunek niedostępny.",
+  "app.map_warning_no_go_zones_read_from_robot": "Strefy zakazane odczytane z robota. Pozycja jest szacowana na podstawie ostatnich aktualizacji trasy; kierunek niedostępny.",
+  "app.map_warning_partial_geometry": "Częściowo odebrana geometria; czas pomiaru nieznany. Brak rastrowej mapy podłogi.",
+  "app.map_warning_native_map_and_zones_cache": "Natywna pamięć podręczna mapy i stref. Czas pomiaru nieznany; wyrównanie zapisanej mapy pozostaje niepotwierdzone."
 }

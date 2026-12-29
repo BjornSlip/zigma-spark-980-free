@@ -70,4 +70,17 @@ for(const dictionary of [german,spanish,polish,russian])for(const [key,value] of
  const tags=s=>[...s.matchAll(/<[^>]+>/g)].map(match=>match[0]);
  assert.deepEqual(tags(value),tags(english[key]),key);
 }
+const mapWarnings=[
+ ['Cached shared-memory map; freshness unknown. Existing no-go zones are not shown. Grid interpretation is provisional.','app.map_warning_cached_shared_memory_map'],
+ ['Recorded walls and forbidden polygons · read only; restriction classes and freshness unknown. Position follows recorded path; heading unavailable.','app.map_warning_recorded_walls_read_only'],
+ ['No-go zones read from robot. Position is estimated from recent path updates; heading unavailable.','app.map_warning_no_go_zones_read_from_robot'],
+ ['Partial received geometry; measurement time unknown. No floor raster.','app.map_warning_partial_geometry'],
+ ['Native map and zones cache. Measurement time unknown; saved-map alignment remains unverified.','app.map_warning_native_map_and_zones_cache'],
+];
+for(const [source,key] of mapWarnings){
+ assert.equal(sources[source],key,key);
+ assert.equal(english[key],source,key);
+ for(const dictionary of [german,spanish,polish,russian])assert.notEqual(dictionary[key],source,key);
+}
+assert.match(app,/systemText\(map\.warning\)/);
 console.log('i18n dictionaries and fallback PASS');

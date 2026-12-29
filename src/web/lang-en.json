@@ -975,5 +975,10 @@
   "app.reboot_pending": "A reboot has already been requested.",
   "app.reboot_busy": "Wait for the current operation to finish before rebooting.",
   "app.reboot_failed": "The reboot request could not be accepted.",
-  "html.community_wear_description": "Wear OS app to control your robot from your smartwatch, by"
+  "html.community_wear_description": "Wear OS app to control your robot from your smartwatch, by",
+  "app.map_warning_cached_shared_memory_map": "Cached shared-memory map; freshness unknown. Existing no-go zones are not shown. Grid interpretation is provisional.",
+  "app.map_warning_recorded_walls_read_only": "Recorded walls and forbidden polygons · read only; restriction classes and freshness unknown. Position follows recorded path; heading unavailable.",
+  "app.map_warning_no_go_zones_read_from_robot": "No-go zones read from robot. Position is estimated from recent path updates; heading unavailable.",
+  "app.map_warning_partial_geometry": "Partial received geometry; measurement time unknown. No floor raster.",
+  "app.map_warning_native_map_and_zones_cache": "Native map and zones cache. Measurement time unknown; saved-map alignment remains unverified."
 }

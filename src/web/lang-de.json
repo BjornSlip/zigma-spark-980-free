@@ -975,5 +975,10 @@
   "app.reboot_pending": "Ein Neustart wurde bereits angefordert.",
   "app.reboot_busy": "Warten Sie vor dem Neustart, bis der laufende Vorgang abgeschlossen ist.",
   "app.reboot_failed": "Die Neustartanforderung konnte nicht angenommen werden.",
-  "html.community_wear_description": "Wear-OS-App zur Steuerung deines Roboters über deine Smartwatch, von"
+  "html.community_wear_description": "Wear-OS-App zur Steuerung deines Roboters über deine Smartwatch, von",
+  "app.map_warning_cached_shared_memory_map": "Zwischengespeicherte Karte aus dem gemeinsamen Speicher; Aktualität unbekannt. Bestehende Sperrzonen werden nicht angezeigt. Die Rasterdeutung ist vorläufig.",
+  "app.map_warning_recorded_walls_read_only": "Aufgezeichnete Wände und Sperr-Polygone · schreibgeschützt; Einschränkungsklassen und Aktualität unbekannt. Die Position folgt dem aufgezeichneten Pfad; Ausrichtung nicht verfügbar.",
+  "app.map_warning_no_go_zones_read_from_robot": "Sperrzonen vom Roboter gelesen. Die Position wird aus den letzten Pfadaktualisierungen geschätzt; Ausrichtung nicht verfügbar.",
+  "app.map_warning_partial_geometry": "Teilweise empfangene Geometrie; Messzeitpunkt unbekannt. Keine Bodenrasterkarte.",
+  "app.map_warning_native_map_and_zones_cache": "Nativer Karten- und Zonen-Cache. Messzeitpunkt unbekannt; Ausrichtung der gespeicherten Karte bleibt unbestätigt."
 }

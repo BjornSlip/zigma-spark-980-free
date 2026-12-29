@@ -975,5 +975,10 @@
   "app.reboot_pending": "Ya se ha solicitado un reinicio.",
   "app.reboot_busy": "Espera a que termine la operación en curso antes de reiniciar.",
   "app.reboot_failed": "No se ha podido aceptar la solicitud de reinicio.",
-  "html.community_wear_description": "Aplicación para Wear OS que permite controlar tu robot desde tu reloj inteligente, de"
+  "html.community_wear_description": "Aplicación para Wear OS que permite controlar tu robot desde tu reloj inteligente, de",
+  "app.map_warning_cached_shared_memory_map": "Mapa en caché de memoria compartida; vigencia desconocida. No se muestran las zonas prohibidas existentes. La interpretación de la rejilla es provisional.",
+  "app.map_warning_recorded_walls_read_only": "Paredes registradas y polígonos prohibidos · solo lectura; se desconocen las clases de restricción y la vigencia. La posición sigue la ruta registrada; orientación no disponible.",
+  "app.map_warning_no_go_zones_read_from_robot": "Zonas prohibidas leídas del robot. La posición se estima a partir de las últimas actualizaciones de la ruta; orientación no disponible.",
+  "app.map_warning_partial_geometry": "Geometría recibida parcialmente; se desconoce el momento de medición. No hay mapa ráster del suelo.",
+  "app.map_warning_native_map_and_zones_cache": "Caché de mapa y zonas nativo. Se desconoce el momento de medición; la alineación del mapa guardado sigue sin verificarse."
 }
