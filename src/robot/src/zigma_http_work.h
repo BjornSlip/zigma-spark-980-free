@@ -3,6 +3,7 @@
 #include <sys/resource.h>
 
 #define MAP_WIRE_MAX (4u * 1024u * 1024u)
+#define MAP_WORKER_TIMEOUT_MS 15000
 static struct stat map_previous;
 static char *map_wire;
 static double map_expires;
@@ -108,14 +109,29 @@ static void map_worker_stop(void) {
 static void map_worker_tick(void) {
     if (!map_worker_pid)
         return;
-    if (http_clock_ms() - map_worker_started > 15000 || mw_pid || reset_waiting()) {
+    if (mw_pid || reset_waiting()) {
         http_slow("map_cancelled", map_worker_started, http_cpu_ms());
         map_worker_stop();
         return;
     }
     int status;
-    if (waitpid(map_worker_pid, &status, WNOHANG) != map_worker_pid)
+    pid_t done = waitpid(map_worker_pid, &status, WNOHANG);
+    if (!done) {
+        /* A busy parent may return after the deadline. Keep an already completed
+         * valid result; only cancel a worker that is still running. */
+        if (http_clock_ms() - map_worker_started > MAP_WORKER_TIMEOUT_MS) {
+            http_slow("map_cancelled", map_worker_started, http_cpu_ms());
+            map_worker_stop();
+        }
         return;
+    }
+    if (done < 0) {
+        if (errno == EINTR)
+            return;
+        map_worker_pid = 0;
+        map_worker_stop();
+        return;
+    }
     map_worker_pid = 0;
     struct map_worker_result result;
     ssize_t n = read(map_worker_pipe, &result, sizeof result);
@@ -123,8 +139,11 @@ static void map_worker_tick(void) {
     map_worker_pipe = -1;
     double epoch = num(get(state, "map_reset_pending"), "at", 0);
     if (!WIFEXITED(status) || WEXITSTATUS(status) || n != (ssize_t)sizeof result ||
-        result.bytes > MAP_WIRE_MAX || epoch != map_worker_epoch)
+        result.bytes > MAP_WIRE_MAX || epoch != map_worker_epoch) {
+        if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM)
+            http_slow("map_cancelled", map_worker_started, http_cpu_ms());
         return;
+    }
     char *wire = malloc(result.bytes + 1);
     if (!wire || lseek(map_worker_spool, 0, SEEK_SET) < 0) {
         free(wire);
@@ -223,7 +242,7 @@ static void map_response(int fd, const char *request) {
             _exit(125);
         /* Enforce wall time even if the parent's loop is temporarily busy. */
         signal(SIGALRM, SIG_DFL);
-        alarm(15);
+        alarm((MAP_WORKER_TIMEOUT_MS + 999) / 1000);
         long long start = http_clock_ms(), used = http_cpu_ms();
         /* Never inherit an HTTP client's position in the main loop or its locks. */
         map_response_sync(fd, request);

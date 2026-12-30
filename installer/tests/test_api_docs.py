@@ -139,7 +139,8 @@ class ApiDocumentation(unittest.TestCase):
         for path, methods in SPEC['paths'].items():
             for method, operation in methods.items():
                 self.assertTrue(operation.get('summary') and operation.get('description'), (path, method))
-                self.assertIn('200', operation.get('responses', {}), (path, method))
+                self.assertTrue(any(str(code).startswith('2')
+                                    for code in operation.get('responses', {})), (path, method))
                 if method not in ('post','put'):
                     continue
                 request = operation['requestBody']['content']['application/json']

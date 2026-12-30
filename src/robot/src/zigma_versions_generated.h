@@ -1,6 +1,6 @@
 /* Generated from versions.json; do not edit by hand. */
 static const struct {const char *name,*version;} zigma_versions[]={
- {"free-zigma-agent-arm","V1.89"},
+ {"free-zigma-agent-arm","V1.91"},
  {"zigma-core-arm","V1.6"},
  {"zigma-observe-arm","V1.45"},
  {"zigma-network-arm","V1.6"},
@@ -11,8 +11,8 @@ static const struct {const char *name,*version;} zigma_versions[]={
  {"zigma-curl-arm","V1.2"},
  {"zigmactl","V1.48"},
  {"zigma-mode","V1.2"},
- {"zigma-mode-backend","V1.6"},
- {"zigma-free-service","V1.20"},
+ {"zigma-mode-backend","V1.7"},
+ {"zigma-free-service","V1.21"},
  {"zigma-cron","V1.2"},
  {"zigma-settings","V1.4"},
  {"zigma-time-sync","V1.2"},

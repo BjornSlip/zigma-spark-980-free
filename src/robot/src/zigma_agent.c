@@ -3651,6 +3651,59 @@ static void nor_download(int fd) {
 #include "zigma_manual_web.h"
 #include "zigma_web_update.h"
 
+static pid_t web_reboot_pid;
+static double web_reboot_at;
+
+static void web_reboot(int fd, cJSON *input) {
+    if (!cJSON_IsTrue(get(input, "confirm_action"))) {
+        error_response(fd, 400, "reboot_confirmation_required");
+        return;
+    }
+    if (nor_pid > 0 || reset_waiting()) {
+        error_response(fd, 409, "reboot_operation_pending");
+        return;
+    }
+    if (web_reboot_pid || (web_reboot_at && mw_now() - web_reboot_at < 60)) {
+        error_response(fd, 409, "reboot_already_pending");
+        return;
+    }
+    bool demo = !strcmp(mode, "demo");
+    if (!demo && (!control_bin || access(control_bin, X_OK))) {
+        error_response(fd, 503, "reboot_control_unavailable");
+        return;
+    }
+    event("command", "Web reboot dispatch recorded");
+    if (!save_state()) {
+        error_response(fd, 500, "reboot_record_failed");
+        return;
+    }
+    if (!demo) {
+        pid_t child = fork();
+        if (child < 0) {
+            error_response(fd, 503, "reboot_dispatch_failed");
+            return;
+        }
+        if (!child) {
+            setsid();
+            /* Do not keep HTTP clients, listener or worker pipes alive across reboot. */
+            long limit = sysconf(_SC_OPEN_MAX);
+            if (limit < 0)
+                limit = 1024;
+            for (int n = 3; n < limit; n++)
+                close(n);
+            sleep(1); /* Let the acknowledgement leave before controllers shut down. */
+            execl(control_bin, control_bin, "reboot", (char *)NULL);
+            _exit(127);
+        }
+        web_reboot_pid = child;
+        web_reboot_at = mw_now();
+    }
+    cJSON *reply = cJSON_CreateObject();
+    setbool(reply, "accepted", true);
+    setstr(reply, "result", demo ? "simulated" : "reboot_dispatch_recorded");
+    json_response(fd, 202, reply);
+}
+
 static void api(int fd, const char *method, const char *url, const char *body,
                 const char *request) {
     if (!strcmp(method, "GET") && !strcmp(url, "/api/update/capabilities")) {
@@ -3917,6 +3970,11 @@ static void api(int fd, const char *method, const char *url, const char *body,
     }
     if (!strcmp(method, "POST") && !strcmp(url, "/api/update/check")) {
         json_response(fd, 200, update_manual_check());
+        cJSON_Delete(input);
+        return;
+    }
+    if (!strcmp(method, "POST") && !strcmp(url, "/api/system/reboot")) {
+        web_reboot(fd, input);
         cJSON_Delete(input);
         return;
     }
@@ -4540,6 +4598,8 @@ int main(int argc, char **argv) {
         manual_web_tick();
         if (nor_pid > 0 && waitpid(nor_pid, NULL, WNOHANG) == nor_pid)
             nor_pid = 0;
+        if (web_reboot_pid > 0 && waitpid(web_reboot_pid, NULL, WNOHANG) == web_reboot_pid)
+            web_reboot_pid = 0;
         if (!mw_pid)
             tg_tick();
         update_tick();
