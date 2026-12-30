@@ -1063,8 +1063,8 @@
   "app.schedule_rooms_normal": "2 · Normal",
   "app.schedule_rooms_strong": "3 · Strong",
   "app.schedule_rooms_power_value": "power {0}",
-  "app.schedule_rooms_defaults": "Defaults: one pass and saved power per room.",
-  "app.schedule_rooms_note": "Cleans every current room. New rooms use the default settings. Power changes are saved on the robot. Starts only when idle.",
+  "app.schedule_rooms_defaults": "Defaults: one pass and saved power per room. Set passes to 0 to skip a room.",
+  "app.schedule_rooms_note": "Cleans current rooms except those set to 0 passes. New rooms use the default settings. Power changes are saved on the robot. Starts only when idle.",
   "app.schedule_rooms_unavailable": "Room schedules need a supported robot and a map with 1–16 rooms.",
   "app.schedule_rooms_review": "The map or a room with custom settings changed. Reset to the current rooms and review the settings before saving.",
   "app.schedule_rooms_reset": "Reset to current rooms",
@@ -1094,5 +1094,7 @@
   "app.rooms_error_save_uncertain": "The rooms changed, but the robot did not confirm saving them. Check the map before cleaning",
   "app.event_schedule_action_clean_rooms": "Full clean by rooms",
   "app.activity_older_count": "Earlier activity ({0})",
-  "app.activity_older_label": "Earlier activity"
+  "app.activity_older_label": "Earlier activity",
+  "app.schedule_rooms_skip": "Skipped",
+  "app.schedule_rooms_select_one": "Choose at least one room with 1–3 passes."
 }

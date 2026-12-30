@@ -1063,8 +1063,8 @@
   "app.schedule_rooms_normal": "2 · Normal",
   "app.schedule_rooms_strong": "3 · Fuerte",
   "app.schedule_rooms_power_value": "potencia {0}",
-  "app.schedule_rooms_defaults": "Por defecto, una pasada y la potencia guardada en cada habitación.",
-  "app.schedule_rooms_note": "Limpia todas las habitaciones actuales. Las nuevas usan los ajustes por defecto. Los cambios de potencia se guardan en el robot. Solo empieza si está en reposo.",
+  "app.schedule_rooms_defaults": "Por defecto, una pasada y la potencia guardada en cada habitación. Pon 0 pasadas para omitir una habitación.",
+  "app.schedule_rooms_note": "Limpia las habitaciones actuales salvo las que tengan 0 pasadas. Las nuevas usan los ajustes por defecto. Los cambios de potencia se guardan en el robot. Solo empieza si está en reposo.",
   "app.schedule_rooms_unavailable": "Las rutinas por habitaciones necesitan un robot compatible y un mapa con entre 1 y 16 habitaciones.",
   "app.schedule_rooms_review": "Ha cambiado el mapa o una habitación con ajustes personalizados. Restablece las habitaciones actuales y revisa los ajustes antes de guardar.",
   "app.schedule_rooms_reset": "Restablecer con las habitaciones actuales",
@@ -1094,5 +1094,7 @@
   "app.rooms_error_save_uncertain": "Las habitaciones han cambiado, pero el robot no ha confirmado que se hayan guardado. Revisa el mapa antes de limpiar",
   "app.event_schedule_action_clean_rooms": "Limpieza completa por habitaciones",
   "app.activity_older_count": "Ver actividad anterior ({0})",
-  "app.activity_older_label": "Actividad anterior"
+  "app.activity_older_label": "Actividad anterior",
+  "app.schedule_rooms_skip": "Omitida",
+  "app.schedule_rooms_select_one": "Selecciona al menos una habitación con entre 1 y 3 pasadas."
 }

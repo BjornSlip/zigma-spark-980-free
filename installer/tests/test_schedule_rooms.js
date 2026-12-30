@@ -14,6 +14,13 @@ assert.equal(ctx.scheduleRoomsAvailable(),true,'can configure while robot is bus
 const job={id:1,label:'Diaria',time:'09:30',days:[0,1,2,3,4,5,6],enabled:true,action:'clean_rooms',room_map_id:'16',room_overrides:ctx.app.scheduleRoomOverrides,fan_power:2,last_result:'dispatched'};
 const payload=plain(ctx.schedulePayload(job));assert.deepEqual(payload.room_overrides,[{room_id:2,times:2,fan_power:3}]);assert.equal(payload.room_map_id,'16');assert.equal(payload.fan_power,undefined);assert.equal(payload.last_result,undefined);
 assert.match(ctx.scheduleRoomsSummary(job),/Salón · Room 2: 2 passes · power 3/);
+ctx.app.scheduleRoomOverrides=[{room_id:2,times:0,fan_power:3}];doc.power_available=false;
+assert.equal(ctx.scheduleRoomsProblem(),'','excluded power is not applied');
+assert.match(ctx.scheduleRoomsSummary({...job,room_overrides:ctx.app.scheduleRoomOverrides}),/Salón · Room 2: Skipped/);
+assert.doesNotMatch(ctx.scheduleRoomsSummary({...job,room_overrides:ctx.app.scheduleRoomOverrides}),/power 3/);
+assert.equal(plain(ctx.schedulePayload({...job,room_overrides:ctx.app.scheduleRoomOverrides})).room_overrides[0].times,0);
+ctx.app.scheduleRoomOverrides.push({room_id:0,times:0});assert.equal(ctx.scheduleRoomsProblem(),t('app.schedule_rooms_select_one'));
+ctx.app.scheduleRoomOverrides=[{room_id:2,times:2,fan_power:3}];doc.power_available=true;
 doc.rooms[1].label='<img src=x>';assert.match(ctx.scheduleRoomName(2),/<img src=x>/,'name is text; renderer must use textContent');
 doc.map_context.room_signature='split';assert.equal(ctx.scheduleRoomsProblem(),'','geometry ignored');
 doc.rooms.push({room_id:9});assert.equal(ctx.scheduleRoomsProblem(),'','new rooms use defaults');
