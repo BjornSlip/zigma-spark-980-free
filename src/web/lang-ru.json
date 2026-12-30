@@ -975,6 +975,7 @@
   "app.reboot_pending": "Перезагрузка уже запрошена.",
   "app.reboot_busy": "Перед перезагрузкой дождитесь завершения текущей операции.",
   "app.reboot_failed": "Не удалось принять запрос перезагрузки.",
+  "html.community_wear_description": "Приложение Wear OS для управления роботом с умных часов, от",
   "html.floor_current": "Активная карта",
   "html.floor_select": "Сохранённый этаж",
   "html.floor_activate": "Сменить этаж",

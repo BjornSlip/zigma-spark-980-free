@@ -975,6 +975,7 @@
   "app.reboot_pending": "A reboot has already been requested.",
   "app.reboot_busy": "Wait for the current operation to finish before rebooting.",
   "app.reboot_failed": "The reboot request could not be accepted.",
+  "html.community_wear_description": "Wear OS app to control your robot from your smartwatch, by",
   "html.floor_current": "Active map",
   "html.floor_select": "Saved floor",
   "html.floor_activate": "Switch floor",

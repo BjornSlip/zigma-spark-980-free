@@ -975,6 +975,7 @@
   "app.reboot_pending": "Ya se ha solicitado un reinicio.",
   "app.reboot_busy": "Espera a que termine la operación en curso antes de reiniciar.",
   "app.reboot_failed": "No se ha podido aceptar la solicitud de reinicio.",
+  "html.community_wear_description": "Aplicación para Wear OS que permite controlar tu robot desde tu reloj inteligente, de",
   "html.floor_current": "Mapa activo",
   "html.floor_select": "Planta guardada",
   "html.floor_activate": "Cambiar de planta",

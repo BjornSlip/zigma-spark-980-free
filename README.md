@@ -123,6 +123,7 @@ The plan is to replace components in stages and test cleaning, mapping, docking,
 ## Community projects
 
 - [Zigma Spark Free Android app](https://github.com/zugr09/zigma-spark-free-app) by [zugr09](https://github.com/zugr09) is a community-developed Android client for controlling robots running Zigma Free. [Download the latest APK](https://github.com/zugr09/zigma-spark-free-app/releases/latest/download/zigma-spark-free-app.apk), or see its repository for features and setup instructions. The app is optional; you can also use the web interface directly.
+- [Zigma Spark Wear](https://github.com/zugr09/zigma-spark-wear) by [zugr09](https://github.com/zugr09) is a community-developed Wear OS app for controlling robots running Zigma Free from your smartwatch. Start or pause cleaning, send the robot back to its dock, and check its battery and connection status. [Download the latest APK](https://github.com/zugr09/zigma-spark-wear/releases/latest/download/zigma-spark-wear.apk), or see its repository for installation instructions.
 
 ## License
 
