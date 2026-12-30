@@ -359,10 +359,10 @@ async function sendCommand(action,extra={}) {
  let dispatched=false;
  try { const result=await api('/api/commands',{method:'POST',body:JSON.stringify({action,...extra}),timeoutMs:['dock','goto'].includes(action)?25000:6500});
   dispatched=true;
-  if(!['setfan','setwater'].includes(action))app.pending=result.result==='simulated'||['set_forbidden','room_split','room_merge'].includes(action)?null:{action,at:result.dispatched_at || sTime()};
+  if(!['setfan','setwater'].includes(action))app.pending=result.result==='simulated'||['set_forbidden','room_split','room_merge','room_clear'].includes(action)?null:{action,at:result.dispatched_at || sTime()};
   if(action==='area_clean'){app.areaQueue=[];app.activeArea={rects:extra.rects.map(r=>({...r})),context:extra.map_context,at:result.dispatched_at||sTime(),started:result.result==='simulated',locked:true};saveArea();setTool('pan');}
   const message=result.result==='simulated'?t("app.done_simulated_action.a2aecf"):action==='setfan'?t("app.fan_power_sent_cleaning_mode_unchanged.993dad"):action==='setwater'?(extra.recheck?t("app.water_flow_sent_the_robot_will_report_th.06aef0"):t("app.water_flow_sent_cleaning_mode_unchanged.a392e3")):action==='goto'?t("app.destination_dispatched_arrival_has_not_b.1c0c54"):['room_split','room_merge'].includes(action)?t('app.rooms_sent'):t("app.command_dispatched_waiting_for_robot_fee.e807ef");
-  $('command-result').textContent=message;$('command-result').classList.remove('hidden');toast(message);
+  $('command-result').textContent=action==='room_clear'?t('app.rooms_clear_unconfirmed'):message;$('command-result').classList.remove('hidden');toast(message);
   await refresh();await loadEvents();return true;
  } catch(error) {
   // Dispatch failure (including an uncertain timeout): show the last reported flow.
@@ -724,7 +724,7 @@ function syncRoomSelection(){
  return aligned;
 }
 function toggleRoom(id){
- if(!syncRoomSelection()||id===null||app.roomSplit||!app.rooms.rooms.some(r=>r.room_id===id))return;
+ if(!syncRoomSelection()||id===null||app.roomSplit||app.busy||roomsWaiting()||!app.rooms.rooms.some(r=>r.room_id===id))return;
  const i=app.roomPick.indexOf(id);
  if(i>=0){app.roomPick.splice(i,1);app.roomPasses.delete(id);}else app.roomPick.push(id);
  app.roomLine=null;renderRooms();drawMap();
@@ -738,10 +738,33 @@ function roomCleanPayload(){
  return {rooms:app.roomPick.map(room_id=>({room_id,times:roomPassCount(room_id)}))};
 }
 async function cleanSelectedRooms(){const payload=roomCleanPayload();if(payload)await sendRooms('room_clean',payload);}
+function roomLabel(id){const label=app.rooms?.rooms?.find(r=>r.room_id===id)?.label;return label||tf('app.rooms_label',id);}
+async function renameSelectedRoom(){
+ if(app.roomPick.length!==1||app.busy||roomsWaiting())return;
+ const id=app.roomPick[0],context=structuredClone(app.rooms.map_context),dialog=$('room-name-dialog');
+ $('room-name-value').value=app.rooms.rooms.find(r=>r.room_id===id)?.label||'';
+ $('room-name-error').textContent='';dialog.returnValue='cancel';dialog.showModal();
+ const accepted=await new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='save'),{once:true}));
+ if(!accepted)return;
+ app.busy=true;renderRooms();
+ try{app.rooms=await api('/api/rooms/label',{method:'PUT',body:JSON.stringify({room_id:id,label:$('room-name-value').value.trim(),map_context:context})});}
+ catch(error){showError(error);}finally{app.busy=false;renderRooms();drawMap();}
+}
+async function clearAllRooms(){
+ if(!app.rooms?.clear_available||!roomsEditable()||roomsWaiting()||app.roomSplit)return;
+ const context=structuredClone(app.rooms.map_context);
+ if(!await confirmMapAction(t('app.rooms_clear_title'),t('app.rooms_clear_detail'),t('app.rooms_clear_button')))return;
+ // Check again after the confirmation: the map or robot state may have changed.
+ if(!roomsEditable()||roomsWaiting()||JSON.stringify(context)!==JSON.stringify(app.rooms.map_context))return;
+ await sendRooms('room_clear',{map_context:context,confirm:true});
+}
+function roomCleanSummary(){
+ return app.roomPick.map(id=>`${roomLabel(id)}: ${roomPassCount(id)===1?t('app.rooms_one_pass'):tf('app.rooms_pass_count',roomPassCount(id))}`).join(' · ');
+}
 function drawRooms(ctx,g){
  for(const room of app.rooms.rooms){const pts=room.points;if(!pts?.length)continue;const picked=app.roomPick.indexOf(room.room_id),color=roomColor(room.room_id);
   ctx.beginPath();pts.forEach((p,i)=>{const q=toScreen(p,g);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.closePath();ctx.fillStyle=color+(picked>=0?'66':'26');ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=picked>=0?2.4:1.2;ctx.stroke();
-  const c=toScreen(roomCentroid(pts),g),label=picked>=0&&app.roomPick.length>1?`${picked+1} · ${tf('app.rooms_label',room.room_id)}`:tf('app.rooms_label',room.room_id);
+  const c=toScreen(roomCentroid(pts),g),label=picked>=0&&app.roomPick.length>1?`${picked+1} · ${roomLabel(room.room_id)}`:roomLabel(room.room_id);
   ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle=cssVar('--map-label-halo','#ffffffd9');ctx.strokeText(label,c.x,c.y);ctx.fillStyle=cssVar('--map-label','#253b32');ctx.fillText(label,c.x,c.y);ctx.textAlign='start';}
  if(app.roomLine){const a=toScreen(app.roomLine.a,g),b=toScreen(app.roomLine.b,g);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='#c0392b';ctx.lineWidth=2.5;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);for(const p of [a,b]){ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fillStyle='#c0392b';ctx.fill();}}
 }
@@ -757,6 +780,8 @@ function roomsStatusText(){
  if(!r.available)return {unsupported:t('app.rooms_unsupported'),map_unavailable:t('app.rooms_map_unavailable'),rooms_unavailable:t('app.rooms_none'),rooms_malformed:t('app.rooms_malformed')}[r.reason]||t('app.rooms_none');
  if(!roomsAligned())return t('app.rooms_other_map');
  const op=r.operation,recent=op&&Number.isFinite(op.resolved_at)&&sTime()-op.resolved_at<60;
+ if(op?.phase==='clear_unconfirmed'&&op.map_id===r.map_context?.map_id)return t('app.rooms_clear_unconfirmed');
+ if(op?.phase==='clear_changed'&&op.map_id===r.map_context?.map_id)return t('app.rooms_clear_changed');
  if(op?.phase==='waiting')return t('app.rooms_waiting');
  if(recent){const outcome=roomOutcomeText(op);if(outcome)return outcome;}
  if(app.roomSplit)return app.roomLine?t('app.rooms_split_ready'):tf('app.rooms_split_draw',app.roomPick[0]);
@@ -768,18 +793,21 @@ function renderRooms(){
  const show=app.tool==='rooms';$('rooms-panel').classList.toggle('hidden',!show);if(!show)return;
  const aligned=syncRoomSelection(),editable=roomsEditable(),n=app.roomPick.length,waiting=roomsWaiting();
  $('rooms-status').textContent=n>16?tf('app.rooms_max_selected',16):roomsStatusText();
+ const summary=$('room-clean-summary');summary.hidden=!n||app.roomSplit;
+ const summaryText=summary.hidden?'':tf('app.rooms_clean_plan',roomCleanSummary());
+ if(summary.textContent!==summaryText)summary.textContent=summaryText;
  const list=$('room-list'),rooms=aligned?[...app.rooms.rooms].sort((a,b)=>a.room_id-b.room_id):[];
  const passLabel=t('app.rooms_passes');
  // Polling must not replace focused controls while the selection is unchanged.
- const renderKey=JSON.stringify([app.roomSelectionContext,app.roomSplit,editable,waiting,passLabel,t('app.rooms_passes_for'),rooms.map(r=>[r.room_id,tf('app.rooms_label',r.room_id),app.roomPick.includes(r.room_id),roomPassCount(r.room_id)])]);
+ const renderKey=JSON.stringify([app.roomSelectionContext,app.roomSplit,app.busy,editable,waiting,passLabel,t('app.rooms_passes_for'),rooms.map(r=>[r.room_id,roomLabel(r.room_id),app.roomPick.includes(r.room_id),roomPassCount(r.room_id)])]);
  if(list.dataset.renderKey!==renderKey){
   const focused=document.activeElement?.dataset?.roomControl;
   list.replaceChildren();list.dataset.renderKey=renderKey;let restoreFocus=null;
   for(const room of rooms){
-   const id=room.room_id,picked=app.roomPick.includes(id),label=tf('app.rooms_label',id);
+   const id=room.room_id,picked=app.roomPick.includes(id),label=roomLabel(id);
    const item=document.createElement('span');item.className='room-choice';
    const chip=document.createElement('button');chip.type='button';chip.className='room-chip'+(picked?' selected':'');chip.dataset.roomControl=String(id);
-   const swatch=document.createElement('i');swatch.style.background=roomColor(id);chip.append(swatch,label);chip.setAttribute('aria-pressed',String(picked));chip.disabled=app.roomSplit;chip.addEventListener('click',()=>toggleRoom(id));item.append(chip);
+   const swatch=document.createElement('i');swatch.style.background=roomColor(id);chip.append(swatch,label);chip.setAttribute('aria-pressed',String(picked));chip.disabled=app.roomSplit||app.busy||waiting;chip.addEventListener('click',()=>toggleRoom(id));item.append(chip);
    if(focused===chip.dataset.roomControl)restoreFocus=chip;
    if(picked&&!app.roomSplit){
     const passes=document.createElement('span');passes.className='room-passes';passes.setAttribute('role','group');passes.setAttribute('aria-label',tf('app.rooms_passes_for',label));
@@ -799,7 +827,10 @@ function renderRooms(){
  $('room-clean').textContent=n>1?tf('app.rooms_clean_n',n):t('app.rooms_clean');$('room-clean').disabled=!editable||waiting||n<1||n>16||app.roomSplit;
  $('room-merge').disabled=!editable||waiting||n!==2||app.roomSplit;
  $('room-split').textContent=app.roomSplit?t('app.rooms_split_apply'):t('html.rooms_split');$('room-split').disabled=!editable||waiting||n!==1||(app.roomSplit&&!app.roomLine);
- $('room-cancel').disabled=!n&&!app.roomSplit;
+ $('room-cancel').disabled=app.busy||(!n&&!app.roomSplit);
+ if($('room-rename'))$('room-rename').disabled=app.busy||waiting||n!==1||app.roomSplit;
+ if($('room-clear-all')){$('room-clear-all').hidden=!app.rooms?.clear_available;$('room-clear-all').disabled=!editable||waiting||app.roomSplit;}
+
 }
 async function loadRooms(){
  const before=app.rooms?.operation;app.rooms=await api('/api/rooms');
@@ -909,6 +940,22 @@ canvas.addEventListener('pointerleave',()=>{app.hoverScreen=null;$('map-coordina
 canvas.addEventListener('wheel',event=>{event.preventDefault();app.view.zoom=Math.max(.65,Math.min(4,app.view.zoom*(event.deltaY<0?1.12:.9)));drawMap();},{passive:false});
 canvas.addEventListener('keydown',event=>{if(event.key==='Escape'){if(app.editingZone!==null&&(app.tool==='zone'||app.tool==='wall')){app.editingZone=null;app.zoneBase=structuredClone(app.map?.zones||[]);if(app.tool==='zone')$('zone-restriction').value='all';if(typeof renderZones==='function')renderZones();}app.selection=null;if(app.tool==='rooms')clearRooms();renderSelection();renderRooms();drawMap();}if(event.key==='+'||event.key==='='){app.view.zoom=Math.min(4,app.view.zoom*1.2);drawMap();}if(event.key==='-'){app.view.zoom=Math.max(.65,app.view.zoom/1.2);drawMap();}});
 new ResizeObserver(drawMap).observe(canvas);
+// Align the map panel with Next routine on desktop; keep the compact mobile map.
+(()=>{
+ const panel=document.querySelector('.map-panel'),stage=document.querySelector('.map-stage'),next=document.querySelector('.next-routine');
+ if(!panel||!stage||!next)return;
+ let frame;
+ const sync=()=>{frame=null;if(innerWidth<1000){stage.style.removeProperty('--aligned-map-height');return;}
+  if(!panel.getBoundingClientRect().height)return;
+  const minimum=parseFloat(getComputedStyle(stage).minHeight)||280;
+  const desired=Math.max(minimum,next.getBoundingClientRect().bottom-panel.getBoundingClientRect().top-(panel.getBoundingClientRect().height-stage.getBoundingClientRect().height));
+  if(Math.abs(stage.getBoundingClientRect().height-desired)>1)stage.style.setProperty('--aligned-map-height',desired+'px');
+ };
+ const schedule=()=>{if(!frame)frame=requestAnimationFrame(sync);};
+ const observer=new ResizeObserver(schedule);observer.observe(panel);observer.observe(document.querySelector('.right-column'));
+ window.addEventListener('resize',schedule);schedule();
+})();
+
 for(const key of ['x','y','width','height'])$(`rect-${key}`).addEventListener('input',()=>{if(!app.selection)return;const value=Number($(`rect-${key}`).value);if(!Number.isFinite(value))return;app.selection[key]=value;drawMap();});
 $('apply-selection').addEventListener('click',async()=>{if(app.tool==='zone'||app.tool==='wall'){if(!app.selection)return;const ok=await changeZone(app.editingZone===null?'add':'update',app.editingZone);if(ok){app.selection=null;renderSelection();drawMap();}return;}
  const rects=areaRects().map(r=>({x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)}));if(!rects.length)return;
@@ -916,6 +963,9 @@ $('apply-selection').addEventListener('click',async()=>{if(app.tool==='zone'||ap
 $('add-area').addEventListener('click',addArea);
 $('room-cancel').addEventListener('click',()=>{clearRooms();renderRooms();drawMap();});
 $('room-clean').addEventListener('click',cleanSelectedRooms);
+$('room-rename').addEventListener('click',renameSelectedRoom);
+$('room-name-cancel').addEventListener('click',()=>$('room-name-dialog').close('cancel'));
+$('room-clear-all').addEventListener('click',clearAllRooms);
 $('room-merge').addEventListener('click',()=>{if(app.roomPick.length===2)sendRooms('room_merge',{room_ids:[...app.roomPick]});});
 $('room-split').addEventListener('click',()=>{if(app.roomPick.length!==1)return;if(!app.roomSplit){app.roomSplit=true;app.roomLine=null;renderRooms();drawMap();return;}if(app.roomLine)sendRooms('room_split',{room_id:app.roomPick[0],line:[app.roomLine.a,app.roomLine.b]});});
 $('cancel-selection').addEventListener('click',()=>{if(app.tool==='zone'||app.tool==='wall'){app.editingZone=null;app.zoneBase=structuredClone(app.map?.zones||[]);if(app.tool==='zone')$('zone-restriction').value='all';}app.selection=null;app.areaQueue=[];renderSelection();if(typeof renderZones==='function')renderZones();drawMap();});

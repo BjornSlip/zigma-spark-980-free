@@ -417,3 +417,25 @@ test-telegram-temp:
 	mkdir -p build/tests
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_telegram_temp.c -o build/tests/test-telegram-temp
 	build/tests/test-telegram-temp
+
+.PHONY: test-room-labels
+test-room-labels:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_room_labels.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-room-labels
+	build/tests/test-room-labels
+
+.PHONY: test-cleanroom-cli test-room-power
+test-cleanroom-cli:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) src/zigmactl.c $(CJSON) $(CRYPTO) -lm -o build/tests/zigmactl-cleanroom
+	python3 tests/test_cleanroom_cli.py
+test-room-power:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_room_power.c $(CJSON) -lm -o build/tests/test-room-power
+	build/tests/test-room-power
+
+.PHONY: test-room-power-api
+test-room-power-api:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_room_power_api.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-room-power-api
+	build/tests/test-room-power-api

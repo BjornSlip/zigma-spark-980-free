@@ -73,25 +73,8 @@ static cJSON *rooms_context(cJSON *map, const char *signature) {
     return c;
 }
 
-/* FNV-1a over room ids and outlines; detects any change to the room list. */
-static void rooms_signature(cJSON *rooms, char out[17]) {
-    unsigned long long h = 1469598103934665603ULL;
-    cJSON *r;
-    cJSON_ArrayForEach(r, rooms) {
-        /* Geometry only: result documents repeat rooms with other policy fields. */
-        cJSON *g = cJSON_CreateArray();
-        cJSON_AddItemToArray(g, cJSON_Duplicate(get(r, "room_id"), 1));
-        cJSON_AddItemToArray(g, cJSON_Duplicate(get(r, "room_point_x"), 1));
-        cJSON_AddItemToArray(g, cJSON_Duplicate(get(r, "room_point_y"), 1));
-        char *s = cJSON_PrintUnformatted(g);
-        cJSON_Delete(g);
-        for (const char *p = s ? s : ""; *p; p++)
-            h = (h ^ (unsigned char)*p) * 1099511628211ULL;
-        free(s);
-        h = (h ^ 0xff) * 1099511628211ULL;
-    }
-    snprintf(out, 17, "%016llx", h);
-}
+#include "zigma_room_plan.h"
+static void rooms_signature(cJSON *rooms, char out[17]) {room_plan_signature(rooms, out);}
 
 /* Converts one factory room into grid points; NULL when malformed. */
 static cJSON *rooms_room(cJSON *in, double ox, double oy) {
@@ -121,7 +104,7 @@ static cJSON *rooms_room(cJSON *in, double ox, double oy) {
     cJSON *order = get(in, "clean_order");
     if (cJSON_IsNumber(order))
         cJSON_AddNumberToObject(o, "clean_order", order->valuedouble);
-    const char *objects[] = {"clean_policy", "mop_policy", NULL};
+    const char *objects[] = {"clean_policy", "mop_policy", "ground_policy", NULL};
     for (int i = 0; objects[i]; i++)
         if (cJSON_IsObject(get(in, objects[i])))
             cJSON_AddItemToObject(o, objects[i], cJSON_Duplicate(get(in, objects[i]), 1));
@@ -131,6 +114,12 @@ static cJSON *rooms_room(cJSON *in, double ox, double oy) {
 /* Resolves a pending split/merge against the latest room list. */
 static void rooms_resolve(cJSON *doc) {
     cJSON *op = get(state, "room_operation");
+    if (cJSON_IsObject(op) && !strcmp(str(op, "phase", ""), "clear_unconfirmed") &&
+        cJSON_IsTrue(get(doc, "available")) &&
+        (!strcmp(str(doc, "map_id", ""), str(op, "map_id", ""))) &&
+        strcmp(str(doc, "signature", ""), str(op, "base_signature", ""))) {
+        setstr(op, "phase", "clear_changed"); save_state();
+    }
     if (!cJSON_IsObject(op) || strcmp(str(op, "phase", ""), "waiting"))
         return;
     double sent = rooms_number(op, "dispatched_at", 0), now = (double)time(NULL);
@@ -152,10 +141,60 @@ static void rooms_resolve(cJSON *doc) {
     save_state();
 }
 
+/* Names follow room numbers, never geometry. Restores reset all names. */
+static cJSON *rooms_label_context(cJSON *context) {
+    cJSON *out = cJSON_CreateObject();
+    setstr(out, "map_id", str(context, "map_id", ""));
+    setnum(out, "restore_at", num(get(state, "map_reset_pending"), "at", 0));
+    setstr(out, "restore_uid", str(get(state, "map_reset_pending"), "operation_uid", ""));
+    return out;
+}
+static bool rooms_label_number_present(cJSON *rooms, const char *key) {
+    cJSON *room;
+    cJSON_ArrayForEach(room, rooms) {
+        char id[16]; snprintf(id, sizeof id, "%d", num(room, "room_id", -1));
+        if (!strcmp(id, key)) return true;
+    }
+    return false;
+}
+static void rooms_apply_labels(cJSON *doc) {
+    cJSON *saved = get(state, "room_labels"), *context = rooms_label_context(get(doc, "map_context"));
+    cJSON *old = get(saved, "context");
+    bool changed = false;
+    /* Ignore extra geometry/signature fields from RC02's stored context too. */
+    if (saved && (strcmp(str(old, "map_id", ""), str(context, "map_id", "")) ||
+                  num(old, "restore_at", 0) != num(context, "restore_at", 0) ||
+                  strcmp(str(old, "restore_uid", ""), str(context, "restore_uid", "")))) {
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "room_labels");
+        saved = NULL; changed = true;
+    }
+    cJSON *names = get(saved, "names"), *entry = names ? names->child : NULL;
+    while (entry) {
+        cJSON *next = entry->next;
+        if (entry->string && !rooms_label_number_present(get(doc, "rooms"), entry->string)) {
+            cJSON_DeleteItemFromObjectCaseSensitive(names, entry->string);
+            changed = true;
+        }
+        entry = next;
+    }
+    if (changed) save_state();
+    cJSON *room;
+    cJSON_ArrayForEach(room, get(doc, "rooms")) {
+        char id[16]; snprintf(id, sizeof id, "%d", num(room, "room_id", -1));
+        cJSON_DeleteItemFromObjectCaseSensitive(room, "label");
+        const char *label = str(names, id, "");
+        if (*label) setstr(room, "label", label);
+    }
+    cJSON_Delete(context);
+}
+
 static cJSON *rooms_document(void) {
     cJSON *o = cJSON_CreateObject(), *st = status_json(), *map = NULL, *snap = NULL;
     cJSON_AddBoolToObject(o, "available", false);
     cJSON_AddBoolToObject(o, "editable", false);
+    setbool(o, "power_available", zigma_spatial_pair(st));
+    setbool(o, "clear_available", zigma_room_clear_pair_profiles(str(st, "app_server_profile", ""),
+        str(get(st, "navigation_support"), "profile", "")));
     if (!rooms_supported(st)) {
         setstr(o, "reason", "unsupported");
         goto done;
@@ -202,10 +241,15 @@ static cJSON *rooms_document(void) {
                                                      cJSON_IsTrue(get(st, "local_link_active")));
     setbool(o, "editable", idle && linked && !strcmp(str(st, "error", ""), "NoError"));
 done:
+    if (cJSON_IsTrue(get(o, "available"))) rooms_apply_labels(o);
     rooms_resolve(o);
     cJSON *op = get(state, "room_operation");
-    if (cJSON_IsObject(op))
+    if (cJSON_IsObject(op)) {
+        if (!strcmp(str(op, "phase", ""), "clear_unconfirmed") &&
+            !strcmp(str(op, "map_id", ""), str(o, "map_id", "")))
+            setbool(o, "editable", false);
         cJSON_AddItemToObject(o, "operation", cJSON_Duplicate(op, 1));
+    }
     cJSON_Delete(snap);
     cJSON_Delete(map);
     cJSON_Delete(st);
@@ -228,11 +272,52 @@ static bool rooms_id(cJSON *v, cJSON *doc, long *out) {
 
 /* room_split {room_id, line:[{x,y},{x,y}]}, room_merge {room_ids:[a,b]},
  * room_clean {rooms:[{room_id,times}]}; all carry map_context. */
-static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) {
-    cJSON *doc = rooms_document(), *context = get(body, "map_context");
+static int rooms_label_update(cJSON *doc, cJSON *input, char *error, size_t cap) {
+    cJSON *value = get(input, "label");
+    long id;
+    if (!cJSON_IsTrue(get(doc, "available")) || !rooms_id(get(input, "room_id"), doc, &id) ||
+        !cJSON_Compare(get(input, "map_context"), get(doc, "map_context"), 1)) {
+        snprintf(error, cap, "The map changed. Select the rooms again"); return 409;
+    }
+    const char *label = cJSON_IsString(value) ? value->valuestring : NULL;
+    bool valid = label && strlen(label) <= 256;
+    for (const unsigned char *p = (const unsigned char *)(label ? label : ""); *p; p++)
+        if (*p < 32 || *p == 127) valid = false;
+    if (!valid) {
+        snprintf(error, cap, "Room name must be at most 256 UTF-8 bytes without control characters"); return 400;
+    }
+    cJSON *before = cJSON_Duplicate(state, 1), *saved = get(state, "room_labels");
+    if (!saved) {
+        saved = cJSON_CreateObject();
+        cJSON_AddItemToObject(saved, "context", rooms_label_context(get(doc, "map_context")));
+        cJSON_AddObjectToObject(saved, "names");
+        cJSON_AddItemToObject(state, "room_labels", saved);
+    }
+    char key[16]; snprintf(key, sizeof key, "%ld", id);
+    cJSON *names = get(saved, "names");
+    cJSON_DeleteItemFromObjectCaseSensitive(names, key);
+    if (*label) setstr(names, key, label);
+    if (!save_state()) {
+        cJSON_Delete(state); state = before;
+        snprintf(error, cap, "Could not save room name"); return 500;
+    }
+    cJSON_Delete(before);
+    return 200;
+}
+
+static void rooms_label_put(int fd, cJSON *input) {
+    cJSON *doc = rooms_document(); char error[256];
+    int code = rooms_label_update(doc, input, error, sizeof error);
+    cJSON_Delete(doc);
+    if (code != 200) {error_response(fd, code, error); return;}
+    json_response(fd, 200, rooms_document());
+}
+
+static bool issue_rooms_document(const char *action, cJSON *body, cJSON *doc, char *err, size_t cap) {
+    cJSON *context = get(body, "map_context");
     char values[ROOMS_MAX_SELECTED + 1][32], *args[ROOMS_MAX_SELECTED + 5];
     int argc = 0;
-    bool ok = false, clean = !strcmp(action, "room_clean");
+    bool ok = false, clean = !strcmp(action, "room_clean"), power = false;
     if (!cJSON_IsTrue(get(doc, "available"))) {
         snprintf(err, cap, "Rooms are not available for this robot or map");
         goto done;
@@ -248,6 +333,40 @@ static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) 
     if (!clean && !strcmp(str(get(doc, "operation"), "phase", ""), "waiting")) {
         snprintf(err, cap, "The previous room change is still waiting for the robot");
         goto done;
+    }
+    if (!strcmp(action, "room_clear")) {
+        cJSON *prior = get(state, "room_operation");
+        if (!strcmp(str(prior, "phase", ""), "clear_unconfirmed") &&
+            !strcmp(str(prior, "map_id", ""), str(doc, "map_id", "")) &&
+            !strcmp(str(prior, "base_signature", ""), str(doc, "signature", ""))) {
+            snprintf(err, cap, "Room deletion was requested; the result and persistence are unconfirmed. Do not retry automatically.");
+            goto done;
+        }
+        if (!cJSON_IsTrue(get(doc, "clear_available")) || !cJSON_IsTrue(get(body, "confirm"))) {
+            snprintf(err, cap, "Room clearing needs a supported firmware and confirmation");
+            goto done;
+        }
+        /* Persist the uncertain attempt before dispatch, so lost responses never
+         * turn into an automatic or duplicate destructive request. */
+        cJSON *before = cJSON_Duplicate(state, 1), *op = cJSON_CreateObject();
+        setstr(op, "action", action); setstr(op, "phase", "clear_unconfirmed");
+        setstr(op, "map_id", str(doc, "map_id", ""));
+        setstr(op, "base_signature", str(doc, "signature", ""));
+        setnum(op, "dispatched_at", time(NULL));
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "room_operation");
+        cJSON_AddItemToObject(state, "room_operation", op);
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "room_labels");
+        if (!save_state()) {
+            cJSON_Delete(state); state = before;
+            snprintf(err, cap, "Cannot record execution; no command sent"); goto done;
+        }
+        cJSON_Delete(before);
+        char *clear_args[] = {(char *)zones_bin, "--rooms", "clear", NULL};
+        if (run_process_timed(clear_args, NULL, 0, 5)) {
+            snprintf(err, cap, "Rooms command failed or was refused; nothing confirmed"); goto done;
+        }
+        event("map", "Room deletion was requested; the result and persistence are unconfirmed. Do not retry automatically.");
+        ok = true; goto done;
     }
     args[argc++] = (char *)zones_bin;
     args[argc++] = "--rooms";
@@ -313,6 +432,13 @@ static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) 
                 snprintf(err, cap, "Select existing rooms, cleaned 1 to %d times", ROOMS_MAX_TIMES);
                 goto done;
             }
+            if (get(r, "fan_power")) {
+                if (!rp_int(r, "fan_power", 1, 3) || !cJSON_IsTrue(get(doc, "power_available"))) {
+                    snprintf(err, cap, "Per-room power must be 1..3 and supported by this native pair");
+                    goto done;
+                }
+                power = true;
+            }
             snprintf(values[i], sizeof values[i], "%ld:%.0f", id, t);
             args[argc++] = values[i++];
         }
@@ -321,7 +447,25 @@ static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) 
     cJSON *baseline = clean ? status_json() : NULL;
     double dispatched_at = (double)time(NULL);
     /* Split/merge run prepare, edit and save in the helper (see rooms_edit). */
-    int rc = clean ? run_process(args, NULL, 0) : run_process_timed(args, NULL, 0, 25);
+    int rc;
+    if (power) {
+        char file[600]; snprintf(file, sizeof file, "%s/.room-power-XXXXXX", data_dir);
+        int fd = mkstemp(file); cJSON *plan = cJSON_CreateObject();
+        cJSON_AddItemToObject(plan, "map_context", cJSON_Duplicate(context, 1));
+        cJSON_AddItemToObject(plan, "rooms", cJSON_Duplicate(get(body, "rooms"), 1));
+        char *json = cJSON_PrintUnformatted(plan); cJSON_Delete(plan);
+        bool written = fd >= 0 && json; size_t sent = 0, length = json ? strlen(json) : 0;
+        if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
+        while (written && sent < length) {
+            ssize_t n = write(fd, json + sent, length - sent);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) written = false; else sent += (size_t)n;
+        }
+        free(json); if (fd >= 0 && close(fd)) written = false;
+        char *power_args[] = {(char *)zones_bin, "--rooms", "power-plan", file, NULL};
+        rc = written ? run_process_timed(power_args, NULL, 0, 60) : -1;
+        if (fd >= 0) unlink(file);
+    } else rc = clean ? run_process(args, NULL, 0) : run_process_timed(args, NULL, 0, 25);
     if (!clean && (rc == 3 || rc == 4)) {
         cJSON *op = cJSON_CreateObject();
         setstr(op, "action", action);
@@ -346,7 +490,7 @@ static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) 
     }
     if (rc) {
         cJSON_Delete(baseline);
-        snprintf(err, cap, "Rooms command failed or was refused; nothing confirmed");
+        snprintf(err, cap, "%s", power ? "Room power setup or dispatch failed or is uncertain; do not retry automatically" : "Rooms command failed or was refused; nothing confirmed");
         goto done;
     }
     if (clean) {
@@ -370,5 +514,8 @@ static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) 
 done:
     cJSON_Delete(doc);
     return ok;
+}
+static bool issue_rooms(const char *action, cJSON *body, char *err, size_t cap) {
+    return issue_rooms_document(action, body, rooms_document(), err, cap);
 }
 #endif

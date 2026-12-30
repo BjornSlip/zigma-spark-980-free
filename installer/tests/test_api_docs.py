@@ -120,7 +120,7 @@ class ApiDocumentation(unittest.TestCase):
         agent = (SRC / 'zigma_agent.c').read_text()
         actual = literal_actions(function('issue', agent))
         self.assertEqual(actual, set(action_schemas('/api/commands', 'post')))
-        self.assertEqual(actual, {'clean','pause','resume','dock','setfan','setwater','setoption','goto','area_clean','set_forbidden','room_clean','room_split','room_merge'})
+        self.assertEqual(actual, {'clean','pause','resume','dock','setfan','setwater','setoption','goto','area_clean','set_forbidden','room_clean','room_split','room_merge','room_clear'})
 
     def test_every_setting_and_manual_action_is_documented(self):
         agent = (SRC / 'zigma_agent.c').read_text()

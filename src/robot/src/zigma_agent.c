@@ -1508,6 +1508,8 @@ static bool issue_option(cJSON *body, char *err, size_t cap) {
     return true;
 }
 
+static void json_response(int fd, int code, cJSON *o);
+static void error_response(int fd, int code, const char *message);
 #include "zigma_rooms_api.h"
 
 static bool issue(const char *action, cJSON *body, char *err, size_t cap) {
@@ -1591,7 +1593,7 @@ static bool issue(const char *action, cJSON *body, char *err, size_t cap) {
         return false;
     }
     if (!strcmp(action, "room_split") || !strcmp(action, "room_merge") ||
-        !strcmp(action, "room_clean")) {
+        !strcmp(action, "room_clean") || !strcmp(action, "room_clear")) {
         if (!strcmp(mode, "demo")) {
             snprintf(err, cap, "Rooms need a connected robot");
             return false;
@@ -3874,6 +3876,11 @@ static void api(int fd, const char *method, const char *url, const char *body,
     }
     if (!strncmp(url, "/api/telegram", 13)) {
         tg_api(fd, method, url, input);
+        cJSON_Delete(input);
+        return;
+    }
+    if (!strcmp(method, "PUT") && !strcmp(url, "/api/rooms/label")) {
+        rooms_label_put(fd, input);
         cJSON_Delete(input);
         return;
     }

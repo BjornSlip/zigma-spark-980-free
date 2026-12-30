@@ -371,8 +371,8 @@ static bool rooms_response(const char *file, const char *id, const char *expecte
     return matched;
 }
 
-static bool rooms_request(int aq, const char *text, const char *expected, unsigned sequence,
-                          int timeout_ms, int *result) {
+static bool rooms_request_tagged(int aq, const char *text, const char *expected, unsigned sequence,
+                          int timeout_ms, int *result, char *request_id) {
     struct {
         long type;
         char text[4096];
@@ -383,6 +383,7 @@ static bool rooms_request(int aq, const char *text, const char *expected, unsign
     char id[80];
     snprintf(id, sizeof id, "%ld-%ld-%d-%u", (long)start.tv_sec, start.tv_nsec, (int)getpid(),
              sequence);
+    if (request_id) memcpy(request_id,id,strlen(id)+1);
     cJSON *body = cJSON_Parse(text), *extend = cJSON_GetObjectItemCaseSensitive(body, "extend");
     if (!cJSON_IsObject(body) || !cJSON_IsObject(extend) ||
         !cJSON_AddStringToObject(extend, "zigma_request_id", id)) {
@@ -408,6 +409,11 @@ static bool rooms_request(int aq, const char *text, const char *expected, unsign
     } while ((now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000 <
              timeout_ms);
     return false;
+}
+
+static bool rooms_request(int aq, const char *text, const char *expected, unsigned sequence,
+                          int timeout_ms, int *result) {
+    return rooms_request_tagged(aq,text,expected,sequence,timeout_ms,result,NULL);
 }
 
 /* Ask the native app for its current editing rooms before changing them, then
@@ -439,6 +445,8 @@ static int rooms_edit(int aq, const char *text) {
     return 0;
 }
 
+#include "zigma_room_power.h"
+
 /* Room commands use only a reviewed native app/navigation pair. */
 static int rooms_main(int argc, char **argv) {
     bool dry = argc > 0 && !strcmp(argv[0], "--dry-run");
@@ -448,7 +456,8 @@ static int rooms_main(int argc, char **argv) {
         char text[4096];
     } message = {0, {0}};
 
-    if (rooms_message(argc - dry, argv + dry, &message.type, message.text, sizeof message.text))
+    bool plan = argc==2 && !strcmp(argv[0],"power-plan");
+    if (!plan && rooms_message(argc - dry, argv + dry, &message.type, message.text, sizeof message.text))
         return 2;
     if (dry) {
         printf("%ld %s\n", message.type, message.text);
@@ -466,6 +475,30 @@ static int rooms_main(int argc, char **argv) {
         !zigma_room_pair_hashes(app, nav)) {
         fprintf(stderr, "Unsupported app/navigation pair; rooms command not dispatched\n");
         return 1;
+    }
+    if (plan) {
+        if (!zigma_spatial_pair_hashes(app, nav)) {
+            fputs("Per-room fan policies are not reviewed for this pair\n",stderr);return 1;
+        }
+        return rooms_power_plan(aq,argv[1]);
+    }
+    if (message.type == 0x28) {
+        /* Only this navigation clear handler has been reviewed. Do not infer it
+         * from the shared split/merge protocol on other native pairs. */
+        if (!zigma_room_clear_pair_hashes(app, nav)) {
+            fputs("Room clearing is not reviewed for this native pair\n", stderr);
+            return 1;
+        }
+        int lock = open("/tmp/zigma-core/room-command.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) {
+            if (lock >= 0) close(lock);
+            return 1;
+        }
+        int rc = msgsnd(nq, &message, sizeof message.text, IPC_NOWAIT);
+        close(lock);
+        if (rc) return 1;
+        puts("Room deletion request dispatched; native result and persistence unconfirmed");
+        return 0;
     }
     if (message.type == 11) {
         int lock = open("/tmp/zigma-core/room-command.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0600);

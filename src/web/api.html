@@ -170,7 +170,7 @@
 <li><code>403</code> Host or Origin not allowed.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Requires idle/docked robot, link and no error.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Why rooms are unavailable.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Room outline.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>operation</code></td><td>object</td><td>No</td><td>Pending or resolved room edit.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Requires idle/docked robot, link and no error.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Why rooms are unavailable.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Room outline.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].label</code></td><td>string</td><td>No</td><td>Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names.</td></tr><tr><td><code>operation</code></td><td>object</td><td>No</td><td>Pending or resolved room edit.</td></tr><tr><td><code>clear_available</code></td><td>boolean</td><td>No</td><td>Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence.</td></tr><tr><td><code>power_available</code></td><td>boolean</td><td>No</td><td>Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode.</td></tr></tbody></table></div>
 </section>
 <section class="operation" id="get-api-map-library"><h3><span class="method get">GET</span> <code>/api/map-library</code></h3>
 <p class="summary">List master map copies</p>
@@ -417,6 +417,36 @@
 <h4>200 response fields</h4>
 <p>No JSON fields.</p>
 </section>
+<section class="operation" id="put-api-rooms-label"><h3><span class="method put">PUT</span> <code>/api/rooms/label</code></h3>
+<p class="summary">Rename a room in Zigma Free</p>
+<p>Stores a local name on the robot associated only with the room number. Does not modify native firmware room names. Geometry/signature changes do not discard names of numbers still present. Names of removed numbers are deleted; changing/restoring a map resets all names.</p>
+<h4>JSON request</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>label</code></td><td>string</td><td>Yes</td><td>UTF-8 name, at most 256 bytes without controls. Empty restores the default name.</td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr></tbody></table></div>
+<pre><code>{
+  &quot;room_id&quot;: 1,
+  &quot;label&quot;: &quot;Kitchen&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;current-map-id&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;current-signature&quot;
+  }
+}</code></pre>
+<h4>Responses</h4><ul>
+<li><code>200</code> Updated rooms</li>
+<li><code>400</code> Invalid name</li>
+<li><code>409</code> Room or map context changed</li>
+<li><code>500</code> Name could not be saved</li>
+<li><code>401</code> Missing or invalid Bearer password.</li>
+<li><code>403</code> Host or Origin not allowed.</li>
+</ul>
+<h4>200 response fields</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Requires idle/docked robot, link and no error.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Why rooms are unavailable.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Room outline.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].label</code></td><td>string</td><td>No</td><td>Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names.</td></tr><tr><td><code>operation</code></td><td>object</td><td>No</td><td>Pending or resolved room edit.</td></tr><tr><td><code>clear_available</code></td><td>boolean</td><td>No</td><td>Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence.</td></tr><tr><td><code>power_available</code></td><td>boolean</td><td>No</td><td>Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode.</td></tr></tbody></table></div>
+</section>
 <h2 id="tag-cleaning-and-navigation">Cleaning and navigation</h2>
 <section class="operation" id="post-api-commands"><h3><span class="method post">POST</span> <code>/api/commands</code></h3>
 <p class="summary">Dispatch a cleaning, navigation, room or zone command</p>
@@ -540,7 +570,7 @@
 }</code></pre>
 <h5><code>room_clean</code></h5>
 <p>Clean selected native rooms. GET /api/rooms must report available; copy its map_context exactly.</p>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>room_clean</td><td>Yes</td><td>Command selector.</td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of object</td><td>Yes</td><td>Select 1–16 native rooms.</td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Current native room ID.</td></tr><tr><td><code>rooms[].times</code></td><td>integer</td><td>No</td><td>Repeat count, defaults to 1.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>room_clean</td><td>Yes</td><td>Command selector.</td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of object</td><td>Yes</td><td>Select 1–16 native rooms.</td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Current native room ID.</td></tr><tr><td><code>rooms[].times</code></td><td>integer</td><td>No</td><td>Repeat count, defaults to 1.</td></tr><tr><td><code>rooms[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room fan level. Requires power_available; saves policies preserving other fields, verifies readback and enables room mode before dispatch. Omit to keep the native fan policy.</td></tr></tbody></table></div>
 <pre><code>{
   &quot;action&quot;: &quot;room_clean&quot;,
   &quot;map_context&quot;: {
@@ -606,6 +636,23 @@
     1,
     2
   ]
+}</code></pre>
+<h5><code>room_clear</code></h5>
+<p>Experimental request to clear all rooms, only when clear_available is true and the robot is idle. Persisted before dispatch; no automatic retry. clear_unconfirmed means result and persistence remain unknown; clear_changed means later geometry differs, not that persistence was confirmed.</p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>room_clear</td><td>Yes</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>confirm</code></td><td>True</td><td>Yes</td><td></td></tr></tbody></table></div>
+<pre><code>{
+  &quot;action&quot;: &quot;room_clear&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;current-map-id&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;current-signature&quot;
+  },
+  &quot;confirm&quot;: true
 }</code></pre>
 <h4>Responses</h4><ul>
 <li><code>200</code> Dispatch a cleaning, navigation, room or zone command.</li>

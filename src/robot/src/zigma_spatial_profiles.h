@@ -64,4 +64,12 @@ static inline bool zigma_room_pair_profiles(const char *app, const char *nav) {
             !strcmp(nav, "robojet-x-style-issue16-telemetry-only"));
 }
 
+/* Global room clearing has only been traced in the exact Issue04 pair. */
+static inline bool zigma_room_clear_pair_hashes(const char *app, const char *nav) {
+    return !strcmp(app, ZIGMA_ISSUE04_APP_SHA) && !strcmp(nav, ZIGMA_ISSUE04_NAV_SHA);
+}
+static inline bool zigma_room_clear_pair_profiles(const char *app, const char *nav) {
+    return !strcmp(app, "zigma-issue04") && !strcmp(nav, "zigma-issue04");
+}
+
 #endif

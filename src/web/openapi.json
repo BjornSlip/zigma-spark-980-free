@@ -1580,6 +1580,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/CommandRoomMerge"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CommandRoomClear"
                   }
                 ]
               }
@@ -3554,6 +3557,85 @@
           }
         }
       }
+    },
+    "/api/rooms/label": {
+      "put": {
+        "tags": [
+          "Maps and rooms"
+        ],
+        "summary": "Rename a room in Zigma Free",
+        "description": "Stores a local name on the robot associated only with the room number. Does not modify native firmware room names. Geometry/signature changes do not discard names of numbers still present. Names of removed numbers are deleted; changing/restoring a map resets all names.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "room_id",
+                  "label",
+                  "map_context"
+                ],
+                "properties": {
+                  "room_id": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "UTF-8 name, at most 256 bytes without controls. Empty restores the default name."
+                  },
+                  "map_context": {
+                    "$ref": "#/components/schemas/RoomContext"
+                  }
+                }
+              },
+              "example": {
+                "room_id": 1,
+                "label": "Kitchen",
+                "map_context": {
+                  "map_id": "current-map-id",
+                  "width": 200,
+                  "height": 200,
+                  "map_origin": [
+                    0,
+                    0
+                  ],
+                  "room_signature": "current-signature"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated rooms",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rooms"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name"
+          },
+          "409": {
+            "description": "Room or map context changed"
+          },
+          "500": {
+            "description": "Name could not be saved"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer password."
+          },
+          "403": {
+            "description": "Host or Origin not allowed."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3779,6 +3861,10 @@
               "$ref": "#/components/schemas/Point"
             },
             "description": "Room outline."
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names."
           }
         },
         "additionalProperties": true,
@@ -3819,6 +3905,14 @@
             "properties": {},
             "additionalProperties": true,
             "description": "Pending or resolved room edit."
+          },
+          "clear_available": {
+            "type": "boolean",
+            "description": "Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence."
+          },
+          "power_available": {
+            "type": "boolean",
+            "description": "Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode."
           }
         },
         "additionalProperties": true,
@@ -4498,6 +4592,12 @@
                   "description": "Repeat count, defaults to 1.",
                   "minimum": 1,
                   "maximum": 3
+                },
+                "fan_power": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3,
+                  "description": "Optional native per-room fan level. Requires power_available; saves policies preserving other fields, verifies readback and enables room mode before dispatch. Omit to keep the native fan policy."
                 }
               },
               "required": [
@@ -5155,6 +5255,46 @@
         },
         "example": {
           "failure": "update_zip"
+        }
+      },
+      "CommandRoomClear": {
+        "type": "object",
+        "required": [
+          "action",
+          "map_context",
+          "confirm"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "room_clear"
+            ]
+          },
+          "map_context": {
+            "$ref": "#/components/schemas/RoomContext"
+          },
+          "confirm": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "description": "Experimental request to clear all rooms, only when clear_available is true and the robot is idle. Persisted before dispatch; no automatic retry. clear_unconfirmed means result and persistence remain unknown; clear_changed means later geometry differs, not that persistence was confirmed.",
+        "example": {
+          "action": "room_clear",
+          "map_context": {
+            "map_id": "current-map-id",
+            "width": 200,
+            "height": 200,
+            "map_origin": [
+              0,
+              0
+            ],
+            "room_signature": "current-signature"
+          },
+          "confirm": true
         }
       }
     }

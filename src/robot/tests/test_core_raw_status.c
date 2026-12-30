@@ -65,11 +65,19 @@ int main(void) {
            strstr(buf, "forbidden_zone_info"));
     cJSON *geometry = cJSON_Parse("{\"map_id\":\"floor-a\","
                                   "\"room_zone_info\":[{\"room_id\":2}]}");
+    cJSON *tag = cJSON_AddObjectToObject(geometry, "extend");
+    cJSON_AddStringToObject(tag, "zigma_request_id", "test-query-123");
     room_geometry(geometry);
     cJSON_Delete(geometry);
     char rooms_file[256];
     snprintf(rooms_file, sizeof rooms_file, "%s/room-snapshot.json", dir);
     assert(access(rooms_file, F_OK) == 0);
+    f = fopen(rooms_file, "r");
+    assert(f);
+    memset(buf, 0, sizeof buf);
+    assert(fread(buf, 1, sizeof buf - 1, f) > 0);
+    fclose(f);
+    assert(strstr(buf, "test-query-123"));
     map = cJSON_Parse("{\"CUploadRecord\":true,\"MapData\":\"AA==\","
                       "\"map_id\":\"old-floor\",\"laser_wall_line_x\":[],"
                       "\"laser_wall_line_y\":[]}");
@@ -101,7 +109,21 @@ int main(void) {
     assert(!unlink(spatial_file) && !unlink(raster_file));
     char file[256];
     snprintf(file, sizeof file, "%s/status.json", dir);
-    assert(!unlink(file) && !rmdir(dir));
+    assert(!unlink(file));
+    cJSON *setting = cJSON_Parse("{\"zone_policy_enable\":true}");
+    metadata_message(setting, true);
+    cJSON_Delete(setting);
+    assert(cJSON_IsTrue(get(reported_settings, "zone_policy_enable")));
+    double enabled_at = get(reported_settings, "zone_policy_enable_at_ms")->valuedouble;
+    setting = cJSON_Parse("{\"Volume\":40}");
+    metadata_message(setting, true);
+    cJSON_Delete(setting);
+    assert(get(reported_settings, "zone_policy_enable_at_ms")->valuedouble == enabled_at);
+    snprintf(file, sizeof file, "%s/settings.json", dir);
+    assert(!unlink(file));
+    cJSON_Delete(reported_settings);
+    reported_settings = NULL;
+    assert(!rmdir(dir));
     puts("Raw status and correlated room response receipts: PASS");
     return 0;
 }

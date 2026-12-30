@@ -58,7 +58,7 @@
   "No cleaning or mopping": "html.no_cleaning_or_mopping.fc0552",
   "No vacuuming": "html.no_vacuuming.6b7824",
   "No mopping": "html.no_mopping.698830",
-  "Cancel": "html.cancel.c00862",
+  "Cancel": "app.rooms_cancel",
   "+ Add another area": "html.add_another_area.779d87",
   "Keep this rectangle and draw another one; all areas are cleaned in one session": "html.keep_this_rectangle_and_draw_another_one.a87f72",
   "Clean this area": "html.clean_this_area.431012",
@@ -360,5 +360,17 @@
   "Local control failed or timed out": "app.event_error_local_control_failed",
   "Returning to dock": "app.returning_to_dock.0b8ea9",
   "Schedule disabled or outside its due minute": "app.schedule_outside_due_minute",
-  "Crontab installation pending": "app.schedule_crontab_pending"
+  "Crontab installation pending": "app.schedule_crontab_pending",
+  "Rename room": "app.rooms_rename",
+  "Room name": "app.rooms_name",
+  "Save name": "app.rooms_save_name",
+  "Delete all rooms": "app.rooms_clear_button",
+  "Delete all rooms?": "app.rooms_clear_title",
+  "This experimental action requests deletion of every room in the current layout. Room names will be lost. The robot may recreate rooms; persistence after a reboot is not verified. Continue?": "app.rooms_clear_detail",
+  "Room deletion was requested; the result and persistence are unconfirmed. Do not retry automatically.": "app.rooms_clear_unconfirmed",
+  "The room layout changed after the deletion request; persistence is unconfirmed.": "app.rooms_clear_changed",
+  "Room name must be at most 256 UTF-8 bytes without control characters": "app.rooms_name_invalid",
+  "Could not save room name": "app.rooms_name_save_failed",
+  "Room clearing needs a supported firmware and confirmation": "app.rooms_clear_unsupported",
+  "Leave empty to use the default name. Names follow room numbers. A name is removed only when its number disappears; restoring a map resets all names.": "app.rooms_name_hint"
 }

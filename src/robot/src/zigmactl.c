@@ -149,6 +149,7 @@ static int ctl_wake_if_asleep(int lock) {
 }
 
 #include "zigma_area_command.h"
+#include "zigmactl_rooms.h"
 
 /* Parse 1..5 x,y,width,height rectangles without accepting empty fields,
  * fractional values, trailing input, or overflow before adding extents. */
@@ -264,6 +265,12 @@ static void ctl_help(FILE *out) {
           "  Water flow:  1 Low    ·  2 Medium  ·  3 High\n"
           "  The fitted accessory determines vacuuming or mopping.\n"
           "\n"
+          "ROOMS\n"
+          "  rooms [--json]          List native room numbers and saved names\n"
+          "  cleanroom --room ID [--passes 1-3] [--fan 1-3] ...\n"
+          "  cleanroom --all [--fan 1-3] [--repeat-room ID ...]\n"
+          "  cleanroom --help        Show room options and policy behavior\n"
+          "\n"
           "NAVIGATION\n"
           "  cleanzone [--dry-run] [--fan 1-3] x,y,w,h [x,y,w,h ...]\n"
           "                          Clean up to 5 rectangles; optional fan applies after dispatch\n"
@@ -326,6 +333,8 @@ static int ctl_dispatch(int argc, char **argv) {
         fprintf(stderr, "Unknown help topic. Use 'zigmactl help' or 'zigmactl help drive'.\n");
         return 2;
     }
+    if (argc >= 2 && (!strcmp(argv[1], "cleanroom") || !strcmp(argv[1], "rooms")))
+        return ctl_rooms(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "cleanzone"))
         return ctl_cleanzone(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "wake")) {

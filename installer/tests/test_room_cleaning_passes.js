@@ -12,7 +12,7 @@ class Element {
  focus(){document.activeElement=this;}
  click(){if(!this.disabled){this.focus();this.listeners.click?.();}}
 }
-const elements=Object.fromEntries(['rooms-panel','rooms-status','room-list','room-clean','room-merge','room-split','room-cancel'].map(id=>[id,new Element()]));
+const elements=Object.fromEntries(['rooms-panel','rooms-status','room-clean-summary','room-list','room-clean','room-merge','room-split','room-cancel'].map(id=>[id,new Element()]));
 const document={activeElement:null,querySelector:()=>new Element(),createElement:tag=>new Element(tag)};
 const t=key=>english[key]??key,tf=(key,...values)=>t(key).replace(/\{(\d+)\}/g,(_,n)=>values[n]);
 const sent=[];
@@ -35,6 +35,7 @@ function expectPayload(expected){assert.deepEqual(json(ctx.roomCleanPayload()),e
 (async()=>{
  setup();
  assert.equal(elements['room-clean'].disabled,true);
+ assert.equal(elements['room-clean-summary'].hidden,true);
  element(7).click();expectPayload([{room_id:7,times:1}]);
  assert.equal(element('7:1').attrs['aria-pressed'],'true');
  assert.equal(element('7:2').attrs['aria-pressed'],'false');
@@ -46,6 +47,7 @@ function expectPayload(expected){assert.deepEqual(json(ctx.roomCleanPayload()),e
  assert.equal(element('7:2'),focused,'unchanged polling preserves the DOM and focus');
  expectPayload([{room_id:7,times:2}]);
  element(1).click();element('1:3').click();element(0).click();
+ assert.equal(elements['room-clean-summary'].textContent,'Cleaning plan: Room 7: 2 passes · Room 1: 3 passes · Room 0: 1 pass');
  expectPayload([{room_id:7,times:2},{room_id:1,times:3},{room_id:0,times:1}]);
  ctx.setRoomPasses(7,4);ctx.setRoomPasses(7,0);ctx.setRoomPasses(7,'3');
  expectPayload([{room_id:7,times:2},{room_id:1,times:3},{room_id:0,times:1}]);
@@ -67,9 +69,12 @@ function expectPayload(expected){assert.deepEqual(json(ctx.roomCleanPayload()),e
  // No command or pass changes while editing, waiting, busy, or disconnected.
  for(const overrides of [{roomSplit:true},{busy:true},{connected:false},{activeArea:{locked:true}},{pendingZones:{}}]){
   Object.assign(ctx.app,overrides);ctx.renderRooms();assert.equal(elements['room-clean'].disabled,true);
+  if(overrides.busy){const picked=[...ctx.app.roomPick];ctx.toggleRoom(1);assert.deepEqual(json(ctx.app.roomPick),picked);assert.equal(elements['room-cancel'].disabled,true);}
   expectPayload(null);ctx.setRoomPasses(7,3);await ctx.cleanSelectedRooms();assert.equal(sent.length,0);
   Object.assign(ctx.app,{roomSplit:false,busy:false,connected:true,activeArea:null,pendingZones:null});ctx.renderRooms();
  }
+ ctx.app.rooms.editable=false;ctx.renderRooms();ctx.app.busy=true;ctx.renderRooms();assert.equal(element(7).disabled,true);
+ ctx.app.busy=false;ctx.renderRooms();assert.equal(element(7).disabled,false);ctx.app.rooms.editable=true;ctx.renderRooms();
  ctx.app.rooms.operation={phase:'waiting'};ctx.renderRooms();assert.equal(element('7:3').disabled,true);expectPayload(null);
  delete ctx.app.rooms.operation;ctx.renderRooms();
  assert.equal(elements['room-split'].disabled,false);

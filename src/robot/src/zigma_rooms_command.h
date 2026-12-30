@@ -43,7 +43,12 @@ static int rooms_message(int argc, char **argv, long *type, char *text, size_t c
     const char *op = argv[0];
     long v[5];
     int n = 0;
-    if (!strcmp(op, "split")) {
+    if (!strcmp(op, "clear")) {
+        if (argc != 1) return 2;
+        *type = 0x28;
+        text[0] = 0;
+        return 0;
+    } else if (!strcmp(op, "split")) {
         if (argc != 6 || !rooms_int(argv[1], 0, ROOMS_MAX_ID, &v[0]))
             return 2;
         for (int i = 1; i < 5; i++)

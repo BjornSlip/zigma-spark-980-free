@@ -57,3 +57,23 @@ Local regression tests: `make -C src/robot test-pairing-password`.
 `credits.json` keeps the About page credits in the `code`, `firmware` and `issues` arrays. A person may appear in more than one group; retain previous names and avoid case-insensitive duplicates within a group. Firmware credits include shared dumps and diagnostic firmware data.
 
 `last_reviewed_at` is an ISO 8601 UTC timestamp through which GitHub contributions have been reviewed. For the next update, review issues and pull requests **updated at or after** that timestamp, including new comments, reviews and reopened older discussions. Use the review start time as the next cutoff so changes arriving during the review are picked up next time. Advance the timestamp only after completing the review; it is a review cutoff, not the package build date. The initial dated review covered the full issue and pull request history.
+
+## Room names and experimental clearing
+
+Room names are Zigma Free labels saved on the robot through `PUT /api/rooms/label`.
+Empty labels restore the default. Within the current map, names are associated only
+with room numbers. Geometry, room signature, dimensions and split/merge operations
+do not reset names for numbers that remain present. Only names whose numbers
+disappear are removed (and do not return if those numbers are reused later).
+Changing or restoring a map resets all names. No name migration is attempted.
+
+`room_clear` is separate from split/merge/clean. Its experimental button is shown
+only when `/api/rooms` advertises `clear_available`: currently the exact Zigma
+Issue04 app/navigation pair (also used by the documented FW4.5.56/Issue34 cases).
+Original Caccamora/Ciccio, UART, Puron, RoboJet and X-Style are not enabled for
+clearing by analogy. Their native clear handlers still require direct review.
+The server requires an idle robot, current map context and `confirm:true`.
+An uncertain attempt is persisted before dispatch to prevent duplicate retries.
+It remains `clear_unconfirmed` until a later layout change; even `clear_changed`
+is not a claim that the result survives reboot. The browser asks for confirmation.
+No map reset or binary map-file editing is used to emulate deleting rooms.
