@@ -63,7 +63,7 @@ updateThemeControls();
 if(window.matchMedia){const mq=window.matchMedia('(prefers-color-scheme: dark)');mq.addEventListener?.('change',event=>{if(readSavedTheme())return;setTheme(event.matches?'dark':'light',false);});}
 window.addEventListener('storage',event=>{if(event.key===THEME_KEY&&(event.newValue==='dark'||event.newValue==='light'))setTheme(event.newValue,false);});
 window.addEventListener('pageshow',()=>{const saved=readSavedTheme();if(saved&&saved!==document.documentElement.dataset.theme)setTheme(saved,false);});
-const app = { connected:false, page:'control', status:null, map:null, schedules:[], events:[], tool:'pan', selection:null, rooms:null, roomPick:[], roomLine:null, roomSplit:false,
+const app = { connected:false, page:'control', status:null, map:null, schedules:[], events:[], tool:'pan', selection:null, rooms:null, roomPick:[], roomPasses:new Map(), roomSelectionContext:null, roomLine:null, roomSplit:false,
   editingId:null, days:new Set([1,2,3,4,5]), busy:false, apiBusy:false, key:sessionStorage.getItem('zigma-key') || '',
   view:{zoom:1, panX:0, panY:0}, drag:null, lastEvents:0, activeArea:null, editingZone:null, zoneBase:null, pendingZones:null, areaQueue:[] };
 try {const saved=JSON.parse(sessionStorage.getItem('zigma-area'));if(saved&&saved.rect&&!saved.rects)saved.rects=[saved.rect];if(saved&&Array.isArray(saved.rects)&&saved.rects.length&&saved.context&&Number.isFinite(saved.at))app.activeArea=saved;}catch{}
@@ -710,8 +710,34 @@ function roomsWaiting(){return app.rooms?.operation?.phase==='waiting';}
 function roomsEditable(){return Boolean(roomsAligned()&&app.rooms.editable&&app.connected&&!app.busy&&!app.activeArea?.locked&&!app.pendingZones);}
 function roomAtPoint(p,rooms){if(!p)return null;for(const r of rooms||[]){const pts=r.points||[];let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;}if(inside)return r.room_id;}return null;}
 function roomCentroid(points){let area=0,x=0,y=0;for(let i=0,j=points.length-1;i<points.length;j=i++){const p=points[j],q=points[i],c=p.x*q.y-q.x*p.y;area+=c;x+=(p.x+q.x)*c;y+=(p.y+q.y)*c;}if(Math.abs(area)<1e-9)return {x:points.reduce((sum,p)=>sum+p.x,0)/points.length,y:points.reduce((sum,p)=>sum+p.y,0)/points.length};return {x:x/(3*area),y:y/(3*area)};}
-function toggleRoom(id){if(id===null||app.roomSplit)return;const i=app.roomPick.indexOf(id);if(i>=0)app.roomPick.splice(i,1);else app.roomPick.push(id);app.roomLine=null;renderRooms();drawMap();}
-function clearRooms(){app.roomPick=[];app.roomLine=null;app.roomSplit=false;}
+function roomPassCount(id){const times=app.roomPasses.get(id);return [1,2,3].includes(times)?times:1;}
+function clearRooms(){app.roomPick=[];app.roomPasses.clear();app.roomSelectionContext=null;app.roomLine=null;app.roomSplit=false;}
+function syncRoomSelection(){
+ const aligned=roomsAligned(),context=aligned?app.rooms.map_context:null;
+ // Room IDs are only meaningful for this exact map and room layout.
+ const key=context?JSON.stringify([roomContextKey(context),context.room_signature]):null;
+ if(key!==app.roomSelectionContext||!aligned){clearRooms();app.roomSelectionContext=key;}
+ const ids=new Set(aligned?app.rooms.rooms.map(r=>r.room_id):[]);
+ app.roomPick=app.roomPick.filter(id=>ids.has(id));
+ for(const id of app.roomPasses.keys())if(!app.roomPick.includes(id))app.roomPasses.delete(id);
+ if(app.roomSplit&&app.roomPick.length!==1){app.roomSplit=false;app.roomLine=null;}
+ return aligned;
+}
+function toggleRoom(id){
+ if(!syncRoomSelection()||id===null||app.roomSplit||!app.rooms.rooms.some(r=>r.room_id===id))return;
+ const i=app.roomPick.indexOf(id);
+ if(i>=0){app.roomPick.splice(i,1);app.roomPasses.delete(id);}else app.roomPick.push(id);
+ app.roomLine=null;renderRooms();drawMap();
+}
+function setRoomPasses(id,times){
+ if(!syncRoomSelection()||!roomsEditable()||roomsWaiting()||app.roomSplit||!app.roomPick.includes(id)||![1,2,3].includes(times))return;
+ app.roomPasses.set(id,times);renderRooms();
+}
+function roomCleanPayload(){
+ if(!syncRoomSelection()||!roomsEditable()||roomsWaiting()||app.roomSplit||!app.roomPick.length||app.roomPick.length>16)return null;
+ return {rooms:app.roomPick.map(room_id=>({room_id,times:roomPassCount(room_id)}))};
+}
+async function cleanSelectedRooms(){const payload=roomCleanPayload();if(payload)await sendRooms('room_clean',payload);}
 function drawRooms(ctx,g){
  for(const room of app.rooms.rooms){const pts=room.points;if(!pts?.length)continue;const picked=app.roomPick.indexOf(room.room_id),color=roomColor(room.room_id);
   ctx.beginPath();pts.forEach((p,i)=>{const q=toScreen(p,g);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.closePath();ctx.fillStyle=color+(picked>=0?'66':'26');ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=picked>=0?2.4:1.2;ctx.stroke();
@@ -740,12 +766,37 @@ function roomsStatusText(){
 function renderRooms(){
  document.querySelector('[data-tool=rooms]').classList.toggle('hidden',!app.status?.capabilities?.rooms);
  const show=app.tool==='rooms';$('rooms-panel').classList.toggle('hidden',!show);if(!show)return;
- const aligned=roomsAligned(),ids=new Set(aligned?app.rooms.rooms.map(r=>r.room_id):[]);app.roomPick=app.roomPick.filter(id=>ids.has(id));if(app.roomSplit&&app.roomPick.length!==1){app.roomSplit=false;app.roomLine=null;}
- $('rooms-status').textContent=roomsStatusText();
- const list=$('room-list');list.replaceChildren();
- if(aligned)for(const room of [...app.rooms.rooms].sort((a,b)=>a.room_id-b.room_id)){const chip=document.createElement('button');chip.type='button';chip.className='room-chip'+(app.roomPick.includes(room.room_id)?' selected':'');const swatch=document.createElement('i');swatch.style.background=roomColor(room.room_id);chip.append(swatch,tf('app.rooms_label',room.room_id));chip.setAttribute('aria-pressed',String(app.roomPick.includes(room.room_id)));chip.disabled=app.roomSplit;chip.addEventListener('click',()=>toggleRoom(room.room_id));list.append(chip);}
- const editable=roomsEditable(),n=app.roomPick.length,waiting=roomsWaiting();
- $('room-clean').textContent=n>1?tf('app.rooms_clean_n',n):t('app.rooms_clean');$('room-clean').disabled=!editable||n<1||app.roomSplit;
+ const aligned=syncRoomSelection(),editable=roomsEditable(),n=app.roomPick.length,waiting=roomsWaiting();
+ $('rooms-status').textContent=n>16?tf('app.rooms_max_selected',16):roomsStatusText();
+ const list=$('room-list'),rooms=aligned?[...app.rooms.rooms].sort((a,b)=>a.room_id-b.room_id):[];
+ const passLabel=t('app.rooms_passes');
+ // Polling must not replace focused controls while the selection is unchanged.
+ const renderKey=JSON.stringify([app.roomSelectionContext,app.roomSplit,editable,waiting,passLabel,t('app.rooms_passes_for'),rooms.map(r=>[r.room_id,tf('app.rooms_label',r.room_id),app.roomPick.includes(r.room_id),roomPassCount(r.room_id)])]);
+ if(list.dataset.renderKey!==renderKey){
+  const focused=document.activeElement?.dataset?.roomControl;
+  list.replaceChildren();list.dataset.renderKey=renderKey;let restoreFocus=null;
+  for(const room of rooms){
+   const id=room.room_id,picked=app.roomPick.includes(id),label=tf('app.rooms_label',id);
+   const item=document.createElement('span');item.className='room-choice';
+   const chip=document.createElement('button');chip.type='button';chip.className='room-chip'+(picked?' selected':'');chip.dataset.roomControl=String(id);
+   const swatch=document.createElement('i');swatch.style.background=roomColor(id);chip.append(swatch,label);chip.setAttribute('aria-pressed',String(picked));chip.disabled=app.roomSplit;chip.addEventListener('click',()=>toggleRoom(id));item.append(chip);
+   if(focused===chip.dataset.roomControl)restoreFocus=chip;
+   if(picked&&!app.roomSplit){
+    const passes=document.createElement('span');passes.className='room-passes';passes.setAttribute('role','group');passes.setAttribute('aria-label',tf('app.rooms_passes_for',label));
+    const caption=document.createElement('span');caption.textContent=passLabel;passes.append(caption);
+    for(const times of [1,2,3]){
+     const button=document.createElement('button');button.type='button';button.textContent=times+'×';button.dataset.roomControl=id+':'+times;
+     button.setAttribute('aria-pressed',String(roomPassCount(id)===times));button.disabled=!editable||waiting;
+     button.addEventListener('click',()=>setRoomPasses(id,times));passes.append(button);
+     if(focused===button.dataset.roomControl)restoreFocus=button;
+    }
+    item.append(passes);
+   }
+   list.append(item);
+  }
+  if(restoreFocus&&!restoreFocus.disabled)restoreFocus.focus({preventScroll:true});
+ }
+ $('room-clean').textContent=n>1?tf('app.rooms_clean_n',n):t('app.rooms_clean');$('room-clean').disabled=!editable||waiting||n<1||n>16||app.roomSplit;
  $('room-merge').disabled=!editable||waiting||n!==2||app.roomSplit;
  $('room-split').textContent=app.roomSplit?t('app.rooms_split_apply'):t('html.rooms_split');$('room-split').disabled=!editable||waiting||n!==1||(app.roomSplit&&!app.roomLine);
  $('room-cancel').disabled=!n&&!app.roomSplit;
@@ -754,7 +805,7 @@ async function loadRooms(){
  const before=app.rooms?.operation;app.rooms=await api('/api/rooms');
  const after=app.rooms?.operation;if(before?.phase==='waiting'&&after&&after.phase!=='waiting'&&after.dispatched_at===before.dispatched_at){const outcome=roomOutcomeText(after);if(outcome)toast(outcome);}
 }
-async function sendRooms(action,extra){const ok=await sendCommand(action,{...extra,map_context:app.rooms.map_context});if(ok){clearRooms();await loadRooms().catch(()=>{});renderRooms();drawMap();}}
+async function sendRooms(action,extra){const request=sendCommand(action,{...extra,map_context:app.rooms.map_context});renderRooms();const ok=await request;if(ok){clearRooms();await loadRooms().catch(()=>{});}renderRooms();drawMap();}
 function visibleMapZones(map) {return (map.zones||[]).filter((zone,index)=>!((app.tool==='zone'||app.tool==='wall')&&app.selection&&app.editingZone===index));}
 function zoneAtPoint(point,map) {for(let index=(map.zones||[]).length-1;index>=0;index--){const rect=zoneRectangle(map.zones[index]);if(rect&&insideSelection(point,rect))return index;}return null;}
 function insideSelection(point,rect) {if(point&&rect?.wall){const dx=point.x-rect.x,dy=point.y-rect.y,len=rect.width**2+rect.height**2,t=len?Math.max(0,Math.min(1,(dx*rect.width+dy*rect.height)/len)):0;return Math.hypot(dx-t*rect.width,dy-t*rect.height)<=2;}return Boolean(point&&rect&&point.x>=rect.x&&point.x<=rect.x+rect.width&&point.y>=rect.y&&point.y<=rect.y+rect.height);}
@@ -864,7 +915,7 @@ $('apply-selection').addEventListener('click',async()=>{if(app.tool==='zone'||ap
  const ok=await sendCommand('area_clean',rects.length===1?{rect:rects[0],rects,map_context:app.selectionContext}:{rects,map_context:app.selectionContext});if(ok){app.selection=null;app.areaQueue=[];renderSelection();drawMap();}});
 $('add-area').addEventListener('click',addArea);
 $('room-cancel').addEventListener('click',()=>{clearRooms();renderRooms();drawMap();});
-$('room-clean').addEventListener('click',()=>{if(app.roomPick.length)sendRooms('room_clean',{rooms:app.roomPick.map(room_id=>({room_id,times:1}))});});
+$('room-clean').addEventListener('click',cleanSelectedRooms);
 $('room-merge').addEventListener('click',()=>{if(app.roomPick.length===2)sendRooms('room_merge',{room_ids:[...app.roomPick]});});
 $('room-split').addEventListener('click',()=>{if(app.roomPick.length!==1)return;if(!app.roomSplit){app.roomSplit=true;app.roomLine=null;renderRooms();drawMap();return;}if(app.roomLine)sendRooms('room_split',{room_id:app.roomPick[0],line:[app.roomLine.a,app.roomLine.b]});});
 $('cancel-selection').addEventListener('click',()=>{if(app.tool==='zone'||app.tool==='wall'){app.editingZone=null;app.zoneBase=structuredClone(app.map?.zones||[]);if(app.tool==='zone')$('zone-restriction').value='all';}app.selection=null;app.areaQueue=[];renderSelection();if(typeof renderZones==='function')renderZones();drawMap();});

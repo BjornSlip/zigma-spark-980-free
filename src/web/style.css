@@ -238,6 +238,13 @@ select:focus,select:focus-visible{outline:none!important;border-color:var(--acce
 .room-chip:hover{border-color:var(--line-strong);background:var(--surface-3)}
 .room-chip.selected{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .room-chip i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.room-choice{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+.room-passes{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.room-passes>span{margin-right:3px}
+.room-passes button{min-width:32px;min-height:30px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.room-passes button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
+.room-passes button:disabled{opacity:.55;cursor:default}
+.room-passes button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* map views */
 .laser-view .map-toolbar,.laser-view #map-coordinates,.laser-view .zone-list,.laser-view .selection-panel,.laser-view .area-list,.laser-view .rooms-panel,.detailed-view .rooms-panel{display:none!important}
 .laser-view .map-legend>span:nth-child(1),.laser-view .map-legend>span:nth-child(3),.laser-view .map-legend>span:nth-child(4){display:none}
