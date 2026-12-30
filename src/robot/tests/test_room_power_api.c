@@ -63,6 +63,16 @@ int main(void) {
     raw = read_file(capture, 1024);
     assert(raw && !strcmp(raw, "--rooms\nclean\n0:1\n2:2\n"));
     free(raw);
+    // Scheduler exclusions are removed before reaching the native helper.
+    cJSON *schedule = strict_json("{\"room_map_id\":\"16\",\"room_overrides\":[{\"room_id\":0,"
+                                 "\"times\":0,\"fan_power\":3}]}");
+    setbool(d, "power_available", false);
+    cJSON *selection = schedule_rooms_plan(schedule, d);
+    assert(selection && cJSON_GetArraySize(get(selection, "rooms")) == 1);
+    assert(issue_rooms_document("room_clean", selection, cJSON_Duplicate(d, 1), error, sizeof error));
+    raw = read_file(capture, 1024);
+    assert(raw && !strcmp(raw, "--rooms\nclean\n2:1\n"));
+    free(raw);cJSON_Delete(selection);cJSON_Delete(schedule);
     cJSON_Delete(d);
     cJSON_Delete(b);
     cJSON_Delete(state);

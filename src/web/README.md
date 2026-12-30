@@ -83,9 +83,11 @@ Room schedules
 --------------
 
 In **New schedule**, **Full clean by rooms** cleans every current room. Each
-room shows its current name and numeric ID, with 1–3 passes and optional native
+room shows its current name and numeric ID, with 0–3 passes and optional native
 power (1 Quiet, 2 Normal, 3 Strong). Defaults are one pass and the saved native
-power. Changing power persists that setting on the robot. Firmware without
+power. Set passes to **0** to skip a room; its power is not changed. The UI
+requires at least one included room, and an empty runtime plan never dispatches
+a cleaning command. Changing power persists that setting on the robot. Firmware without
 per-room power can still schedule passes; its power controls are disabled.
 The list has its own bounded scroll area, with compact desktop rows and a
 sticky save/cancel footer on small screens. All 16 supported rooms remain

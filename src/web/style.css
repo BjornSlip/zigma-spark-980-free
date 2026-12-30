@@ -622,6 +622,7 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 .schedule-room-head{position:sticky;top:0;z-index:1;background:var(--surface);font-size:11px;color:var(--muted);font-weight:550}
 .schedule-room-row{border-top:1px solid var(--line)}
 .schedule-room-row>strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.schedule-room-row.skipped>strong{color:var(--muted)}
 .schedule-room-row .field{margin:0;min-width:0}
 .schedule-room-row .schedule-room-caption{display:none}
 .schedule-room-row select{min-height:44px;padding:0 8px}

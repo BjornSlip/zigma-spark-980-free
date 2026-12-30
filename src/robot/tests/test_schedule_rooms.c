@@ -32,6 +32,39 @@ int main(void) {
     assert(!get(cJSON_GetArrayItem(rows, 0), "fan_power"));
     assert(cJSON_Compare(get(plan, "map_context"), get(d, "map_context"), 1));
     cJSON_Delete(plan);
+    cJSON *excluded = cJSON_Duplicate(j, 1), *unsupported = cJSON_Duplicate(d, 1);
+    setnum(cJSON_GetArrayItem(get(excluded, "room_overrides"), 0), "times", 0);
+    setbool(unsupported, "power_available", false);
+    assert(schedule_rooms_valid(excluded));
+    plan = schedule_rooms_plan(excluded, unsupported);
+    assert(plan && cJSON_GetArraySize(get(plan, "rooms")) == 2);
+    cJSON *selected;
+    cJSON_ArrayForEach(selected, get(plan, "rooms")) {
+        assert(num(selected, "room_id", -1) != 2);
+        assert(num(selected, "times", 0) >= 1 && !get(selected, "fan_power"));
+    }
+    cJSON_Delete(plan);
+    cJSON *normalized = schedule_rooms_overrides(excluded);
+    assert(num(cJSON_GetArrayItem(normalized, 0), "times", -1) == 0);
+    assert(!get(cJSON_GetArrayItem(normalized, 0), "fan_power"));
+    cJSON_Delete(normalized);
+    for (int id = 0; id <= 9; id += 9) {
+        cJSON *skip = cJSON_CreateObject();
+        setnum(skip, "room_id", id);
+        setnum(skip, "times", 0);
+        cJSON_AddItemToArray(get(excluded, "room_overrides"), skip);
+    }
+    assert(!schedule_rooms_plan(excluded, unsupported)); /* Empty plan never dispatches. */
+    cJSON *new_room = cJSON_CreateObject();
+    setnum(new_room, "room_id", 10);
+    cJSON_AddItemToArray(get(unsupported, "rooms"), new_room);
+    plan = schedule_rooms_plan(excluded, unsupported);
+    assert(plan && cJSON_GetArraySize(get(plan, "rooms")) == 1);
+    assert(num(cJSON_GetArrayItem(get(plan, "rooms"), 0), "room_id", -1) == 10);
+    assert(num(cJSON_GetArrayItem(get(plan, "rooms"), 0), "times", 0) == 1);
+    cJSON_Delete(plan);
+    cJSON_Delete(unsupported);
+    cJSON_Delete(excluded);
     setstr(get(d, "map_context"), "room_signature", "split-or-merge");
     setstr(cJSON_GetArrayItem(get(d, "rooms"), 0), "label", "Renamed");
     plan = schedule_rooms_plan(j, d);
