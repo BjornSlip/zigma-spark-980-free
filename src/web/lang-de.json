@@ -971,7 +971,7 @@
   "html.floor_activate": "Stockwerk wechseln",
   "app.floor_unknown": "Unbekannt — Karten aktualisieren",
   "app.floor_reference": "{0} (native Referenz; Ausrichtung unbestätigt)",
-  "app.floor_choose": "Masterkopie auswählen",
+  "app.floor_choose": "Etage auswählen",
   "app.floor_option": "{0} · Karte {1} · {2}",
   "app.floor_loading": "Gespeicherte Stockwerke werden gelesen…",
   "app.floor_unavailable": "Gespeicherte Stockwerke nicht verfügbar. Karten aktualisieren.",

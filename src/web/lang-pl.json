@@ -971,7 +971,7 @@
   "html.floor_activate": "Zmień piętro",
   "app.floor_unknown": "Nieznana — odśwież mapy",
   "app.floor_reference": "{0} (referencja natywna; dopasowanie niepotwierdzone)",
-  "app.floor_choose": "Wybierz kopię główną",
+  "app.floor_choose": "Wybierz piętro",
   "app.floor_option": "{0} · Mapa {1} · {2}",
   "app.floor_loading": "Odczytywanie zapisanych pięter…",
   "app.floor_unavailable": "Zapisane piętra są niedostępne. Odśwież mapy.",

@@ -1075,8 +1075,9 @@ async function dispatchMasterRestore(item,catalog,operationUid){
 }
 
 // Keep master identity (UID/version) distinct from native map ID. A master
-// can share a native ID with another snapshot; never infer active copy by ID.
-const floorState={catalog:null,copies:[],loading:false,working:false,pending:null,message:'',signature:'',lastRead:0};
+// can share a native ID with another snapshot. The dropdown suggests a floor,
+// not proof that the active geometry is identical to a protected master.
+const floorState={catalog:null,copies:[],loading:false,working:false,pending:null,message:'',signature:'',defaultUid:'',lastRead:0};
 function floorCopies(library){
  return (Array.isArray(library?.items)?library.items:[]).filter(item=>item&&item.deleted===false&&item.verified===true&&typeof item.uid==='string'&&/^[a-f0-9]{32}$/.test(item.uid)&&typeof item.version==='string'&&item.version&&(!item.kind||item.kind==='master'));
 }
@@ -1095,6 +1096,20 @@ function floorActiveLabel(catalog,status,map){
   if(item)return tf('app.floor_reference',floorMapName(item));
  }
  return t('app.floor_unknown');
+}
+function floorDefaultUid(catalog,status,map,copies){
+ if(!catalog||status?.map_reset_pending||catalog.reset_pending||status?.working_status==='Relocation')return '';
+ const id=catalog.native_active_id;
+ if(id==null||String(id)==='0'||(map?.available&&map.map_id!=null&&String(map.map_id)!==String(id)))return '';
+ const matches=copies.filter(copy=>String(copy.id)===String(id));
+ if(matches.length===1)return matches[0].uid;
+ // Multiple snapshots of a floor are not interchangeable. Only use a
+ // uniquely named match or the exact master from a confirmed restoration.
+ const restoration=catalog.restoration;
+ if(restoration?.phase==='new_map_observed'&&matches.some(copy=>copy.uid===restoration.uid))return restoration.uid;
+ const name=catalog.items?.find(row=>String(row.id)===String(id))?.name;
+ const named=name?matches.filter(copy=>copy.name===name):[];
+ return named.length===1?named[0].uid:'';
 }
 function floorCanRestore(catalog,status){
  const context=catalog?.restore_context;
@@ -1115,14 +1130,16 @@ function renderFloorSwitch(){
   if(outcome){floorState.message=t(outcome);floorState.pending=null;floorState.lastRead=0;floorState.catalog=null;}
  }
  current.textContent=app.connected?floorActiveLabel(floorState.catalog,status,app.map):t('app.floor_unknown');
- const signature=JSON.stringify(floorState.copies.map(item=>[item.uid,item.version,floorMapName(item),item.id]));
+ const defaultUid=app.connected?floorDefaultUid(floorState.catalog,status,app.map,floorState.copies):'';
+ const defaultChanged=defaultUid!==floorState.defaultUid;
+ const signature=JSON.stringify([defaultUid,...floorState.copies.map(item=>[item.uid,item.version,floorMapName(item),item.id])]);
  if(signature!==floorState.signature||!select.options.length){
   const chosen=select.value;select.replaceChildren();
-  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=t('app.floor_choose');select.append(placeholder);
+  if(!defaultUid){const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=t('app.floor_choose');select.append(placeholder);}
   for(const item of floorState.copies){const option=document.createElement('option');option.value=item.uid;option.textContent=tf('app.floor_option',floorMapName(item),item.id,new Date(item.created_at*1000).toLocaleString(document.documentElement.lang));select.append(option);}
-  select.value=floorState.copies.some(item=>item.uid===chosen)?chosen:'';floorState.signature=signature;
+  select.value=!defaultChanged&&floorState.copies.some(item=>item.uid===chosen)?chosen:defaultUid;floorState.signature=signature;floorState.defaultUid=defaultUid;
  }
- const ready=floorControlReady();select.disabled=!ready||!floorState.copies.length;button.disabled=select.disabled||!select.value;
+ const ready=floorControlReady();select.disabled=!ready||!floorState.copies.length;button.disabled=select.disabled||!select.value||select.value===defaultUid;
  refreshButton.disabled=floorState.loading||floorState.working||manualHolding;
  const message=floorState.message||(floorState.loading?t('app.floor_loading'):(floorState.pending||(status?.map_reset_pending&&status.map_restore))?t('app.master_restoration_pending'):!floorState.catalog?t('app.floor_unavailable'):!floorState.copies.length?t('app.floor_no_copies'):!ready?t('app.floor_not_ready'):'');
  const notice=$('floor-status');if(notice.textContent!==message)notice.textContent=message;
@@ -1142,7 +1159,7 @@ async function loadFloorSwitch(){
 async function switchFloor(){
  const item=floorState.copies.find(copy=>copy.uid===$('floor-select').value);
  const original=floorState.catalog;
- if(!item||!floorControlReady())return;
+ if(!item||!floorControlReady()||item.uid===floorDefaultUid(original,app.status,app.map,floorState.copies))return;
  floorState.working=true;renderFloorSwitch();
  try{
   if(!await confirmMapAction(t("app.restore_this_master_to_the_robot.bc461e"),tf("app.floor_confirm",floorMapName(item),item.id),t("app.restore_master.0c9a59"),'RESTORE'))return;

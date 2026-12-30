@@ -971,7 +971,7 @@
   "html.floor_activate": "Cambiar de planta",
   "app.floor_unknown": "Desconocido — actualizar mapas",
   "app.floor_reference": "{0} (referencia nativa; alineación sin confirmar)",
-  "app.floor_choose": "Elegir una copia maestra",
+  "app.floor_choose": "Seleccionar planta",
   "app.floor_option": "{0} · Mapa {1} · {2}",
   "app.floor_loading": "Leyendo plantas guardadas…",
   "app.floor_unavailable": "Las plantas guardadas no están disponibles. Actualiza los mapas.",

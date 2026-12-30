@@ -971,7 +971,7 @@
   "html.floor_activate": "Switch floor",
   "app.floor_unknown": "Unknown — refresh maps",
   "app.floor_reference": "{0} (native reference; alignment unconfirmed)",
-  "app.floor_choose": "Choose a master copy",
+  "app.floor_choose": "Select floor",
   "app.floor_option": "{0} · Map {1} · {2}",
   "app.floor_loading": "Reading saved floors…",
   "app.floor_unavailable": "Saved floors are unavailable. Refresh maps.",

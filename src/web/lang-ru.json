@@ -971,7 +971,7 @@
   "html.floor_activate": "Сменить этаж",
   "app.floor_unknown": "Неизвестно — обновите карты",
   "app.floor_reference": "{0} (нативная ссылка; совмещение не подтверждено)",
-  "app.floor_choose": "Выберите мастер-копию",
+  "app.floor_choose": "Выберите этаж",
   "app.floor_option": "{0} · Карта {1} · {2}",
   "app.floor_loading": "Чтение сохранённых этажей…",
   "app.floor_unavailable": "Сохранённые этажи недоступны. Обновите карты.",

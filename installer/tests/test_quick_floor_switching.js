@@ -11,6 +11,7 @@ class Element{
 }
 const elements=Object.fromEntries(['floor-select','floor-activate','floor-current','floor-refresh','floor-status'].map(id=>[id,new Element()]));
 const id='a'.repeat(32),other='b'.repeat(32),item={uid:id,version:'v1',id:'31',name:'Downstairs',kind:'master',deleted:false,verified:true,created_at:123};
+const upstairs={...item,uid:other,id:'32',name:'Upstairs'};
 const catalog={items:[{id:'31',name:'Downstairs'},{id:'32',name:'Upstairs'}],native_active_id:'32',restore_available:true,reset_pending:false,restore_context:{id:'32',idle:true,log_inode:22,log_offset:42}};
 const status={fresh:true,error:'NoError',working_status:'Standby'};
 const t=key=>english[key]??key,tf=(key,...v)=>t(key).replace(/\{(\d+)\}/g,(_,n)=>v[n]);
@@ -23,7 +24,7 @@ const ctx=vm.createContext({document:{createElement:()=>new Element(),documentEl
 const start=source.indexOf('async function dispatchMasterRestore('),end=source.indexOf('function mapCard(',start);
 assert(start>=0&&end>start);vm.runInContext(source.slice(start,end),ctx);
 const state=()=>vm.runInContext('floorState',ctx),post=()=>calls.filter(x=>x.options?.method==='POST');
-async function setup(){Object.assign(ctx.app,{page:'control',connected:true,status,map:{available:true,map_id:'32'},busy:false,pending:null,activeArea:null,pendingZones:null});Object.assign(state(),{pending:null,working:false,message:'',loading:false,catalog:null,copies:[]});ctx.savedMapMutation=false;confirmed=true;apiStatus=status;apiCatalog=catalog;apiLibrary={items:[item]};fail=false;calls=[];await ctx.loadFloorSwitch();elements['floor-select'].value=id;ctx.renderFloorSwitch();}
+async function setup(){Object.assign(ctx.app,{page:'control',connected:true,status,map:{available:true,map_id:'32'},busy:false,pending:null,activeArea:null,pendingZones:null});Object.assign(state(),{pending:null,working:false,message:'',loading:false,catalog:null,copies:[],defaultUid:'',signature:''});ctx.savedMapMutation=false;confirmed=true;apiStatus=status;apiCatalog=catalog;apiLibrary={items:[item]};fail=false;calls=[];await ctx.loadFloorSwitch();elements['floor-select'].value=id;ctx.renderFloorSwitch();}
 (async()=>{
  assert.equal(ctx.floorCopies({items:[item,{...item,uid:other,deleted:true},{...item,uid:other,verified:false},{...item,uid:other,kind:'deletion_backup'}]}).length,1);
  assert.equal(ctx.floorActiveLabel(catalog,status,{available:true,map_id:'32'}),'Upstairs');
@@ -33,6 +34,19 @@ async function setup(){Object.assign(ctx.app,{page:'control',connected:true,stat
  assert.equal(ctx.floorCanRestore(catalog,status),true);
  for(const invalid of [{working_status:'AutoClean'},{fresh:false},{error:'Error'},{map_reset_pending:true}])assert.equal(ctx.floorCanRestore(catalog,{...status,...invalid}),false);
  assert.equal(ctx.floorCanRestore({...catalog,restore_context:{id:'32',idle:true}},status),false);
+ await setup();apiLibrary={items:[item,upstairs]};await ctx.loadFloorSwitch();
+ assert.equal(elements['floor-select'].value,other);assert.equal(elements['floor-activate'].disabled,true);
+ assert.equal(elements['floor-select'].options.some(option=>option.value===''),false);
+ await ctx.switchFloor();assert.equal(post().length,0);
+ elements['floor-select'].value=id;ctx.renderFloorSwitch();await ctx.loadFloorSwitch();
+ assert.equal(elements['floor-select'].value,id);assert.equal(elements['floor-activate'].disabled,false);
+ ctx.app.map={available:true,map_id:'31'};apiCatalog={...catalog,native_active_id:'31'};await ctx.loadFloorSwitch();
+ assert.equal(elements['floor-select'].value,id);assert.equal(elements['floor-activate'].disabled,true);assert.equal(post().length,0);
+ const duplicate={...upstairs,uid:'c'.repeat(32)};
+ assert.equal(ctx.floorDefaultUid(catalog,status,{available:true,map_id:'32'},[upstairs,duplicate]),'');
+ assert.equal(ctx.floorDefaultUid({...catalog,restoration:{phase:'new_map_observed',uid:duplicate.uid}},status,{available:true,map_id:'32'},[upstairs,duplicate]),duplicate.uid);
+ assert.equal(ctx.floorDefaultUid(catalog,status,{available:true,map_id:'31'},[upstairs]),'');
+ assert.equal(ctx.floorDefaultUid({...catalog,reset_pending:true},status,{available:true,map_id:'32'},[upstairs]),'');
  await setup();assert.equal(elements['floor-activate'].disabled,false);confirmed=false;await ctx.switchFloor();assert.equal(post().length,0);
  await setup();apiCatalog={...catalog,restore_context:{...catalog.restore_context,id:'33'}};await ctx.switchFloor();assert.equal(post().length,0);
  await setup();apiLibrary={items:[{...item,version:'v2'}]};await ctx.switchFloor();assert.equal(post().length,0);
