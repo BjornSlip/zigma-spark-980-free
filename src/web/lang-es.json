@@ -965,5 +965,19 @@
   "html.metric_label_uptime": "Activo",
   "app.system_uptime_compact": "{0}d {1}h",
   "app.system_cpu_waiting": "Esperando una muestra de uso de CPU.",
-  "app.system_cpu_usage_hint": "Tiempo de CPU sin reposo ni espera de E/S. Muestra: {0} s."
+  "app.system_cpu_usage_hint": "Tiempo de CPU sin reposo ni espera de E/S. Muestra: {0} s.",
+  "html.floor_current": "Mapa activo",
+  "html.floor_select": "Planta guardada",
+  "html.floor_activate": "Cambiar de planta",
+  "app.floor_unknown": "Desconocido — actualizar mapas",
+  "app.floor_reference": "{0} (referencia nativa; alineación sin confirmar)",
+  "app.floor_choose": "Elegir una copia maestra",
+  "app.floor_option": "{0} · Mapa {1} · {2}",
+  "app.floor_loading": "Leyendo plantas guardadas…",
+  "app.floor_unavailable": "Las plantas guardadas no están disponibles. Actualiza los mapas.",
+  "app.floor_no_copies": "No hay copias maestras verificadas. Guarda primero una copia maestra en Mapas guardados.",
+  "app.floor_not_ready": "Para cambiar de planta el robot debe estar inactivo, con comunicación local reciente y sin cambios de mapa pendientes.",
+  "app.floor_changed": "El estado del robot, el mapa activo o la copia maestra ha cambiado. Actualiza y vuelve a seleccionar. No se envió ninguna restauración.",
+  "app.floor_unconfirmed": "Restauración sin confirmar. Comprueba el robot y actualiza los mapas; no repitas automáticamente.",
+  "app.floor_confirm": "Restaurar {0} (mapa {1}) como mapa de trabajo. Lleva primero el robot a la planta deseada. La copia maestra protegida no cambia; no se inicia la limpieza."
 }

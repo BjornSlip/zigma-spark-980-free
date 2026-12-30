@@ -965,5 +965,19 @@
   "html.metric_label_uptime": "Laufzeit",
   "app.system_uptime_compact": "{0}T {1}h",
   "app.system_cpu_waiting": "Warten auf einen Messwert zur CPU-Auslastung.",
-  "app.system_cpu_usage_hint": "CPU-Zeit ohne Leerlauf und E/A-Wartezeit. Messintervall: {0} s."
+  "app.system_cpu_usage_hint": "CPU-Zeit ohne Leerlauf und E/A-Wartezeit. Messintervall: {0} s.",
+  "html.floor_current": "Aktive Karte",
+  "html.floor_select": "Gespeichertes Stockwerk",
+  "html.floor_activate": "Stockwerk wechseln",
+  "app.floor_unknown": "Unbekannt — Karten aktualisieren",
+  "app.floor_reference": "{0} (native Referenz; Ausrichtung unbestätigt)",
+  "app.floor_choose": "Masterkopie auswählen",
+  "app.floor_option": "{0} · Karte {1} · {2}",
+  "app.floor_loading": "Gespeicherte Stockwerke werden gelesen…",
+  "app.floor_unavailable": "Gespeicherte Stockwerke nicht verfügbar. Karten aktualisieren.",
+  "app.floor_no_copies": "Keine verifizierten Masterkopien. Zuerst eine Masterkopie unter Gespeicherte Karten speichern.",
+  "app.floor_not_ready": "Der Stockwerkwechsel erfordert einen inaktiven Roboter, aktuelle lokale Kommunikation und keine ausstehende Kartenänderung.",
+  "app.floor_changed": "Roboterstatus, aktive Karte oder Masterkopie geändert. Aktualisieren und erneut auswählen. Keine Wiederherstellung gesendet.",
+  "app.floor_unconfirmed": "Wiederherstellung unbestätigt. Roboter prüfen und Karten aktualisieren; nicht automatisch wiederholen.",
+  "app.floor_confirm": "{0} (Karte {1}) als Arbeitskarte wiederherstellen. Roboter zuerst ins gewünschte Stockwerk bringen. Die geschützte Masterkopie bleibt unverändert; keine Reinigung startet."
 }

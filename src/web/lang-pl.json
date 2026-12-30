@@ -965,5 +965,19 @@
   "html.metric_label_uptime": "Czas pracy",
   "app.system_uptime_compact": "{0}d {1}h",
   "app.system_cpu_waiting": "Oczekiwanie na pomiar użycia CPU.",
-  "app.system_cpu_usage_hint": "Czas CPU bez bezczynności i oczekiwania na operacje wejścia/wyjścia. Okres: {0} s."
+  "app.system_cpu_usage_hint": "Czas CPU bez bezczynności i oczekiwania na operacje wejścia/wyjścia. Okres: {0} s.",
+  "html.floor_current": "Aktywna mapa",
+  "html.floor_select": "Zapisane piętro",
+  "html.floor_activate": "Zmień piętro",
+  "app.floor_unknown": "Nieznana — odśwież mapy",
+  "app.floor_reference": "{0} (referencja natywna; dopasowanie niepotwierdzone)",
+  "app.floor_choose": "Wybierz kopię główną",
+  "app.floor_option": "{0} · Mapa {1} · {2}",
+  "app.floor_loading": "Odczytywanie zapisanych pięter…",
+  "app.floor_unavailable": "Zapisane piętra są niedostępne. Odśwież mapy.",
+  "app.floor_no_copies": "Brak zweryfikowanych kopii głównych. Najpierw zapisz kopię główną w Zapisanych mapach.",
+  "app.floor_not_ready": "Zmiana piętra wymaga bezczynnego robota, aktualnej komunikacji lokalnej i braku oczekującej zmiany mapy.",
+  "app.floor_changed": "Stan robota, aktywna mapa lub kopia główna uległy zmianie. Odśwież i wybierz ponownie. Nie wysłano polecenia przywracania.",
+  "app.floor_unconfirmed": "Nie potwierdzono przywrócenia. Sprawdź robota i odśwież mapy; nie ponawiaj automatycznie.",
+  "app.floor_confirm": "Przywróć {0} (mapa {1}) jako mapę roboczą. Najpierw przenieś robota na wybrane piętro. Chroniona kopia główna pozostanie bez zmian; sprzątanie się nie rozpocznie."
 }

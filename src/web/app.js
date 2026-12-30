@@ -172,7 +172,7 @@ function changePage(page) {
  if(page!=='control')manualPad.release();
  app.page=page;laserSchedule();document.querySelectorAll('.page').forEach(el=>el.classList.toggle('hidden',el.id!==`page-${page}`));
  document.querySelectorAll('.nav-item').forEach(el=>{const active=el.dataset.page===page;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
- if(page==='control') requestAnimationFrame(drawMap);
+ if(page==='control'){requestAnimationFrame(drawMap);loadFloorSwitch();}
  if(page==='maps') loadSavedMaps().catch(showError);
  if(page==='schedules') loadSchedules().catch(showError);
  if(page==='activity') loadEvents().catch(showError);
@@ -263,6 +263,7 @@ function initMetricTooltips() {
 function renderStatus() {
  manualPad.update();
  const s=app.status;if(!s)return;
+ renderFloorSwitch();
  if(s.map_reset_pending){if(app.activeArea){app.activeArea=null;saveArea();}app.selection=null;app.areaQueue=[];app.pendingZones=null;app.mapTag=null;app.map={available:false,reset_pending:true,warning:s.map_restore?t("app.master_restoration_pending_waiting_for_n.5c95cb"):t("app.clear_request_recorded_waiting_for_a_new.85099b")};if(app.tool!=='pan')setTool('pan');}
  const area=nextAreaState(app.activeArea,s);if(area!==app.activeArea){app.activeArea=area;saveArea();drawMap();}
  if(s.timezone&&s.timezone!==robotTimezone){robotTimezone=s.timezone;dateFormat=new Intl.DateTimeFormat(t("app.en_gb.147aa4"),{timeZone:robotTimezone,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});timeFormat=new Intl.DateTimeFormat(t("app.en_gb.5f8c64"),{timeZone:robotTimezone,hour:'2-digit',minute:'2-digit'});}
@@ -378,7 +379,7 @@ async function refresh() {
   if(app.tool==='rooms'&&!roomsReady())setTool('pan');
   if(app.page==='control'&&(app.tool==='rooms'||roomsWaiting()))await loadRooms().catch(()=>{});
   if(app.tool==='zone'&&app.selection&&app.zoneBase&&zoneSignature(app.zoneBase)!==zoneSignature(map?.zones||[])){setTool('pan');toast(t("app.zones_changed_on_the_robot_select_again.f84f83"));}
-  $('connection-error').classList.add('hidden');renderStatus();renderSelection();renderZones();renderRooms();if(map!==previous||app.tool==='rooms'||displayedMap().geometry||app.mapView==='geometry'){drawMap();renderZones();}else if(map?.position_estimate||status.navigation_pose||previousPose){drawMap();}return true;
+  $('connection-error').classList.add('hidden');renderStatus();renderSelection();renderZones();renderRooms();if(map!==previous||app.tool==='rooms'||displayedMap().geometry||app.mapView==='geometry'){drawMap();renderZones();}else if(map?.position_estimate||status.navigation_pose||previousPose){drawMap();}if(app.page==='control'&&!document.hidden&&Date.now()-floorState.lastRead>60000)loadFloorSwitch();return true;
  } catch(error) { app.connected=false;manualPad.release();$('connection-label').textContent=t("app.disconnected.668bef");$('connection-error').textContent=t("app.no_recent_agent_data_commands_are_not_re.881e49");$('connection-error').classList.remove('hidden');
   if(app.status) {app.status.fresh=false;renderStatus();$('connection-label').textContent=t("app.disconnected.7230a2");}
   ['primary-command','pause-command','dock-command','apply-selection'].forEach(id=>$(id).disabled=true);
@@ -1065,6 +1066,110 @@ async function mapMutation(button,work){
  if(savedMapMutation)return;savedMapMutation=true;button.disabled=true;const status=$('saved-maps-action-status');status.textContent='';
  try{const result=await work();status.textContent=typeof result==='string'?result:result?.message||'';const catalog=await loadSavedMaps();if(result?.deletionId&&catalog?.deletion?.id===result.deletionId&&catalog.deletion.phase==='deleted_observed')status.textContent=tf('app.map_deletion_confirmed',result.deletionId);}catch(error){status.textContent=error.message;}finally{savedMapMutation=false;button.disabled=false;}
 }
+// Shared by Saved maps and the shortcut. Activation never starts cleaning.
+async function dispatchMasterRestore(item,catalog,operationUid){
+ const result=await api('/api/map-library/activate',{method:'POST',timeoutMs:25000,body:JSON.stringify({uid:item.uid,version:item.version,active_id:catalog.restore_context.id,operation_uid:operationUid,active_backup_uid:newCopyId(),target_backup_uid:newCopyId(),confirm:true,confirmation_text:'RESTORE'})});
+ if(result.accepted!==true)throw new Error(t('app.floor_unconfirmed'));
+ app.mapTag=null;app.map={available:false,reset_pending:true,warning:t("app.master_restore_sent_waiting_for_native_c.d178a4")};app.activeArea=null;app.selection=null;app.pendingZones=null;app.detailMap=null;saveArea();setTool('pan');renderZones();drawMap();
+ return result;
+}
+
+// Keep master identity (UID/version) distinct from native map ID. A master
+// can share a native ID with another snapshot; never infer active copy by ID.
+const floorState={catalog:null,copies:[],loading:false,working:false,pending:null,message:'',signature:'',lastRead:0};
+function floorCopies(library){
+ return (Array.isArray(library?.items)?library.items:[]).filter(item=>item&&item.deleted===false&&item.verified===true&&typeof item.uid==='string'&&/^[a-f0-9]{32}$/.test(item.uid)&&typeof item.version==='string'&&item.version&&(!item.kind||item.kind==='master'));
+}
+function floorMapName(item){return item.name||tf("app.map.2479cc",item.id);}
+function floorActiveLabel(catalog,status,map){
+ if(!catalog||status?.map_reset_pending||catalog.reset_pending||status?.working_status==='Relocation')return t('app.floor_unknown');
+ const id=catalog.native_active_id;
+ if(id!=null&&String(id)!=='0'){
+  if(map?.available&&map.map_id!=null&&String(map.map_id)!==String(id))return t('app.floor_unknown');
+  const item=catalog.items?.find(row=>String(row.id)===String(id));
+  return item?floorMapName(item):tf("app.map.2479cc",id);
+ }
+ const slot=catalog.reference_file_slot;
+ if(slot!=null&&!catalog.reference_ambiguous){
+  const item=catalog.items?.find(row=>String(row.id)===String(slot));
+  if(item)return tf('app.floor_reference',floorMapName(item));
+ }
+ return t('app.floor_unknown');
+}
+function floorCanRestore(catalog,status){
+ const context=catalog?.restore_context;
+ return Boolean(catalog?.restore_available===true&&!catalog.reset_pending&&context?.idle===true&&typeof context.id==='string'&&/^\d+$/.test(context.id)&&Number.isFinite(context.log_inode)&&Number.isFinite(context.log_offset)&&status&&!status.map_reset_pending&&(status.fresh||(status.cache_available&&status.local_link_active))&&status.error==='NoError'&&['PileCharging','DirCharging','Standby','Hibernating','charging','idle'].includes(status.working_status));
+}
+function floorOutcome(restoration,pending){
+ if(!pending||!restoration||restoration.operation_uid!==pending.operationUid||restoration.uid!==pending.uid)return null;
+ return ({new_map_observed:'app.master_restored',native_restored:'app.map_import_confirmed',restore_failed:'app.native_restore_failed',superseded:'app.old_restoration_superseded',not_sent:'app.floor_unconfirmed'})[restoration.phase]||null;
+}
+function floorControlReady(){
+ return !floorState.loading&&!floorState.working&&!floorState.pending&&!savedMapMutation&&!app.busy&&!manualHolding&&!app.pending&&!app.activeArea?.locked&&!app.pendingZones&&app.connected&&floorCanRestore(floorState.catalog,app.status);
+}
+function renderFloorSwitch(){
+ const select=$('floor-select'),button=$('floor-activate'),current=$('floor-current'),refreshButton=$('floor-refresh');
+ const status=app.status,restoration=status?.map_restore;
+ if(floorState.pending){
+  const outcome=floorOutcome(restoration,floorState.pending);
+  if(outcome){floorState.message=t(outcome);floorState.pending=null;floorState.lastRead=0;floorState.catalog=null;}
+ }
+ current.textContent=app.connected?floorActiveLabel(floorState.catalog,status,app.map):t('app.floor_unknown');
+ const signature=JSON.stringify(floorState.copies.map(item=>[item.uid,item.version,floorMapName(item),item.id]));
+ if(signature!==floorState.signature||!select.options.length){
+  const chosen=select.value;select.replaceChildren();
+  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=t('app.floor_choose');select.append(placeholder);
+  for(const item of floorState.copies){const option=document.createElement('option');option.value=item.uid;option.textContent=tf('app.floor_option',floorMapName(item),item.id,new Date(item.created_at*1000).toLocaleString(document.documentElement.lang));select.append(option);}
+  select.value=floorState.copies.some(item=>item.uid===chosen)?chosen:'';floorState.signature=signature;
+ }
+ const ready=floorControlReady();select.disabled=!ready||!floorState.copies.length;button.disabled=select.disabled||!select.value;
+ refreshButton.disabled=floorState.loading||floorState.working||manualHolding;
+ const message=floorState.message||(floorState.loading?t('app.floor_loading'):(floorState.pending||(status?.map_reset_pending&&status.map_restore))?t('app.master_restoration_pending'):!floorState.catalog?t('app.floor_unavailable'):!floorState.copies.length?t('app.floor_no_copies'):!ready?t('app.floor_not_ready'):'');
+ const notice=$('floor-status');if(notice.textContent!==message)notice.textContent=message;
+}
+async function loadFloorSwitch(){
+ if(floorState.loading||floorState.working||manualHolding||app.page!=='control')return;
+ floorState.loading=true;renderFloorSwitch();
+ try{
+  const [catalog,library]=await Promise.all([api('/api/maps'),api('/api/map-library')]);
+  if(!Array.isArray(catalog?.items)||!Array.isArray(library?.items))throw new Error(t('app.floor_unavailable'));
+  floorState.catalog=catalog;floorState.copies=floorCopies(library);
+  if(floorState.message===t('app.floor_unavailable'))floorState.message='';
+  if(floorState.pending){const outcome=floorOutcome(catalog.restoration,floorState.pending);if(outcome){floorState.pending=null;floorState.message=t(outcome);}}
+ }catch(error){floorState.catalog=null;floorState.copies=[];if(!floorState.pending)floorState.message=t('app.floor_unavailable');}
+ finally{floorState.lastRead=Date.now();floorState.loading=false;renderFloorSwitch();}
+}
+async function switchFloor(){
+ const item=floorState.copies.find(copy=>copy.uid===$('floor-select').value);
+ const original=floorState.catalog;
+ if(!item||!floorControlReady())return;
+ floorState.working=true;renderFloorSwitch();
+ try{
+  if(!await confirmMapAction(t("app.restore_this_master_to_the_robot.bc461e"),tf("app.floor_confirm",floorMapName(item),item.id),t("app.restore_master.0c9a59"),'RESTORE'))return;
+  // Re-read status, identity and master version after confirmation. Never
+  // substitute a new copy/version or changed active identity silently.
+  const [status,catalog,library]=await Promise.all([api('/api/status'),api('/api/maps'),api('/api/map-library')]);
+  const target=floorCopies(library).find(copy=>copy.uid===item.uid&&copy.version===item.version);
+  if(app.page!=='control'||app.busy||savedMapMutation||manualHolding||app.pending||app.activeArea?.locked||app.pendingZones||!app.connected||!target||!floorCanRestore(catalog,status)||catalog.restore_context.id!==original.restore_context.id){
+   floorState.message=t('app.floor_changed');return;
+  }
+  floorState.message='';const operationUid=newCopyId();
+  floorState.pending={uid:target.uid,operationUid};app.busy=true;savedMapMutation=true;
+  try{
+   renderStatus();await dispatchMasterRestore(target,catalog,operationUid);
+   floorState.message=t('app.master_restoration_pending');
+  }catch(error){
+   // A timeout may mean the robot received the request. Never resend;
+   // only matching native feedback can clear this attempt.
+   floorState.message=t('app.floor_unconfirmed')+' '+error.message;app.mapTag=null;
+  }finally{app.busy=false;savedMapMutation=false;renderStatus();}
+ }catch(error){floorState.message=t('app.floor_changed')+' '+error.message;}
+ finally{floorState.working=false;floorState.lastRead=0;renderFloorSwitch();if(!floorState.pending)loadFloorSwitch();}
+}
+$('floor-select').addEventListener('change',renderFloorSwitch);
+$('floor-activate').addEventListener('click',switchFloor);
+$('floor-refresh').addEventListener('click',()=>{if(!floorState.pending)floorState.message='';loadFloorSwitch();});
+
 function mapCard(item,generation){
  const card=document.createElement('article');card.className='saved-map-card';
  card.innerHTML=t("app.div_class_saved_map_heading_h2_h2_span_c.5129a7");
@@ -1113,8 +1218,7 @@ function renderMasterMap(item,list,generation,catalog){
   activate.addEventListener('click',async()=>{
    if(!await confirmMapAction(t("app.restore_this_master_to_the_robot.bc461e"),tf("app.map_will_become_the_robot_s_working_map_.5b53d0", item.name, item.id),t("app.restore_master.0c9a59"),'RESTORE'))return;
    mapMutation(activate,async()=>{
-    const result=await api('/api/map-library/activate',{method:'POST',body:JSON.stringify({uid:item.uid,version:item.version,active_id:catalog.restore_context.id,operation_uid:newCopyId(),active_backup_uid:newCopyId(),target_backup_uid:newCopyId(),confirm:true,confirmation_text:'RESTORE'})});
-    if(result.accepted){app.mapTag=null;app.map={available:false,reset_pending:true,warning:t("app.master_restore_sent_waiting_for_native_c.d178a4")};app.activeArea=null;app.selection=null;app.pendingZones=null;saveArea();setTool('pan');renderZones();drawMap();}
+    await dispatchMasterRestore(item,catalog,newCopyId());
     return t("app.restoration_dispatched_no_cleaning_start.46923c");
    });
   });

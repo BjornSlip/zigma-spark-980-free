@@ -965,5 +965,19 @@
   "html.metric_label_uptime": "Uptime",
   "app.system_uptime_compact": "{0}d {1}h",
   "app.system_cpu_waiting": "Waiting for a CPU usage sample.",
-  "app.system_cpu_usage_hint": "CPU time excluding idle and I/O wait. Sample: {0} s."
+  "app.system_cpu_usage_hint": "CPU time excluding idle and I/O wait. Sample: {0} s.",
+  "html.floor_current": "Active map",
+  "html.floor_select": "Saved floor",
+  "html.floor_activate": "Switch floor",
+  "app.floor_unknown": "Unknown — refresh maps",
+  "app.floor_reference": "{0} (native reference; alignment unconfirmed)",
+  "app.floor_choose": "Choose a master copy",
+  "app.floor_option": "{0} · Map {1} · {2}",
+  "app.floor_loading": "Reading saved floors…",
+  "app.floor_unavailable": "Saved floors are unavailable. Refresh maps.",
+  "app.floor_no_copies": "No verified master copies. Save a master copy in Saved maps first.",
+  "app.floor_not_ready": "Floor switching requires an idle robot, recent local communication and no pending map change.",
+  "app.floor_changed": "Robot state, active map or master copy changed. Refresh and select again. No restore sent.",
+  "app.floor_unconfirmed": "Restore not confirmed. Inspect the robot and refresh maps; do not repeat automatically.",
+  "app.floor_confirm": "Restore {0} (map {1}) as the working map. Move the robot to the intended floor first. The protected master stays unchanged; no cleaning starts."
 }
