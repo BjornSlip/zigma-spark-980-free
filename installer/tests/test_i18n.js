@@ -108,6 +108,7 @@ const historyEvents=[
  ['Restore delivery uncertain. Do not retry automatically','app.event_restore_delivery_uncertain_do_not_retry_automatically'],
  ['Clear current map dispatched. Waiting for a new map; no cleaning started','app.event_clear_current_map_dispatched_waiting_for_new_map'],
  ['Map deletion dispatched. Refresh to confirm','app.event_map_deletion_dispatched_refresh_to_confirm'],
+ ['Web reboot dispatch recorded','app.event_web_reboot_dispatch_recorded'],
  ['Scheduled action failed or its result is uncertain; no retry','app.event_scheduled_action_failed_or_uncertain_no_retry'],
  ['Cleaning resumed','app.event_cleaning_resumed'],
  ['Area cleaning','app.event_area_cleaning'],

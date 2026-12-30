@@ -27,6 +27,7 @@ for(const language of ['en','es','de','pl','ru']){
   ['Zone update dispatched; waiting for robot map feedback','app.event_zone_update_dispatched_waiting_for_robot_map_feedback'],
   ['Map deletion confirmed: file absent from robot catalog','app.event_map_deletion_confirmed_file_absent_from_robot_catalog'],
   ['Map deletion dispatched. Refresh to confirm','app.event_map_deletion_dispatched_refresh_to_confirm'],
+  ['Web reboot dispatch recorded','app.event_web_reboot_dispatch_recorded'],
   ['Master restored: native success and new map publication observed','app.event_master_restored_native_success_and_new_map_observed'],
   ['Master restore dispatched; waiting for native confirmation. No cleaning started','app.event_master_restore_dispatched_waiting_for_native_confirmation'],
   ['Restore delivery uncertain. Do not retry automatically','app.event_restore_delivery_uncertain_do_not_retry_automatically'],
