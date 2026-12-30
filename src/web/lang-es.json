@@ -1092,5 +1092,7 @@
   "app.rooms_error_split_refused": "El robot no ha dividido la habitación. Dibuja la línea atravesándola entera, de pared a pared",
   "app.rooms_error_merge_refused": "El robot no ha unido estas habitaciones. Selecciona dos que sean contiguas",
   "app.rooms_error_save_uncertain": "Las habitaciones han cambiado, pero el robot no ha confirmado que se hayan guardado. Revisa el mapa antes de limpiar",
-  "app.event_schedule_action_clean_rooms": "Limpieza completa por habitaciones"
+  "app.event_schedule_action_clean_rooms": "Limpieza completa por habitaciones",
+  "app.activity_older_count": "Ver actividad anterior ({0})",
+  "app.activity_older_label": "Actividad anterior"
 }

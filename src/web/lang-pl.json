@@ -1092,5 +1092,7 @@
   "app.rooms_error_split_refused": "Robot nie podzielił pomieszczenia. Narysuj linię przez całe pomieszczenie, od ściany do ściany",
   "app.rooms_error_merge_refused": "Robot nie połączył tych pomieszczeń. Wybierz dwa sąsiadujące pomieszczenia",
   "app.rooms_error_save_uncertain": "Pomieszczenia się zmieniły, ale robot nie potwierdził zapisu. Sprawdź mapę przed sprzątaniem",
-  "app.event_schedule_action_clean_rooms": "Pełne sprzątanie według pomieszczeń"
+  "app.event_schedule_action_clean_rooms": "Pełne sprzątanie według pomieszczeń",
+  "app.activity_older_count": "Wcześniejsza aktywność ({0})",
+  "app.activity_older_label": "Wcześniejsza aktywność"
 }

@@ -1092,5 +1092,7 @@
   "app.rooms_error_split_refused": "Робот не разделил комнату. Проведите линию через всю комнату от стены до стены",
   "app.rooms_error_merge_refused": "Робот не объединил эти комнаты. Выберите две соседние комнаты",
   "app.rooms_error_save_uncertain": "Комнаты изменились, но робот не подтвердил сохранение. Проверьте карту перед уборкой",
-  "app.event_schedule_action_clean_rooms": "Полная уборка по комнатам"
+  "app.event_schedule_action_clean_rooms": "Полная уборка по комнатам",
+  "app.activity_older_count": "Предыдущие события ({0})",
+  "app.activity_older_label": "Предыдущие события"
 }

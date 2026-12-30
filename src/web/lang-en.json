@@ -1092,5 +1092,7 @@
   "app.rooms_error_split_refused": "The robot did not split the room. Draw the line across the whole room, from wall to wall",
   "app.rooms_error_merge_refused": "The robot did not merge these rooms. Select two rooms that touch",
   "app.rooms_error_save_uncertain": "The rooms changed, but the robot did not confirm saving them. Check the map before cleaning",
-  "app.event_schedule_action_clean_rooms": "Full clean by rooms"
+  "app.event_schedule_action_clean_rooms": "Full clean by rooms",
+  "app.activity_older_count": "Earlier activity ({0})",
+  "app.activity_older_label": "Earlier activity"
 }

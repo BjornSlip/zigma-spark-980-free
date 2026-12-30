@@ -447,13 +447,19 @@ function eventElement(event,compact=false) {
  const badge=document.createElement('span');badge.className='event-icon';badge.innerHTML=icon(event.kind==='schedule'?'calendar':event.kind==='map'?'area':event.kind==='error'?'info':'check');
  const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=eventText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
 }
-async function loadCleaningReports() {
- const host=$('cleaning-reports');if(!host)return;
- const data=await api('/api/sessions'),signature=JSON.stringify([data,app.status?.area_unit]);if(host.dataset.catalog===signature)return;host.dataset.catalog=signature;host.replaceChildren();
- if(!data.available)return;
- if(!data.items.length){if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.records_are_present_but_none_can_be_asso.9e670b");host.append(note);}return;}
- const title=document.createElement('h2');title.textContent=t("app.cleaning_reports.b88c26");host.append(title);
- for(const report of [...data.items].sort((a,b)=>String(b.started).localeCompare(String(a.started)))){
+function renderActivityHistory(host,items,render,heading=null) {
+ const previous=host.querySelector('.activity-history'),expanded=previous?.open===true,scrollTop=previous?.querySelector('.activity-history-list')?.scrollTop||0;
+ host.replaceChildren(...(heading?[heading]:[]),...items.slice(0,5).map(item=>render(item)));
+ if(items.length<=5)return;
+ const disclosure=document.createElement('details');disclosure.className='activity-history';
+ const summary=document.createElement('summary');summary.textContent=tf('app.activity_older_count',items.length-5);
+ const list=document.createElement('div');list.className='activity-history-list';list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label',t('app.activity_older_label'));
+ let rendered=false;
+ const reveal=()=>{if(disclosure.open&&!rendered){list.replaceChildren(...items.slice(5).map(item=>render(item)));rendered=true;list.scrollTop=scrollTop;}};
+ disclosure.append(summary,list);disclosure.addEventListener('toggle',reveal);host.append(disclosure);
+ if(expanded){disclosure.open=true;reveal();}
+}
+function cleaningReportElement(report) {
   const row=document.createElement('article');row.className='activity-row cleaning-report '+(report.source==='combined_report'?'report-combined':report.source==='local_report'?'report-local':'report-native');
   const body=document.createElement('div');body.className='report-content';const heading=document.createElement('strong'),details=document.createElement('p');
   const outcome=['finished_reported','local_finish_reported'].includes(report.outcome)?t('app.report_finish_reported'):report.outcome==='partial_reported'?t('app.report_partial'):report.outcome==='conflicting_reports'?t('app.report_conflicting'):t('app.report_unconfirmed');
@@ -463,7 +469,7 @@ async function loadCleaningReports() {
   const result=document.createElement('p');result.className='report-outcome';result.textContent=outcome;
   if(report.completion_disagreement)result.textContent+=' · '+t('app.report_conflicting');
   body.append(heading,details,result);
-  row.append(body);host.append(row);
+  row.append(body);
   if(report.map_available){
    const button=document.createElement('button');button.className='quiet-button';button.textContent=t("app.view_cleaning_map.5e2190");body.append(button);
    button.addEventListener('click',async()=>{button.disabled=true;try{
@@ -473,13 +479,21 @@ async function loadCleaningReports() {
     ctx.strokeStyle='#087f71';ctx.lineWidth=1.5;ctx.beginPath();(map.path||[]).forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();body.append(canvas);button.remove();
    }catch(error){button.disabled=false;showError(error);}});
   }
- }
+ return row;
+}
+async function loadCleaningReports() {
+ const host=$('cleaning-reports');if(!host)return;
+ const data=await api('/api/sessions'),signature=JSON.stringify([data,app.status?.area_unit]);if(host.dataset.catalog===signature)return;host.dataset.catalog=signature;
+ if(!data.available){host.replaceChildren();return;}
+ if(!data.items.length){host.replaceChildren();if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.records_are_present_but_none_can_be_asso.9e670b");host.append(note);}return;}
+ const title=document.createElement('h2');title.textContent=t("app.cleaning_reports.b88c26");
+ renderActivityHistory(host,[...data.items].sort((a,b)=>String(b.started).localeCompare(String(a.started))),cleaningReportElement,title);
  if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.some_records_could_not_be_associated_rel.54a21a");host.append(note);}
 }
 async function loadEvents() {
  if(manualHolding)return;
- const data=await api('/api/events');if(manualHolding)return;app.events=data.items;$('recent-events').replaceChildren(...data.items.slice(0,2).map(e=>eventElement(e,true)));
- $('activity-list').replaceChildren(...data.items.map(e=>eventElement(e)));app.lastEvents=Date.now();if(app.page==='activity')await loadCleaningReports();
+ const data=await api('/api/events');if(manualHolding)return;app.events=[...data.items].sort((a,b)=>b.timestamp-a.timestamp);$('recent-events').replaceChildren(...app.events.slice(0,2).map(e=>eventElement(e,true)));
+ const host=$('activity-list'),signature=JSON.stringify(app.events);if(host.dataset.catalog!==signature){renderActivityHistory(host,app.events,eventElement);host.dataset.catalog=signature;}app.lastEvents=Date.now();if(app.page==='activity')await loadCleaningReports();
 }
 function daySummary(days) {
  if(days.length===7)return t("app.every_day.8f1b75");if([1,2,3,4,5].every(d=>days.includes(d))&&days.length===5)return t("app.monday_to_friday.839609");
