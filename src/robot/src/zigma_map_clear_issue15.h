@@ -92,7 +92,7 @@ static int issue15_clear_all(const char *pid, const char *json, bool dry) {
             error = "Map library unavailable; nothing sent";
             goto done;
         }
-        if (!restore_backup_all(lib, r, &error))
+        if (!restore_backup_all(lib, r, false, &error))
             goto done;
     }
     after = issue15_inventory(string(r, "source_dir"));

@@ -419,6 +419,8 @@
   "app.no_new_backup_saved.cd93b7": "Keine neue Sicherung gespeichert.",
   "app.verify_copy.867ebb": "KOPIE PRÜFEN",
   "app.trash.79bcf8": "PAPIERKORB",
+  "app.restoration_backup": "AUTO-WIEDERHERSTELLUNGSBACKUP",
+  "app.restoration_backup_retention": "Automatische Wiederherstellungsbackups können nach Prüfung neuerer Kopien entfernt werden. Für die dauerhafte Aufbewahrung eine manuelle Masterkopie speichern.",
   "app.before_clear.88c40c": "VOR LÖSCHUNG",
   "app.deletion_backup.a9fab8": "LÖSCH-SICHERUNG",
   "app.master_copy.7aed34": "MASTER-KOPIE",

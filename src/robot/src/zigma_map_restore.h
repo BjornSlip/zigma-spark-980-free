@@ -293,7 +293,7 @@ static int restore_probe(const char *pid, const char *json) {
 
 /* Legacy import removes the complete native map catalog, not just one slot.
  * Back up every valid MAP_<slot>; any unreadable entry aborts before dispatch. */
-static bool restore_backup_all(int lib, cJSON *request, const char **error) {
+static bool restore_backup_all(int lib, cJSON *request, bool restoring, const char **error) {
     int source = open(string(request, "source_dir"), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
     DIR *dir = source >= 0 ? fdopendir(source) : NULL;
     if (!dir) {
@@ -326,15 +326,25 @@ static bool restore_backup_all(int lib, cJSON *request, const char **error) {
         cJSON_AddStringToObject(backup, "revision", old.revision);
         cJSON_AddStringToObject(backup, "name",
                                 *string(request, "backup_name") ? string(request, "backup_name")
-                                                                : "Before master restore");
-        cJSON_AddStringToObject(backup, "kind", "reset_backup");
+                                                                : restoring ? "Before master restore"
+                                                                            : "Before clear all");
+        cJSON_AddStringToObject(backup, "kind", restoring ? "restoration_backup" : "reset_backup");
         cJSON_AddStringToObject(backup, "source_dir", string(request, "source_dir"));
+        bool ok;
+        if (restoring)
+            ok = save_restoration_backup(lib, backup, &old, string(request, "uid"), error);
+        else {
+            cJSON *saved = save_copy(lib, backup, error);
+            ok = saved != NULL;
+            cJSON_Delete(saved);
+        }
         free(old.data);
-        cJSON *saved = save_copy(lib, backup, error);
-        cJSON_Delete(saved);
         cJSON_Delete(backup);
-        if (*error)
+        if (!ok) {
+            if (!*error)
+                *error = "Saved copy verification failed";
             break;
+        }
     }
     closedir(dir);
     return !*error;
@@ -420,7 +430,7 @@ static int native_restore_command(const char *pid, const char *json, bool dry) {
                 goto done;
             }
         if (legacy) {
-            if (!restore_backup_all(lib, r, &error))
+            if (!restore_backup_all(lib, r, true, &error))
                 goto done;
         } else {
             int source = open(string(r, "source_dir"), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
@@ -452,11 +462,12 @@ static int native_restore_command(const char *pid, const char *json, bool dry) {
                     backup, "uid", string(r, i == 0 ? "active_backup_uid" : "target_backup_uid"));
                 cJSON_AddStringToObject(backup, "name", "Before master restore");
                 cJSON_AddStringToObject(backup, "source_dir", string(r, "source_dir"));
-                cJSON_AddStringToObject(backup, "kind", "reset_backup");
+                cJSON_AddStringToObject(backup, "kind", "restoration_backup");
+                bool ok = save_restoration_backup(lib, backup, &old, string(r, "uid"), &error);
                 free(old.data);
-                cJSON *saved = save_copy(lib, backup, &error);
-                cJSON_Delete(saved);
                 cJSON_Delete(backup);
+                if (!ok && !error)
+                    error = "Saved copy verification failed";
             }
             close(source);
             if (error)

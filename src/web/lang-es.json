@@ -419,6 +419,8 @@
   "app.no_new_backup_saved.cd93b7": "No se guardó una copia de seguridad nueva.",
   "app.verify_copy.867ebb": "VERIFICAR COPIA",
   "app.trash.79bcf8": "PAPELERA",
+  "app.restoration_backup": "COPIA AUTOMÁTICA DE RESTAURACIÓN",
+  "app.restoration_backup_retention": "Las copias automáticas de restauración pueden eliminarse cuando se verifiquen copias más recientes. Guarda una copia maestra manual para conservarla a largo plazo.",
   "app.before_clear.88c40c": "ANTES DE BORRAR",
   "app.deletion_backup.a9fab8": "COPIA ANTES DE ELIMINAR",
   "app.master_copy.7aed34": "COPIA MAESTRA",

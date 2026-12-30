@@ -249,6 +249,11 @@ static cJSON *save_copy(int lib, cJSON *request, const char **error) {
     const char *uid = string(request, "uid"), *idtext = string(request, "id"),
                *rev = string(request, "revision"), *name = string(request, "name"),
                *source = string(request, "source_dir");
+    const char *requested_kind = string(request, "kind");
+    const char *kind = !strcmp(requested_kind, "deletion_backup") ? "deletion_backup"
+                       : !strcmp(requested_kind, "reset_backup") ? "reset_backup"
+                       : !strcmp(requested_kind, "restoration_backup") ? "restoration_backup"
+                                                                       : "master";
     uint32_t id;
     if (!uid_valid(uid) || !map_id(idtext, &id) || !name_valid(name) || strlen(rev) != 16 ||
         source[0] != '/') {
@@ -258,7 +263,8 @@ static cJSON *save_copy(int lib, cJSON *request, const char **error) {
     cJSON *old = manifest(lib, uid);
     if (old) {
         if (!strcmp(string(old, "id"), idtext) && !strcmp(string(old, "revision"), rev) &&
-            !strcmp(string(old, "name"), name) && !cJSON_IsTrue(item(old, "deleted"))) {
+            !strcmp(string(old, "name"), name) && !strcmp(string(old, "kind"), kind) &&
+            !cJSON_IsTrue(item(old, "deleted"))) {
             char file[48];
             lib_path(file, uid, "map");
             struct map existing;
@@ -368,10 +374,7 @@ static cJSON *save_copy(int lib, cJSON *request, const char **error) {
     }
     cJSON_AddStringToObject(meta, "uid", uid);
     cJSON_AddStringToObject(meta, "name", name);
-    cJSON_AddStringToObject(meta, "kind",
-                            !strcmp(string(request, "kind"), "deletion_backup") ? "deletion_backup"
-                            : !strcmp(string(request, "kind"), "reset_backup")  ? "reset_backup"
-                                                                                : "master");
+    cJSON_AddStringToObject(meta, "kind", kind);
     cJSON_AddNumberToObject(meta, "created_at", time(NULL));
     cJSON_AddBoolToObject(meta, "deleted", false);
     ok = write_manifest(lib, uid, meta);
@@ -381,6 +384,201 @@ static cJSON *save_copy(int lib, cJSON *request, const char **error) {
         return NULL;
     }
     return manifest(lib, uid);
+}
+
+/* Only explicit, live restoration backups qualify. Older reset_backup entries
+ * are ambiguous; never infer origin from a name, timestamp or matching bytes.
+ * Call under the same exclusive library lock as save_copy/native restoration. */
+struct restoration_backup {
+    char uid[33];
+    double created_at;
+    bool identical;
+};
+
+static bool restoration_backup_newer(const struct restoration_backup *a,
+                                     const struct restoration_backup *b) {
+    return a->created_at > b->created_at ||
+           (a->created_at == b->created_at && strcmp(a->uid, b->uid) > 0);
+}
+
+static bool same_map_bytes(const struct map *a, const struct map *b) {
+    return a->size == b->size && !memcmp(a->data, b->data, a->size);
+}
+
+static bool restoration_backup_verified(int lib, cJSON *meta, const struct map *current,
+                                        bool *identical) {
+    uint32_t id;
+    if (!meta || strcmp(string(meta, "kind"), "restoration_backup") ||
+        !cJSON_IsFalse(item(meta, "deleted")) ||
+        !map_id(string(meta, "id"), &id) || id != current->id ||
+        !cJSON_IsNumber(item(meta, "created_at")) ||
+        !isfinite(item(meta, "created_at")->valuedouble))
+        return false;
+    char file[48];
+    lib_path(file, string(meta, "uid"), "map");
+    struct map copy;
+    if (!read_named_map(lib, file, id, &copy))
+        return false;
+    bool verified = !strcmp(copy.revision, string(meta, "revision"));
+    *identical = verified && same_map_bytes(&copy, current);
+    free(copy.data);
+    return verified;
+}
+
+static bool restoration_backups(int lib, const struct map *current,
+                                struct restoration_backup copies[MAX_MAPS], size_t *count) {
+    *count = 0;
+    int fd = openat(lib, ".", O_RDONLY | O_DIRECTORY);
+    DIR *dir = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!dir) {
+        if (fd >= 0)
+            close(fd);
+        return false;
+    }
+    bool ok = true;
+    unsigned seen = 0;
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(dir);
+        if (!entry) {
+            ok = errno == 0;
+            break;
+        }
+        if (strlen(entry->d_name) != 37 || strcmp(entry->d_name + 32, ".json"))
+            continue;
+        char uid[33];
+        memcpy(uid, entry->d_name, 32);
+        uid[32] = 0;
+        if (!uid_valid(uid))
+            continue;
+        if (++seen > MAX_MAPS) {
+            ok = false;
+            break;
+        }
+        cJSON *meta = manifest(lib, uid);
+        bool identical = false;
+        if (restoration_backup_verified(lib, meta, current, &identical)) {
+            struct restoration_backup *copy = &copies[(*count)++];
+            memcpy(copy->uid, uid, sizeof copy->uid);
+            copy->created_at = item(meta, "created_at")->valuedouble;
+            copy->identical = identical;
+        }
+        cJSON_Delete(meta);
+    }
+    closedir(dir);
+    return ok;
+}
+
+/* Reuse byte-identical verified restoration backups, not only matching hashes.
+ * Keep the current bytes plus one newest distinct backup for the native slot.
+ * If the user restores an automatic backup, keep its UID too (the native
+ * completion/cleanup workflow still reads that source). Never prune before
+ * the replacement is published, re-read and verified. */
+static bool save_restoration_backup(int lib, cJSON *request, const struct map *current,
+                                    const char *protected_uid, const char **error) {
+    uint32_t id;
+    if (strcmp(string(request, "kind"), "restoration_backup") ||
+        !map_id(string(request, "id"), &id) || id != current->id ||
+        strcmp(string(request, "revision"), current->revision) ||
+        string(request, "source_dir")[0] != '/' ||
+        !uid_valid(string(request, "uid")) || !name_valid(string(request, "name"))) {
+        *error = "Invalid master-copy request";
+        return false;
+    }
+    int source = open(string(request, "source_dir"), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    struct stat src_stat, lib_stat;
+    if (source < 0 || fstat(source, &src_stat) || fstat(lib, &lib_stat) ||
+        (src_stat.st_dev == lib_stat.st_dev && src_stat.st_ino == lib_stat.st_ino)) {
+        if (source >= 0)
+            close(source);
+        *error = "Library must be separate from robot maps";
+        return false;
+    }
+    close(source);
+    struct restoration_backup copies[MAX_MAPS];
+    size_t count;
+    if (!restoration_backups(lib, current, copies, &count)) {
+        *error = "Master library could not be read";
+        return false;
+    }
+    int matching = -1, other = -1, protected = -1;
+    for (size_t i = 0; i < count; i++) {
+        if (!strcmp(copies[i].uid, protected_uid))
+            protected = (int)i;
+        if (copies[i].identical &&
+            (matching < 0 || restoration_backup_newer(&copies[i], &copies[matching])))
+            matching = (int)i;
+        if (!copies[i].identical &&
+            (other < 0 || restoration_backup_newer(&copies[i], &copies[other])))
+            other = (int)i;
+    }
+    if (protected >= 0 && copies[protected].identical)
+        matching = protected;
+    else if (protected >= 0)
+        other = protected;
+
+    if (matching < 0) {
+        /* Never adopt an orphan or overwrite a copy of unknown origin. */
+        const char *uid = string(request, "uid");
+        char file[48];
+        struct stat st;
+        if (!uid_valid(uid)) {
+            *error = "Invalid master-copy request";
+            return false;
+        }
+        lib_path(file, uid, "json");
+        if (fstatat(lib, file, &st, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT) {
+            *error = "Copy identifier already exists; refresh the library";
+            return false;
+        }
+        lib_path(file, uid, "map");
+        if (fstatat(lib, file, &st, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT) {
+            *error = "A partial copy already exists; refresh before retrying";
+            return false;
+        }
+        cJSON *saved = save_copy(lib, request, error);
+        bool identical = false;
+        bool verified = saved && restoration_backup_verified(lib, saved, current, &identical) &&
+                        identical;
+        cJSON_Delete(saved);
+        if (!verified) {
+            if (!*error)
+                *error = "Saved copy verification failed";
+            return false;
+        }
+    }
+
+    /* Preserve prior copies if the source changed while we scanned/saved. */
+    source = open(string(request, "source_dir"), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    struct map check;
+    bool unchanged = source >= 0 && read_map(source, current->id, &check);
+    if (source >= 0)
+        close(source);
+    if (unchanged) {
+        unchanged = same_map_bytes(&check, current);
+        free(check.data);
+    }
+    if (!unchanged) {
+        *error = "The robot map changed; refresh before saving";
+        return false;
+    }
+    /* Ensure the replacement's directory entry is durable before unlinking. */
+    if (fsync(lib)) {
+        *error = "Copy was written but publication is uncertain; refresh the library";
+        return false;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if ((int)i == matching || (int)i == other)
+            continue;
+        char raw[48], meta[48];
+        lib_path(raw, copies[i].uid, "map");
+        lib_path(meta, copies[i].uid, "json");
+        if (unlinkat(lib, raw, 0) || unlinkat(lib, meta, 0) || fsync(lib)) {
+            *error = "Deletion was not fully confirmed; refresh the library";
+            return false;
+        }
+    }
+    return true;
 }
 
 static int library_command(const char *folder, const char *op, const char *json) {

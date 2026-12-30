@@ -419,6 +419,8 @@
   "app.no_new_backup_saved.cd93b7": "No new backup saved.",
   "app.verify_copy.867ebb": "VERIFY COPY",
   "app.trash.79bcf8": "TRASH",
+  "app.restoration_backup": "AUTO RESTORE BACKUP",
+  "app.restoration_backup_retention": "Automatic restoration backups can be removed when newer copies are verified. Save a manual master copy for long-term storage.",
   "app.before_clear.88c40c": "BEFORE CLEAR",
   "app.deletion_backup.a9fab8": "DELETION BACKUP",
   "app.master_copy.7aed34": "MASTER COPY",
