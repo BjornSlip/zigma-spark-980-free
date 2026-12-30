@@ -965,5 +965,14 @@
   "html.metric_label_uptime": "Activo",
   "app.system_uptime_compact": "{0}d {1}h",
   "app.system_cpu_waiting": "Esperando una muestra de uso de CPU.",
-  "app.system_cpu_usage_hint": "Tiempo de CPU sin reposo ni espera de E/S. Muestra: {0} s."
+  "app.system_cpu_usage_hint": "Tiempo de CPU sin reposo ni espera de E/S. Muestra: {0} s.",
+  "html.reboot_warning": "Reiniciar interrumpe la limpieza y desconecta la web. A veces la MCU se desincroniza: el robot vuelve a conectarse, pero no puede moverse hasta que alguien lo apaga y enciende físicamente. Es arriesgado reiniciarlo sin estar delante del robot.",
+  "app.reboot_confirm": "¿Reiniciar el robot ahora? Se interrumpirá la limpieza y se desconectará la web. A veces la MCU se desincroniza: el robot vuelve a conectarse, pero no puede moverse hasta que alguien lo apaga y enciende físicamente. ¿Continuar aunque no estés delante del robot?",
+  "app.reboot_requesting": "Solicitando reinicio…",
+  "app.reboot_requested": "Reinicio solicitado. La web se desconectará. Espera a que el robot vuelva a arrancar antes de recargar esta página.",
+  "app.reboot_uncertain": "No se ha confirmado el reinicio. La orden podría haberse enviado ya; comprueba el robot antes de volver a intentarlo.",
+  "app.event_web_reboot_dispatch_recorded": "Registrada la solicitud de reinicio desde la web",
+  "app.reboot_pending": "Ya se ha solicitado un reinicio.",
+  "app.reboot_busy": "Espera a que termine la operación en curso antes de reiniciar.",
+  "app.reboot_failed": "No se ha podido aceptar la solicitud de reinicio."
 }

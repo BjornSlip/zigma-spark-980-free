@@ -157,7 +157,8 @@ async function api(url, options={}) {
   if(app.key) headers.Authorization=`Bearer ${app.key}`;
   if(url==='/api/map'&&app.mapTag)headers['If-None-Match']=app.mapTag;
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),options.timeoutMs||6500);
-  let response;try { response=await fetch(url,{...options,headers,signal:controller.signal}); } finally { clearTimeout(timer); }
+  try {
+  const response=await fetch(url,{...options,headers,signal:controller.signal});
   if(response.status===304&&url==='/api/map'&&app.map)return app.map;
   const value=await response.json();
   if(response.ok&&url==='/api/map')app.mapTag=response.headers.get('ETag');
@@ -167,6 +168,7 @@ async function api(url, options={}) {
    const error=new Error(message);error.code=code;error.status=response.status;throw error;
   }
   return value;
+  } finally { clearTimeout(timer); }
 }
 function changePage(page) {
  if(page!=='control')manualPad.release();
@@ -372,18 +374,58 @@ async function sendCommand(action,extra={}) {
 }
 async function refresh() {
  if(manualHolding||app.apiBusy)return;app.apiBusy=true;
- try { const previousDisplay=displayedMap();const previous=app.map;const previousPose=app.status?.navigation_pose;const status=await api('/api/status');if(manualHolding)return;let map=app.map;const readMap=arguments[0]?.map!==false||!map;if(readMap&&app.page==='control'&&(app.mapView!=='laser'||laserView.overlay)){app.lastMapAttemptAt=Date.now();try{map=await api('/api/map');app.lastMapAt=Date.now();app.mapFailures=0;}catch(error){if(error.status===401)throw error;if(error.code!=='map_refresh_pending')app.mapFailures=Math.min(2,(app.mapFailures||0)+1);}}if(manualHolding)return;app.status=status;app.map=map;app.connected=true;if(app.mapView==='detailed'&&readMap)await loadDetailedMap();const nextDisplay=displayedMap();if(previousDisplay.geometry!==nextDisplay.geometry||JSON.stringify(mapContext(previousDisplay.map))!==JSON.stringify(mapContext(nextDisplay.map)))app.view={zoom:1,panX:0,panY:0};if(nextDisplay.geometry&&!editableMapFrame()&&app.tool!=='pan')setTool('pan');
+ const key=app.key;
+ try {
+  const previousDisplay=displayedMap(),previous=app.map,previousPose=app.status?.navigation_pose;
+  const status=await api('/api/status');if(manualHolding||key!==app.key)return;
+  app.status=status;app.connected=true;
+  $('connection-error').classList.add('hidden');renderStatus();renderLiveMap(previous,previousPose,previousDisplay);
+  // Map work has its own single-flight task; it must not hold up status polling.
+  const readMap=arguments[0]?.map!==false||!app.map;
+  if(!app.mapBusy&&(readMap||(app.page==='control'&&(app.tool==='rooms'||roomsWaiting()))))app.mapTask=refreshMap(readMap);
+  return true;
+ } catch(error) {if(key!==app.key)return;statusUnavailable(error);return false;}
+ finally {app.apiBusy=false;}
+}
+function renderLiveMap(previous,previousPose,previousDisplay){
+  const map=app.map,nextDisplay=displayedMap();
+  if(previousDisplay.geometry!==nextDisplay.geometry||JSON.stringify(mapContext(previousDisplay.map))!==JSON.stringify(mapContext(nextDisplay.map)))app.view={zoom:1,panX:0,panY:0};
+  if(nextDisplay.geometry&&!editableMapFrame()&&app.tool!=='pan')setTool('pan');
   if((app.selection||app.areaQueue.length)&&JSON.stringify(app.selectionContext)!==JSON.stringify(mapContext(map))){app.selection=null;app.areaQueue=[];app.drag=null;app.selectionContext=null;renderSelection();toast(t("app.the_map_changed_draw_the_area_again.bfdf2e"));}
   updateZoneFeedback();
   if(app.tool==='rooms'&&!roomsReady())setTool('pan');
-  if(app.page==='control'&&(app.tool==='rooms'||roomsWaiting()))await loadRooms().catch(()=>{});
   if(app.tool==='zone'&&app.selection&&app.zoneBase&&zoneSignature(app.zoneBase)!==zoneSignature(map?.zones||[])){setTool('pan');toast(t("app.zones_changed_on_the_robot_select_again.f84f83"));}
-  $('connection-error').classList.add('hidden');renderStatus();renderSelection();renderZones();renderRooms();if(map!==previous||app.tool==='rooms'||displayedMap().geometry||app.mapView==='geometry'){drawMap();renderZones();}else if(map?.position_estimate||status.navigation_pose||previousPose){drawMap();}return true;
- } catch(error) { app.connected=false;manualPad.release();$('connection-label').textContent=t("app.disconnected.668bef");$('connection-error').textContent=t("app.no_recent_agent_data_commands_are_not_re.881e49");$('connection-error').classList.remove('hidden');
+  renderSelection();renderZones();renderRooms();if(map!==previous||app.tool==='rooms'||nextDisplay.geometry||app.mapView==='geometry'){drawMap();renderZones();}else if(map?.position_estimate||app.status?.navigation_pose||previousPose){drawMap();}
+}
+function mapStatusContext(){return JSON.stringify([Boolean(app.status?.map_reset_pending),app.status?.map_restore?.operation_uid,app.status?.map_restore?.at,app.status?.map_geometry?.map_id]);}
+async function refreshMap(readMap=true){
+ if(app.mapBusy||manualHolding||app.busy||!app.connected||app.page!=='control')return;
+ if(app.mapView==='laser'&&!laserView.overlay)return;
+ app.mapBusy=true;
+ const key=app.key,context=mapStatusContext(),previous=app.map,previousPose=app.status?.navigation_pose,previousDisplay=displayedMap();
+ const current=()=>key===app.key&&app.connected&&!manualHolding&&!app.busy&&app.page==='control'&&context===mapStatusContext();
+ try{
+  if(readMap){
+   app.lastMapAttemptAt=Date.now();
+   const map=await api('/api/map',{timeoutMs:20000});
+   if(!current()||app.map!==previous){app.mapTag=null;return;}
+   app.map=map;app.lastMapAt=Date.now();app.mapFailures=0;
+   if(app.mapView==='detailed')await loadDetailedMap();
+  }
+  if(!current())return;
+  if(app.tool==='rooms'||roomsWaiting())await loadRooms().catch(()=>{});
+  if(current()){renderStatus();renderLiveMap(previous,previousPose,previousDisplay);}
+ }catch(error){
+  if(key!==app.key)return;
+  if(error.status===401)statusUnavailable(error);
+  else if(error.code!=='map_refresh_pending')app.mapFailures=Math.min(2,(app.mapFailures||0)+1);
+ }finally{app.mapBusy=false;}
+}
+function statusUnavailable(error){
+  app.connected=false;manualPad.release();$('connection-label').textContent=t("app.disconnected.668bef");$('connection-error').textContent=t("app.no_recent_agent_data_commands_are_not_re.881e49");$('connection-error').classList.remove('hidden');
   if(app.status) {app.status.fresh=false;renderStatus();$('connection-label').textContent=t("app.disconnected.7230a2");}
   ['primary-command','pause-command','dock-command','apply-selection'].forEach(id=>$(id).disabled=true);
-  if(error.name!=='AbortError' && !error.message.includes('clave')) console.info('Agent unavailable');return false;
- } finally {app.apiBusy=false;}
+  if(error.name!=='AbortError' && !error.message.includes('clave')) console.info('Agent unavailable');
 }
 function systemText(value){const text=String(value??'');const key=zigmaI18n.sources[text]||Object.keys(zigmaI18n.english).find(k=>zigmaI18n.english[k]===text);return key?t(key):text;}
 function scheduleResultLabel(code){const key='app.schedule_result_'+code;return Object.hasOwn(zigmaI18n.english,key)?t(key):tf('app.schedule_result_unknown',code);}
@@ -1225,6 +1267,22 @@ async function loadSoftware(){
 
 // Authenticated download: access key is never placed in a URL.
 let norController=null,norUrls=[];
+async function rebootRobot(){
+ const button=$('robot-reboot'),result=$('robot-reboot-result');
+ if(button.disabled||!window.confirm(t('app.reboot_confirm')))return;
+ button.disabled=true;result.textContent=t('app.reboot_requesting');
+ try{
+  const reply=await api('/api/system/reboot',{method:'POST',body:JSON.stringify({confirm_action:true})});
+  result.textContent=reply.result==='simulated'?t('app.done_simulated_action.a2aecf'):t('app.reboot_requested');
+ }catch(error){
+  const reason=error.code==='reboot_already_pending'?t('app.reboot_pending'):
+   ['reboot_operation_pending','update_busy'].includes(error.code)?t('app.reboot_busy'):
+   error.code?.startsWith('reboot_')?t('app.reboot_failed'):error.message;
+  result.textContent=reason+' '+t('app.reboot_uncertain');
+  // An HTTP failure can happen after dispatch. Never retry a reboot automatically.
+ }
+}
+$('robot-reboot').addEventListener('click',rebootRobot);
 $('nor-cancel').addEventListener('click',()=>norController?.abort());
 $('nor-start').addEventListener('click',async()=>{
   norUrls.forEach(url=>URL.revokeObjectURL(url));norUrls=[];$('nor-files').replaceChildren();

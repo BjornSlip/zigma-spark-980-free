@@ -217,6 +217,12 @@ reboot - Restart the robot</textarea></label><button type="button" id="telegram-
           </div>
           <p id="nor-status" role="status"></p><div id="nor-files"></div>
         </section>
+        <section class="experimental-backup" aria-labelledby="robot-reboot-heading">
+          <h3 id="robot-reboot-heading" data-i18n="html.reboot_robot.b16db4">Reboot robot</h3>
+          <p class="settings-hint" data-i18n="html.reboot_warning">Rebooting interrupts cleaning and disconnects the web. Sometimes the MCU becomes desynchronized: the robot reconnects but cannot move until someone physically switches it off and on. Rebooting without being beside the robot is risky.</p>
+          <button type="button" class="quiet-button" id="robot-reboot" data-i18n="html.reboot_robot.b16db4">Reboot robot</button>
+          <p id="robot-reboot-result" role="status" aria-live="polite"></p>
+        </section>
         </section>
         <section class="settings-card update-settings" aria-labelledby="update-settings-heading">
           <h2 id="update-settings-heading" data-i18n="html.update_settings_heading">Zigma Firmware Upgrade</h2>

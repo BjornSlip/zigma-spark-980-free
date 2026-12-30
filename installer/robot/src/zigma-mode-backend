@@ -1,7 +1,7 @@
 #!/bin/sh
 # BEGIN ZIGMA VERSION
 if [ "$#" -eq 1 ];then
- case "$1" in -v|--version) printf '%s\n' 'zigma-mode-backend V1.6 (packaged 2026-12-29T00:00:00+01:00)';exit 0;;esac
+ case "$1" in -v|--version) printf '%s\n' 'zigma-mode-backend V1.7 (packaged 2026-12-29T00:00:00+01:00)';exit 0;;esac
 fi
 # END ZIGMA VERSION
 # Robot operations for the selector coordinator. No reboot or motion commands.
@@ -169,7 +169,7 @@ start_trial_observer() {
  [ -x "$base/zigma-observe-arm" ]
  stop_identity "$runtime/observer.original.identity" /root/zigma-free/zigma-observe-arm
  app=$(pidof wifi_app_server_grit);nav=$(pidof demo_rplidar)
- nohup nice -n 10 "$base/zigma-observe-arm" /tmp/zigma-free/observation /tmp/app_server.log --app-server-pid "$app" --nav-pid "$nav" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$runtime/observer.log" 2>&1 </dev/null 8>&- &
+ nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/zigma-observe-arm" /tmp/zigma-free/observation /tmp/app_server.log --app-server-pid "$app" --nav-pid "$nav" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$runtime/observer.log" 2>&1 </dev/null 8>&- &
  p=$!
  printf '%s %s\n' "$p" "$(start "$p")" > "$runtime/observer.identity"
  printf '%s\n' "$p" > /tmp/zigma-free/observe.pid
@@ -183,7 +183,7 @@ restore_observer() {
  set --
  while IFS= read -r argument;do set -- "$@" "$argument";done < "$runtime/observer.original.args"
  [ "${1:-}" = /root/zigma-free/zigma-observe-arm ] || return 1
- nohup nice -n 10 "$@" >/tmp/zigma-free/observer.log 2>&1 </dev/null 8>&- &
+ nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$@" >/tmp/zigma-free/observer.log 2>&1 </dev/null 8>&- &
  printf '%s\n' "$!" > /tmp/zigma-free/observe.pid
 }
 native_health() {

@@ -301,5 +301,14 @@
   "Water flow dispatched without starting or resuming cleaning": "app.event_water_flow_dispatched_without_starting_or_resuming_cleaning",
   "Zone update dispatched; waiting for robot map feedback": "app.event_zone_update_dispatched_waiting_for_robot_map_feedback",
   "Cron is not connected on this instance": "app.event_cron_is_not_connected_on_this_instance",
-  "Cron is unavailable or not running with the configured directory": "app.event_cron_is_unavailable_or_not_running_with_the_configured_directory"
+  "Cron is unavailable or not running with the configured directory": "app.event_cron_is_unavailable_or_not_running_with_the_configured_directory",
+  "Requesting reboot…": "app.reboot_requesting",
+  "Reboot requested. The web will disconnect. Wait for the robot to restart before reloading this page.": "app.reboot_requested",
+  "Reboot was not confirmed. The command may already have been sent; check the robot before trying again.": "app.reboot_uncertain",
+  "Web reboot dispatch recorded": "app.event_web_reboot_dispatch_recorded",
+  "Rebooting interrupts cleaning and disconnects the web. Sometimes the MCU becomes desynchronized: the robot reconnects but cannot move until someone physically switches it off and on. Rebooting without being beside the robot is risky.": "html.reboot_warning",
+  "Reboot the robot now? Cleaning will stop and the web will disconnect. Sometimes the MCU becomes desynchronized: the robot reconnects but cannot move until someone physically switches it off and on. Continue even if you are not beside the robot?": "app.reboot_confirm",
+  "A reboot has already been requested.": "app.reboot_pending",
+  "Wait for the current operation to finish before rebooting.": "app.reboot_busy",
+  "The reboot request could not be accepted.": "app.reboot_failed"
 }

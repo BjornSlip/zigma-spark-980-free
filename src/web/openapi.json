@@ -3501,6 +3501,59 @@
           }
         }
       }
+    },
+    "/api/system/reboot": {
+      "post": {
+        "tags": [
+          "Settings and access"
+        ],
+        "summary": "Reboot both robot controllers",
+        "description": "Dispatches zigmactl reboot after a short delay so the HTTP acknowledgement can leave. Interrupts cleaning and disconnects the web; physical intervention may be required if the robot fails to return. Requires explicit confirmation. No automatic retry. Demo mode only simulates the request. Rejected during an installation, NOR read or pending map reset. Duplicate real requests are rejected for at least 60 seconds. Acceptance records dispatch intent, not successful reboot.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm_action"
+                ],
+                "properties": {
+                  "confirm_action": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "confirm_action": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Reboot dispatch recorded, or simulated in demo mode"
+          },
+          "400": {
+            "description": "Explicit confirmation required"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "409": {
+            "description": "Another operation or reboot is pending"
+          },
+          "500": {
+            "description": "Could not save dispatch intent; no command sent"
+          },
+          "503": {
+            "description": "Control unavailable or dispatch could not be started"
+          }
+        }
+      }
     }
   },
   "components": {

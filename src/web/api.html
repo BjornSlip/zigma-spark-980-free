@@ -838,6 +838,23 @@
 <h4>200 response fields</h4>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>added</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
 </section>
+<section class="operation" id="post-api-system-reboot"><h3><span class="method post">POST</span> <code>/api/system/reboot</code></h3>
+<p class="summary">Reboot both robot controllers</p>
+<p>Dispatches zigmactl reboot after a short delay so the HTTP acknowledgement can leave. Interrupts cleaning and disconnects the web; physical intervention may be required if the robot fails to return. Requires explicit confirmation. No automatic retry. Demo mode only simulates the request. Rejected during an installation, NOR read or pending map reset. Duplicate real requests are rejected for at least 60 seconds. Acceptance records dispatch intent, not successful reboot.</p>
+<h4>JSON request</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>confirm_action</code></td><td>True</td><td>Yes</td><td></td></tr></tbody></table></div>
+<pre><code>{
+  &quot;confirm_action&quot;: true
+}</code></pre>
+<h4>Responses</h4><ul>
+<li><code>202</code> Reboot dispatch recorded, or simulated in demo mode</li>
+<li><code>400</code> Explicit confirmation required</li>
+<li><code>401</code> Authentication required</li>
+<li><code>409</code> Another operation or reboot is pending</li>
+<li><code>500</code> Could not save dispatch intent; no command sent</li>
+<li><code>503</code> Control unavailable or dispatch could not be started</li>
+</ul>
+</section>
 <h2 id="tag-firmware-updates">Firmware updates</h2>
 <section class="operation" id="get-api-update"><h3><span class="method get">GET</span> <code>/api/update</code></h3>
 <p class="summary">Read firmware update availability</p>

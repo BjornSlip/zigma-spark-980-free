@@ -17,15 +17,15 @@ for(const name of ['mapDisplay','detailedDisplay','detailedOverlayGeometry','edi
 }
 vm.runInContext(source.slice(source.indexOf('async function refresh()'),source.indexOf('function eventElement(')),sandbox);
 (async()=>{
- await sandbox.refresh();await sandbox.refresh();
+ await sandbox.refresh();await app.mapTask;await sandbox.refresh();await app.mapTask;
  assert.equal(app.tool,'zone');assert.deepEqual(app.selection,{x:1,y:2,width:3,height:4});assert.equal(toolChanges,0);
  assert.equal(app.view.zoom,2);
  nextMap={...current,map_id:'14'};
- await sandbox.refresh();
+ await sandbox.refresh();await app.mapTask;
  assert.equal(app.tool,'pan');assert.equal(toolChanges,1);
  calls.length=0;await sandbox.refresh({map:false});
  assert.deepEqual(calls,['/api/status']);
- mapBusy=true;const retained=app.map;await sandbox.refresh();
+ mapBusy=true;const retained=app.map;await sandbox.refresh();await app.mapTask;
  assert.equal(app.map,retained);assert.equal(app.connected,true);
  console.log('Detailed map refresh keeps an aligned drawing tool and falls back when the map changes PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});

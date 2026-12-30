@@ -12,6 +12,20 @@ static size_t read_reply(int fd, char *out, size_t cap) {
     return used;
 }
 
+static void await_completed_map(void) {
+    int pair[2];
+    char reply[8192];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    map_response(pair[0], "GET /api/map HTTP/1.1\r\n\r\n");
+    assert(map_worker_pid > 0);
+    close(pair[0]);
+    assert(read_reply(pair[1], reply, sizeof reply) > 0);
+    close(pair[1]);
+    siginfo_t finished = {0};
+    assert(!waitid(P_PID, map_worker_pid, &finished, WEXITED | WNOWAIT));
+    assert(finished.si_code == CLD_EXITED && finished.si_status == 0);
+}
+
 int main(void) {
     char folder[] = "/tmp/http-work-XXXXXX", file[1024], statuspath[1024];
     assert(mkdtemp(folder));
@@ -34,6 +48,12 @@ int main(void) {
     assert(read_reply(pair[1], reply, sizeof reply) > 0);
     close(pair[1]);
     assert(strstr(reply, "HTTP/1.1 200"));
+    /* A delayed parent must collect the completed result, not discard it merely
+     * because its next tick happens after the request deadline. Leave it waitable. */
+    siginfo_t finished = {0};
+    assert(!waitid(P_PID, map_worker_pid, &finished, WEXITED | WNOWAIT));
+    assert(finished.si_code == CLD_EXITED && finished.si_status == 0);
+    map_worker_started -= MAP_WORKER_TIMEOUT_MS + 1000;
     for (int i = 0; i < 1000 && map_worker_pid; i++) {
         map_worker_tick();
         usleep(1000);
@@ -55,6 +75,35 @@ int main(void) {
     assert(read_reply(pair[1], reply, sizeof reply) > 0);
     close(pair[1]);
     assert(strstr(reply, "HTTP/1.1 304"));
+    /* A completed result is still unusable after a map operation or while
+     * manual control/reset is active. Reaping before the deadline must not
+     * bypass these guards or replace the previous valid cache. */
+    assert(atomic_write(file, "{\"available\":true,\"width\":2,\"height\":2,\"map_id\":\"17\","
+                              "\"cells\":[3,2,1,0],\"path\":[]}"));
+    char *retained = map_wire;
+    unsigned revision = map_revision;
+    await_completed_map();
+    cJSON *operation = cJSON_AddObjectToObject(state, "map_reset_pending");
+    setstr(operation, "phase", "new_map_observed");
+    setnum(operation, "at", 123);
+    map_worker_started -= MAP_WORKER_TIMEOUT_MS + 1000;
+    map_worker_tick();
+    assert(!map_worker_pid && map_wire == retained && map_revision == revision);
+    cJSON_DeleteItemFromObjectCaseSensitive(state, "map_reset_pending");
+
+    await_completed_map();
+    operation = cJSON_AddObjectToObject(state, "map_reset_pending");
+    setstr(operation, "phase", "requested");
+    setnum(operation, "at", 456);
+    map_worker_tick();
+    assert(!map_worker_pid && map_wire == retained && map_revision == revision);
+    cJSON_DeleteItemFromObjectCaseSensitive(state, "map_reset_pending");
+
+    await_completed_map();
+    mw_pid = 123;
+    map_worker_tick();
+    assert(!map_worker_pid && map_wire == retained && map_revision == revision);
+    mw_pid = 0;
     /* A blocked producer cannot block the parent or spawn more workers. */
     assert(!unlink(file));
     assert(!mkfifo(file, 0600));
@@ -69,7 +118,22 @@ int main(void) {
     assert(read_reply(second[1], reply, sizeof reply) > 0);
     close(second[1]);
     assert(strstr(reply, "map_refresh_pending"));
-    map_worker_started -= 16000;
+    /* A child terminated by its own wall-time alarm is still discarded and
+     * logged, even when it is already waitable on the parent's next tick. */
+    assert(!kill(map_worker_pid, SIGALRM));
+    memset(&finished, 0, sizeof finished);
+    assert(!waitid(P_PID, map_worker_pid, &finished, WEXITED | WNOWAIT));
+    assert(finished.si_code == CLD_KILLED && finished.si_status == SIGALRM);
+    map_worker_started -= MAP_WORKER_TIMEOUT_MS + 1000;
+    map_worker_tick();
+    assert(!map_worker_pid && map_wire == retained);
+    close(pair[1]);
+
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    map_response(pair[0], request);
+    assert(map_worker_pid > 0);
+    close(pair[0]);
+    map_worker_started -= MAP_WORKER_TIMEOUT_MS + 1000;
     map_worker_tick();
     assert(!map_worker_pid);
     close(pair[1]);
@@ -94,7 +158,7 @@ int main(void) {
     assert(!rmdir(folder));
     cJSON_Delete(state);
     state = NULL;
-    puts("PASS: bounded map worker/cache/ETag, concurrency, timeout cleanup and rotated "
-         "slow-request history");
+    puts("PASS: bounded map worker/cache/ETag, completed-result collection after deadline, "
+         "reset/manual/epoch guards, concurrency, timeout cleanup and rotated slow-request history");
     return 0;
 }

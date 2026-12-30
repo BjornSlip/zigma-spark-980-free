@@ -45,6 +45,10 @@ increase the delay up to 15 seconds; healthy responses restore the normal cadenc
 Actions still request an immediate refresh. Map failures preserve the last displayed
 map and do not mark a successfully read robot status disconnected; authentication
 errors remain errors. Commands retain their existing current-state/frame checks.
+Status is rendered as soon as it arrives, independently of the single in-flight map
+or detailed-preview request. Live `/api/map` requests allow 20 seconds, including body download,
+against the worker's 15-second limit; status retains its 6.5-second request deadline.
+Results from an earlier access key, map operation or changed map ID are ignored.
 
 The observer caches the validated lossless grid's JSON representation instead of
 allocating a JSON node per cell for each path update. It still processes the complete
@@ -55,6 +59,9 @@ serialized response/ETag cache. The temporary spool is unlinked, so hard restart
 cannot leave map cache files accumulating in RAM. Map reset/manual control cancels
 the worker; parent death kills it. Unavailable worker capacity returns a transient
 map response rather than queueing unbounded work.
+The parent collects a completed valid result before checking the request deadline,
+so a delayed parent tick does not discard an already finished map. Map reset/manual
+control and changed-operation guards still take precedence over adopting that result.
 
 Requests taking at least 500 ms are recorded in RAM beside the observer status:
 `/tmp/zigma-free/observation/http-slow.log` and `.1`, limited to 16 KiB each.

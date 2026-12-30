@@ -200,6 +200,13 @@ test-manual-web:
 	build/tests/test-manual-web
 	node ../../installer/tests/test_manual_web.js
 
+.PHONY: test-web-reboot
+test-web-reboot:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_web_reboot.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-web-reboot
+	build/tests/test-web-reboot
+	node ../../installer/tests/test_web_reboot.js
+
 .PHONY: test-web-dock
 test-web-dock:
 	mkdir -p build/tests
