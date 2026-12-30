@@ -974,5 +974,6 @@
   "app.event_web_reboot_dispatch_recorded": "Zarejestrowano żądanie ponownego uruchomienia z interfejsu WWW",
   "app.reboot_pending": "Ponowne uruchomienie zostało już zażądane.",
   "app.reboot_busy": "Przed ponownym uruchomieniem poczekaj na zakończenie bieżącej operacji.",
-  "app.reboot_failed": "Nie udało się przyjąć żądania ponownego uruchomienia."
+  "app.reboot_failed": "Nie udało się przyjąć żądania ponownego uruchomienia.",
+  "html.community_wear_description": "Aplikacja na Wear OS do sterowania robotem z zegarka, autor:"
 }

@@ -974,5 +974,6 @@
   "app.event_web_reboot_dispatch_recorded": "Neustartanforderung über die Weboberfläche protokolliert",
   "app.reboot_pending": "Ein Neustart wurde bereits angefordert.",
   "app.reboot_busy": "Warten Sie vor dem Neustart, bis der laufende Vorgang abgeschlossen ist.",
-  "app.reboot_failed": "Die Neustartanforderung konnte nicht angenommen werden."
+  "app.reboot_failed": "Die Neustartanforderung konnte nicht angenommen werden.",
+  "html.community_wear_description": "Wear-OS-App zur Steuerung deines Roboters über deine Smartwatch, von"
 }
