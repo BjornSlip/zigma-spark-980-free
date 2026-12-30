@@ -439,3 +439,9 @@ test-room-power-api:
 	mkdir -p build/tests
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_room_power_api.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-room-power-api
 	build/tests/test-room-power-api
+
+.PHONY: test-schedule-rooms
+test-schedule-rooms:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_schedule_rooms.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-schedule-rooms
+	build/tests/test-schedule-rooms

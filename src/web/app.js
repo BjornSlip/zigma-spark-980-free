@@ -165,7 +165,7 @@ async function api(url, options={}) {
   if(!response.ok) {
    if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal();
    const code=value.error||'',message=code.startsWith('update_')&&typeof updateUploadMessage==='function'?updateUploadMessage(code):code||t("app.the_request_could_not_be_completed.2b13bd");
-   const error=new Error(message);error.code=code;error.status=response.status;throw error;
+   const error=new Error(systemText(message));error.code=code;error.status=response.status;throw error;
   }
   return value;
   } finally { clearTimeout(timer); }
@@ -485,8 +485,10 @@ function daySummary(days) {
  if(days.length===7)return t("app.every_day.8f1b75");if([1,2,3,4,5].every(d=>days.includes(d))&&days.length===5)return t("app.monday_to_friday.839609");
  return [1,2,3,4,5,6,0].filter(d=>days.includes(d)).map(d=>dayNames[d]).join(' · ');
 }
-async function loadSchedules() { const data=await api('/api/schedules');app.schedules=data.items;app.scheduleSongs=data.songs||[];renderSchedules(data); }
-function scheduleActionLabel(job){return job.action==='random_song'?t("app.random_song.e0bf4b"):job.action==='play_song'?tf("app.play_song.b056a5", job.song):job.action==='custom_command'?tf("app.custom_command.736dfd", job.command):job.action==='dock'?t("app.return_to_dock.66ed40"):job.action==='reboot'?t("app.reboot_robot.4213d2"):job.action==='restore_master'?tf("app.restore_master.3facea", job.master_name||t("app.unavailable_copy.bd0a28")):tf("app.full_clean_fan.832c78", job.fan_power??3);}
+async function loadSchedules() { const [data,rooms]=await Promise.all([api('/api/schedules'),api('/api/rooms').catch(()=>null)]);app.scheduleRooms=rooms;app.schedules=data.items;app.scheduleSongs=data.songs||[];renderSchedules(data); }
+function scheduleRoomName(id){const room=app.scheduleRooms?.rooms?.find(r=>r.room_id===id);return room?.label?`${room.label} · ${tf('app.rooms_label',id)}`:tf('app.rooms_label',id);}
+function scheduleRoomsSummary(job){return [t('app.schedule_rooms_title'),...(job.room_overrides||[]).map(r=>`${scheduleRoomName(r.room_id)}: ${r.times===1?t('app.rooms_one_pass'):tf('app.rooms_pass_count',r.times)}${r.fan_power?` · ${tf('app.schedule_rooms_power_value',r.fan_power)}`:''}`)].join(' · ');}
+function scheduleActionLabel(job){if(job.action==='clean_rooms')return scheduleRoomsSummary(job);return job.action==='random_song'?t("app.random_song.e0bf4b"):job.action==='play_song'?tf("app.play_song.b056a5", job.song):job.action==='custom_command'?tf("app.custom_command.736dfd", job.command):job.action==='dock'?t("app.return_to_dock.66ed40"):job.action==='reboot'?t("app.reboot_robot.4213d2"):job.action==='restore_master'?tf("app.restore_master.3facea", job.master_name||t("app.unavailable_copy.bd0a28")):tf("app.full_clean_fan.832c78", job.fan_power??3);}
 function scheduleRejectionReason(code){return ({outside_due_minute:t('app.schedule_outside_due_minute'),already_processed_today:t('app.schedule_already_processed_today'),clock_moved_backwards:t('app.schedule_clock_moved_backwards'),clock_unconfirmed:t('app.schedule_clock_unconfirmed'),crontab_pending:t('app.schedule_crontab_pending')})[code]||code.replaceAll('_',' ');}
 function renderExternalCron(data){
  const list=$('external-cron-list');list.replaceChildren();
@@ -521,7 +523,7 @@ function renderSchedules(data) {
  if(next)$('next-routine-time').textContent=new Intl.DateTimeFormat(t("app.en_gb.9c0e44"),{timeZone:robotTimezone,weekday:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(next.next_run*1000));
  $('next-routine-detail').textContent=next?next.label:t("app.no_schedules_yet.fbbd55");
 }
-function schedulePayload(job){const {id,label,time,days,enabled,action,confirm_action,master_uid,master_revision,master_name,fan_power,song,command}=job;return {id,label,time,days,enabled,action:action||'clean',confirm_action:Boolean(confirm_action),master_uid,master_revision,master_name,...((action||'clean')==='clean'&&fan_power!==undefined?{fan_power}:{}),...(action==='play_song'?{song}:{}),...(action==='custom_command'?{command}:{})};}
+function schedulePayload(job){const {id,label,time,days,enabled,action,confirm_action,master_uid,master_revision,master_name,fan_power,song,command,room_map_id,room_overrides}=job;return {id,label,time,days,enabled,action:action||'clean',confirm_action:Boolean(confirm_action),master_uid,master_revision,master_name,...((action||'clean')==='clean'&&fan_power!==undefined?{fan_power}:{}),...(action==='clean_rooms'?{room_map_id,room_overrides}:{}),...(action==='play_song'?{song}:{}),...(action==='custom_command'?{command}:{})};}
 async function saveSchedules(items) {
  if(app.busy)return false;app.busy=true;
  const clean=items.map(schedulePayload);
@@ -529,18 +531,66 @@ async function saveSchedules(items) {
  } catch(error) {showError(error);await loadSchedules().catch(()=>{});return false;}finally{app.busy=false;}
 }
 function renderDays() { const picker=$('day-picker');picker.replaceChildren();for(const day of [1,2,3,4,5,6,0]) {const b=document.createElement('button');b.type='button';b.textContent=dayNames[day];b.className=app.days.has(day)?'selected':'';b.setAttribute('aria-label',dayFull[day]);b.setAttribute('aria-pressed',String(app.days.has(day)));b.addEventListener('click',()=>{app.days.has(day)?app.days.delete(day):app.days.add(day);renderDays();});picker.append(b);} }
+function scheduleRoomsAvailable(){
+ const doc=app.scheduleRooms,rows=doc?.rooms;
+ return Boolean(doc?.available&&doc.map_context?.map_id&&Array.isArray(rows)&&rows.length>0&&rows.length<=16&&rows.every(r=>Number.isInteger(r.room_id)&&r.room_id>=0&&r.room_id<=255)&&new Set(rows.map(r=>r.room_id)).size===rows.length);
+}
+function scheduleRoomsProblem(){
+ if(!scheduleRoomsAvailable())return t('app.schedule_rooms_unavailable');
+ const doc=app.scheduleRooms;
+ if(app.scheduleRoomMap!==doc.map_context.map_id||(app.scheduleRoomOverrides||[]).some(o=>!doc.rooms.some(r=>r.room_id===o.room_id)||o.fan_power&&!doc.power_available))return t('app.schedule_rooms_review');
+ return '';
+}
+function renderScheduleRooms(){
+ const list=$('schedule-rooms-list');list.replaceChildren();
+ const head=document.createElement('div');head.className='schedule-room-head';head.setAttribute('aria-hidden','true');for(const key of ['app.schedule_rooms_room','app.schedule_rooms_passes','app.schedule_rooms_power']){const cell=document.createElement('span');cell.textContent=t(key);head.append(cell);}list.append(head);
+ list.setAttribute('aria-label',t('app.schedule_rooms_all'));
+ const available=scheduleRoomsAvailable(),problem=scheduleRoomsProblem();
+ $('schedule-action').querySelector('[value="clean_rooms"]').disabled=!available;
+ $('schedule-rooms-unavailable').textContent=t('app.schedule_rooms_unavailable');$('schedule-rooms-unavailable').classList.toggle('hidden',available);
+ $('schedule-rooms-status').textContent=problem||[t('app.schedule_rooms_defaults'),...(!app.scheduleRooms?.power_available?[t('app.schedule_rooms_power_unavailable')]:[])].join(' ');
+ $('schedule-rooms-reset').classList.toggle('hidden',!available||!problem);
+ $('schedule-rooms-count').textContent=available?tf('app.schedule_rooms_count',app.scheduleRooms.rooms.length):'';
+ $('schedule-rooms-scroll-hint').classList.toggle('hidden',!available||app.scheduleRooms.rooms.length<=3);
+ for(const room of available?app.scheduleRooms.rooms:[]){
+  const row=document.createElement('div');row.className='schedule-room-row';
+  const name=document.createElement('strong');name.textContent=scheduleRoomName(room.room_id);row.append(name);
+  const override=app.scheduleRoomOverrides.find(o=>o.room_id===room.room_id);
+  for(const [field,key,values] of [['times','app.schedule_rooms_passes',[1,2,3]],['fan_power','app.schedule_rooms_power',[0,1,2,3]]]){
+   const label=document.createElement('label');label.className='field';const title=document.createElement('span');title.className='schedule-room-caption';title.textContent=t(key);const select=document.createElement('select');select.dataset.roomId=room.room_id;select.dataset.roomField=field;select.setAttribute('aria-label',`${t(key)} · ${scheduleRoomName(room.room_id)}`);
+   for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=field==='times'?String(value):value===0?t('app.schedule_rooms_native'):t(['','app.schedule_rooms_quiet','app.schedule_rooms_normal','app.schedule_rooms_strong'][value]);select.append(option);}
+   select.value=String(override?.[field]??(field==='times'?1:0));select.disabled=field==='fan_power'&&!app.scheduleRooms.power_available;
+   select.addEventListener('change',()=>{
+    const current={room_id:room.room_id,times:1,...app.scheduleRoomOverrides.find(o=>o.room_id===room.room_id)};
+    if(field==='fan_power'&&select.value==='0')delete current.fan_power;else current[field]=Number(select.value);
+    app.scheduleRoomOverrides=app.scheduleRoomOverrides.filter(o=>o.room_id!==room.room_id);
+    if(current.times!==1||current.fan_power)app.scheduleRoomOverrides.push(current);
+    app.scheduleRoomOverrides.sort((a,b)=>a.room_id-b.room_id);updateScheduleAction();
+   });label.append(title,select);row.append(label);
+  }
+  list.append(row);
+ }
+ list.dispatchEvent(new Event('zigma-selects',{bubbles:true}));
+}
+$('schedule-rooms-reset').addEventListener('click',()=>{app.scheduleRoomMap=app.scheduleRooms?.map_context?.map_id||'';app.scheduleRoomOverrides=[];renderScheduleRooms();updateScheduleAction();});
 function updateScheduleAction(){
  const action=$('schedule-action').value,restore=action==='restore_master',special=action==='reboot'||restore;
+ $('schedule-dialog').classList.toggle('rooms-schedule',action==='clean_rooms');
  $('schedule-song-field').classList.toggle('hidden',action!=='play_song');$('schedule-song').required=action==='play_song';
  $('schedule-command-field').classList.toggle('hidden',action!=='custom_command');$('schedule-command').required=action==='custom_command';
  $('schedule-fan-field').classList.toggle('hidden',action!=='clean');
+ $('schedule-rooms-field').classList.toggle('hidden',action!=='clean_rooms');
+ $('schedule-save').disabled=action==='clean_rooms'&&!!scheduleRoomsProblem();
  $('schedule-master-field').classList.toggle('hidden',!restore);$('schedule-master').required=restore;
  $('schedule-confirm-field').classList.toggle('hidden',!special);$('schedule-action-confirm').required=special;
- $('schedule-action-note').textContent=action==='random_song'?t("app.plays_a_random_mp3_using_play_random_son.3feb2e"):action==='play_song'?t("app.plays_the_selected_file_from_the_songs_f.7e23b3"):action==='custom_command'?t("app.runs_your_shell_command_as_root_on_the_r.9deb97"):action==='dock'?t("app.stops_cleaning_and_returns_to_the_base_a.da6cb3"):action==='reboot'?t("app.reboots_both_controllers_directly_at_the.3d0500"):restore?t("app.restores_this_protected_copy_without_sta.fa916d"):t("app.sends_zigmactl_clean_directly_at_the_sel.12e28e");
+ $('schedule-action-note').textContent=action==='clean_rooms'?t('app.schedule_rooms_note'):action==='random_song'?t("app.plays_a_random_mp3_using_play_random_son.3feb2e"):action==='play_song'?t("app.plays_the_selected_file_from_the_songs_f.7e23b3"):action==='custom_command'?t("app.runs_your_shell_command_as_root_on_the_r.9deb97"):action==='dock'?t("app.stops_cleaning_and_returns_to_the_base_a.da6cb3"):action==='reboot'?t("app.reboots_both_controllers_directly_at_the.3d0500"):restore?t("app.restores_this_protected_copy_without_sta.fa916d"):t("app.sends_zigmactl_clean_directly_at_the_sel.12e28e");
 }
 $('schedule-action').addEventListener('change',()=>{$('schedule-action-confirm').checked=false;updateScheduleAction();});
 async function openSchedule(job=null) {
- let copies=[];try{copies=(await api('/api/map-library')).items.filter(copy=>!copy.deleted&&copy.verified!==false);}catch(error){/* Full clean and reboot remain available if the library is unavailable. */}
+ const [library,rooms]=await Promise.all([api('/api/map-library').catch(()=>({items:[]})),api('/api/rooms').catch(()=>null)]);
+ const copies=library.items.filter(copy=>!copy.deleted&&copy.verified!==false);
+ app.scheduleRooms=rooms;app.scheduleRoomMap=job?.room_map_id||rooms?.map_context?.map_id||'';
+ app.scheduleRoomOverrides=structuredClone(job?.room_overrides||[]);renderScheduleRooms();
  const select=$('schedule-master');select.replaceChildren();for(const copy of copies){const option=document.createElement('option');option.value=copy.uid;option.textContent=tf("app.map.4b478a", copy.name, copy.id);option.dataset.revision=copy.revision;select.append(option);}
  if(!copies.length||job?.master_uid&&!copies.some(copy=>copy.uid===job.master_uid)){const option=document.createElement('option');option.value=job?.master_uid||'';option.textContent=job?.master_uid?t("app.saved_copy_unavailable_choose_another.3ff5fd"):t("app.no_verified_master_copies.dd9e31");option.dataset.revision=job?.master_revision||'';select.prepend(option);}
  if(job?.master_uid)select.value=job.master_uid;
@@ -549,9 +599,10 @@ async function openSchedule(job=null) {
  app.editingId=job?.id??null;app.days=new Set(job?.days || [1,2,3,4,5]);$('schedule-dialog-title').textContent=job?t("app.edit_schedule.01950b"):t("app.new_schedule.936006");$('schedule-label').value=job?.label || '';$('schedule-time').value=job?.time || '09:30';$('schedule-error').classList.add('hidden');renderDays();$('schedule-dialog').showModal();
 }
 $('schedule-form').addEventListener('submit',async event=>{event.preventDefault();const label=$('schedule-label').value.trim();if(!app.days.size||!label){$('schedule-error').textContent=t("app.choose_at_least_one_day_and_enter_a_name.2bb638");$('schedule-error').classList.remove('hidden');return;}
- const old=app.schedules.find(x=>x.id===app.editingId);const item={id:app.editingId,label,time:$('schedule-time').value,days:[...app.days].sort(),enabled:old?.enabled??true,action:$('schedule-action').value,song:$('schedule-song').value.trim(),command:$('schedule-command').value,...($('schedule-action').value==='clean'?{fan_power:Number($('schedule-fan-power').value)}:{}),confirm_action:$('schedule-action-confirm').checked,master_uid:$('schedule-master').value,master_revision:$('schedule-master').selectedOptions[0]?.dataset.revision||''};
+ if($('schedule-action').value==='clean_rooms'&&scheduleRoomsProblem()){$('schedule-error').textContent=scheduleRoomsProblem();$('schedule-error').classList.remove('hidden');return;}
+ const old=app.schedules.find(x=>x.id===app.editingId);const item={id:app.editingId,label,time:$('schedule-time').value,days:[...app.days].sort(),enabled:old?.enabled??true,action:$('schedule-action').value,song:$('schedule-song').value.trim(),command:$('schedule-command').value,...($('schedule-action').value==='clean'?{fan_power:Number($('schedule-fan-power').value)}:{}),...($('schedule-action').value==='clean_rooms'?{room_map_id:app.scheduleRoomMap,room_overrides:app.scheduleRoomOverrides}:{}),confirm_action:$('schedule-action-confirm').checked,master_uid:$('schedule-master').value,master_revision:$('schedule-master').selectedOptions[0]?.dataset.revision||''};
  const items=app.editingId?app.schedules.map(x=>x.id===app.editingId?item:x):[...app.schedules,item];
- const button=event.submitter;button.disabled=true;try{if(await saveSchedules(items))$('schedule-dialog').close();}finally{button.disabled=false;}
+ const button=event.submitter;button.disabled=true;try{if(await saveSchedules(items))$('schedule-dialog').close();}finally{updateScheduleAction();}
 });
 function mapDisplay(map,status,mode='map',now=Date.now()/1000) {if(map?.reset_pending||status?.map_reset_pending)return {map:null,geometry:false};const g=status?.map_geometry;const age=now-g?.cache_read_at;const valid=g?.available&&age>=0&&age<=15&&Number.isInteger(g.width)&&Number.isInteger(g.height)&&g.width>0&&g.height>0;const raster=map?.available&&Array.isArray(map.cells)&&map.cells.length===map.width*map.height;const relocating=status?.working_status==='Relocation';const changed=valid&&/^\d+$/.test(String(g.map_id??''))&&/^\d+$/.test(String(map?.map_id??''))&&String(g.map_id)!==String(map.map_id);if(relocating||changed)return {map:valid?g:null,geometry:true};if(mode==='geometry')return {map:valid?g:raster?map:null,geometry:true};return raster?{map,geometry:false}:{map:valid?g:null,geometry:true};}
 function savedReferenceSlot(catalog) {const ref=catalog?.native_reference_id,slot=catalog?.reference_file_slot;if(catalog?.reference_ambiguous||!/^([1-9][0-9]*)$/.test(ref||'')||!(/^(0|[1-9][0-9]*)$/.test(slot??'')))return null;const matches=(catalog.items||[]).filter(item=>item.native_reference_id===ref);return matches.length===1&&matches[0].id===slot?slot:null;}
@@ -1666,6 +1717,7 @@ $('nor-start').addEventListener('click',async()=>{
   schedulePosition();
  },true);
  for(const select of document.querySelectorAll('select'))enhance(select);
+ document.addEventListener('zigma-selects',event=>{for(const select of event.target.querySelectorAll('select'))enhance(select);});
 })();
 
 // Theme-consistent time picker for the schedule start time.

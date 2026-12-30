@@ -1,0 +1,156 @@
+#define main agent_program_main
+#include "../src/zigma_agent.c"
+#undef main
+#include <assert.h>
+
+static cJSON *job(void) {
+    return strict_json("{\"label\":\"All rooms\",\"time\":\"09:30\",\"days\":[1,2,3,4,5],"
+                       "\"enabled\":true,\"action\":\"clean_rooms\",\"room_map_id\":\"16\","
+                       "\"room_overrides\":[{\"room_id\":2,\"times\":2,\"fan_power\":3}]}");
+}
+
+static cJSON *document(void) {
+    return strict_json("{\"available\":true,\"editable\":true,\"power_available\":true,"
+                       "\"map_context\":{\"map_id\":\"16\",\"room_signature\":\"fresh\"},"
+                       "\"rooms\":[{\"room_id\":0,\"label\":\"Kitchen\"},{\"room_id\":2},"
+                       "{\"room_id\":9}]}");
+}
+
+int main(void) {
+    char folder[] = "/tmp/schedule-rooms.XXXXXX";
+    assert(mkdtemp(folder));
+    snprintf(data_dir, sizeof data_dir, "%s", folder);
+    state = cJSON_CreateObject();
+    cJSON_AddArrayToObject(state, "schedules");
+    cJSON_AddArrayToObject(state, "events");
+    char error[256];
+    cJSON *j = job(), *d = document(), *plan = schedule_rooms_plan(j, d);
+    assert(plan && cJSON_GetArraySize(get(plan, "rooms")) == 3);
+    cJSON *rows = get(plan, "rooms"), *r = cJSON_GetArrayItem(rows, 1);
+    assert(num(r, "room_id", -1) == 2 && num(r, "times", 0) == 2 && num(r, "fan_power", 0) == 3);
+    assert(num(cJSON_GetArrayItem(rows, 2), "times", 0) == 1);
+    assert(!get(cJSON_GetArrayItem(rows, 0), "fan_power"));
+    assert(cJSON_Compare(get(plan, "map_context"), get(d, "map_context"), 1));
+    cJSON_Delete(plan);
+    setstr(get(d, "map_context"), "room_signature", "split-or-merge");
+    setstr(cJSON_GetArrayItem(get(d, "rooms"), 0), "label", "Renamed");
+    plan = schedule_rooms_plan(j, d);
+    assert(plan); /* Neither geometry nor labels bind a schedule. */
+    cJSON_Delete(plan);
+    setnum(cJSON_GetArrayItem(get(d, "rooms"), 1), "room_id", 3);
+    assert(!schedule_rooms_plan(j, d)); /* Missing custom ID refuses the entire plan. */
+    setnum(cJSON_GetArrayItem(get(d, "rooms"), 1), "room_id", 2);
+    setstr(get(d, "map_context"), "map_id", "17");
+    assert(!schedule_rooms_plan(j, d));
+    setstr(get(d, "map_context"), "map_id", "16");
+    setbool(d, "power_available", false);
+    assert(!schedule_rooms_plan(j, d));
+    cJSON_DeleteItemFromObjectCaseSensitive(cJSON_GetArrayItem(get(j, "room_overrides"), 0),
+                                            "fan_power");
+    plan = schedule_rooms_plan(j, d);
+    assert(plan);
+    cJSON_Delete(plan);
+    setbool(d, "editable", false);
+    assert(!schedule_rooms_plan(j, d));
+    setbool(d, "editable", true);
+    cJSON *changed = cJSON_Duplicate(d, 1);
+    setstr(cJSON_AddObjectToObject(changed, "operation"), "phase", "waiting");
+    assert(!schedule_rooms_plan(j, changed));
+    cJSON_Delete(changed);
+    changed = cJSON_Duplicate(d, 1);
+    for (int id = 10; id < 24; id++) {
+        cJSON *row = cJSON_CreateObject();
+        setnum(row, "room_id", id);
+        cJSON_AddItemToArray(get(changed, "rooms"), row);
+    }
+    assert(!schedule_rooms_plan(j, changed)); /* Never truncate a full clean. */
+    cJSON_Delete(changed);
+    changed = cJSON_Duplicate(d, 1);
+    setnum(cJSON_GetArrayItem(get(changed, "rooms"), 1), "room_id", 0);
+    assert(!schedule_rooms_plan(j, changed));
+    cJSON_Delete(changed);
+    changed = cJSON_Duplicate(j, 1);
+    cJSON_DeleteItemFromObjectCaseSensitive(changed, "room_overrides");
+    cJSON_AddArrayToObject(changed, "room_overrides");
+    plan = schedule_rooms_plan(changed, d);
+    assert(plan);
+    cJSON_Delete(plan);
+    cJSON_Delete(changed);
+    changed = strict_json("{\"fresh\":false,\"cache_available\":true,\"local_link_active\":true}");
+    assert(schedule_state_recent(changed, true, false, false));
+    setbool(changed, "local_link_active", false);
+    assert(!schedule_state_recent(changed, true, false, false));
+    cJSON_Delete(changed);
+    cJSON *input = cJSON_CreateArray();
+    cJSON_AddItemToArray(input, j);
+    cJSON *validated = validate_jobs(input, error, sizeof error);
+    assert(validated && cJSON_GetArraySize(validated) == 1);
+    cJSON_DeleteItemFromObjectCaseSensitive(state, "schedules");
+    cJSON_AddItemToObject(state, "schedules", validated);
+    cJSON *stored = cJSON_GetArrayItem(validated, 0);
+    int id = (int)num(stored, "id", 0);
+    setnum(j, "id", id);
+    setstr(stored, "last_started_date", "2026-12-30");
+    setstr(j, "label", "Label edit");
+    cJSON *again = validate_jobs(input, error, sizeof error);
+    assert(again);
+    carry_schedule_history(again, validated);
+    assert(get(cJSON_GetArrayItem(again, 0), "last_started_date"));
+    cJSON_Delete(again);
+    setnum(cJSON_GetArrayItem(get(j, "room_overrides"), 0), "times", 3);
+    again = validate_jobs(input, error, sizeof error);
+    assert(again);
+    carry_schedule_history(again, validated);
+    assert(!get(cJSON_GetArrayItem(again, 0), "last_started_date"));
+    cJSON_Delete(again);
+    cJSON *override = cJSON_GetArrayItem(get(j, "room_overrides"), 0);
+    setnum(override, "times", 1.5);
+    assert(!validate_jobs(input, error, sizeof error));
+    setnum(override, "times", 1);
+    setnum(override, "fan_power", 4);
+    assert(!validate_jobs(input, error, sizeof error));
+    setnum(override, "fan_power", 2);
+    cJSON_AddItemToArray(get(j, "room_overrides"), cJSON_Duplicate(override, 1));
+    assert(!validate_jobs(input, error, sizeof error));
+    cJSON_DeleteItemFromArray(get(j, "room_overrides"), 1);
+    setstr(j, "room_map_id", "16;echo x");
+    assert(!validate_jobs(input, error, sizeof error));
+    cJSON_Delete(input);
+    /* A real due execution consumes its date even when rooms are unavailable. */
+    mode = "demo";
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    char hour[6];
+    strftime(hour, sizeof hour, "%H:%M", &tm);
+    setstr(stored, "time", hour);
+    cJSON_DeleteItemFromObjectCaseSensitive(stored, "last_started_date");
+    cJSON_DeleteItemFromObjectCaseSensitive(stored, "days");
+    cJSON_AddItemToArray(cJSON_AddArrayToObject(stored, "days"), cJSON_CreateNumber(tm.tm_wday));
+    control_bin = "/must-not-run";
+    assert(!direct_control(stored));
+    char *cron = cron_block();
+    assert(cron && strstr(cron, "--run-schedule"));
+    free(cron);
+    int pair[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    scheduled_run(pair[0], id);
+    assert(!strcmp(str(stored, "last_result", ""), "skipped_rooms_unavailable"));
+    scheduled_run(pair[0], id);
+    assert(!strcmp(str(stored, "last_rejected_reason", ""), "already_processed_today"));
+    close(pair[0]);
+    close(pair[1]);
+    cJSON_Delete(d);
+    cJSON_Delete(state);
+    char file[1024];
+    for (const char **name =
+             (const char *[]){"state.json", "scheduler.log", "scheduler.log.lock", NULL};
+         *name; name++) {
+        path(file, sizeof file, *name);
+        unlink(file);
+    }
+    assert(!rmdir(folder));
+    puts("Room schedules PASS: validation, current-room plan, numeric IDs, power gates, history, "
+         "agent cron and no retry");
+    return 0;
+}

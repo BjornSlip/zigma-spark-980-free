@@ -4073,9 +4073,10 @@
           },
           "action": {
             "type": "string",
-            "description": "clean, dock, reboot, restore_master, random_song, play_song or custom_command.",
+            "description": "clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.",
             "enum": [
               "clean",
+              "clean_rooms",
               "dock",
               "reboot",
               "restore_master",
@@ -4125,6 +4126,41 @@
           "last_rejected_reason": {
             "type": "string",
             "description": "Read-only rejection code shown on the Schedules page."
+          },
+          "room_map_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,32}$",
+            "description": "Required for clean_rooms. Map ID only; geometry and room names are resolved at execution."
+          },
+          "room_overrides": {
+            "type": "array",
+            "maxItems": 16,
+            "description": "Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot.",
+            "items": {
+              "type": "object",
+              "required": [
+                "room_id",
+                "times"
+              ],
+              "properties": {
+                "room_id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "times": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "fan_power": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3,
+                  "description": "Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy."
+                }
+              }
+            }
           }
         },
         "required": [

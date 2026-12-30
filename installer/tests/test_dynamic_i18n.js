@@ -8,12 +8,14 @@ for(const language of ['en','es','de','pl','ru']){
  const words=JSON.parse(fs.readFileSync(path.join(root,'lang-'+language+'.json'),'utf8'));
  const c={zigmaI18n:{english,sources},t:key=>{assert(key in words,key);return words[key];},tf:(key,...values)=>words[key].replace(/\{(\d+)\}/g,(_,n)=>values[n])};
  vm.createContext(c);vm.runInContext(helpers,c);
- for(const message of ['Settings updated','Schedules saved','Local agent started','SSH public key added; existing keys preserved','Cron is not connected on this instance']){
+ for(const message of ['Settings updated','Schedules saved','Local agent started','SSH public key added; existing keys preserved','Cron is not connected on this instance','Check the room schedule map, passes and power','Scheduled rooms are unavailable or changed; review this schedule','Room power setup or dispatch failed or is uncertain; do not retry automatically']){
   assert.equal(c.systemText(message),words[sources[message]]);
   if(language!=='en')assert.notEqual(c.systemText(message),message);
  }
  for(const result of ['rejected','dispatched','attempt_recorded','skipped_robot_busy','skipped_state_stale','restore_dispatched_awaiting_confirmation','failed_or_uncertain'])assert.equal(c.scheduleResultLabel(result),words['app.schedule_result_'+result]);
  assert(c.scheduleResultLabel('future_result_code').includes('future_result_code'));
+ assert.equal(c.scheduleEventActionLabel('clean_rooms'),words['app.schedule_rooms_title']);
+ assert.equal(c.scheduleResultLabel('skipped_rooms_unavailable'),words['app.schedule_result_skipped_rooms_unavailable']);
  assert.equal(c.systemText('User-written schedule name'),'User-written schedule name');
  const fill=(key,...values)=>words[key].replace(/\{(\d+)\}/g,(_,n)=>values[n]);
  const reported=[

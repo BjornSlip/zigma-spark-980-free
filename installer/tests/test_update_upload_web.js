@@ -58,7 +58,7 @@ const fixture=(extra=[])=>archive([['release/update-manifest.json',manifest],['r
  assert.match(ctx.updateUploadMessage('update_idle'),/idle robot/);
  assert.match(ctx.updateUploadMessage('arbitrary-server-error'),/transfer/);
  const appSource=fs.readFileSync(path.join(web,'app.js'),'utf8'),apiSource=appSource.slice(appSource.indexOf('async function api('),appSource.indexOf('function changePage('));
- const apiContext={AbortController,app:{key:'fixture'},$:()=>({open:false}),t:()=>'',setTimeout:()=>1,clearTimeout:()=>{},updateUploadMessage:()=> 'Translated update error',fetch:async()=>({ok:false,status:409,json:async()=>({error:'update_busy'})})};
+ const apiContext={AbortController,systemText:message=>message,app:{key:'fixture'},$:()=>({open:false}),t:()=>'',setTimeout:()=>1,clearTimeout:()=>{},updateUploadMessage:()=> 'Translated update error',fetch:async()=>({ok:false,status:409,json:async()=>({error:'update_busy'})})};
  vm.createContext(apiContext);vm.runInContext(apiSource,apiContext);
  await assert.rejects(apiContext.api('/api/commands'),error=>error.message==='Translated update error'&&error.code==='update_busy');
  console.log('PASS: deployment ZIP parsing, bounded decompression, corrupt/unsafe packages, translations and upload/log states');

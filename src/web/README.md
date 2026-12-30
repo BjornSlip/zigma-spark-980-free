@@ -77,3 +77,28 @@ An uncertain attempt is persisted before dispatch to prevent duplicate retries.
 It remains `clear_unconfirmed` until a later layout change; even `clear_changed`
 is not a claim that the result survives reboot. The browser asks for confirmation.
 No map reset or binary map-file editing is used to emulate deleting rooms.
+
+
+Room schedules
+--------------
+
+In **New schedule**, **Full clean by rooms** cleans every current room. Each
+room shows its current name and numeric ID, with 1–3 passes and optional native
+power (1 Quiet, 2 Normal, 3 Strong). Defaults are one pass and the saved native
+power. Changing power persists that setting on the robot. Firmware without
+per-room power can still schedule passes; its power controls are disabled.
+The list has its own bounded scroll area, with compact desktop rows and a
+sticky save/cancel footer on small screens. All 16 supported rooms remain
+editable without making the dialog grow with the number of rooms.
+The existing **Full clean** action and its global fan setting are unchanged.
+
+The `clean_rooms` schedule stores `room_map_id` and `room_overrides`, not room
+names, geometry, or a frozen list of rooms. At execution the agent builds a
+single `room_clean` request from the current rooms and current map context.
+New rooms get defaults. A missing custom room ID, different map, pending room
+edit, unsupported explicit power, unavailable rooms, or more than 16 rooms
+skips the whole run. Edit the schedule to review/reset settings; there is no
+partial clean, fallback to global cleaning, or automatic retry that day.
+An idle/docked robot without errors needs a fresh report or a recent cache
+with an active local link, matching the interactive rooms API. Cron calls the
+agent for this action so these checks and the daily duplicate guard apply.
