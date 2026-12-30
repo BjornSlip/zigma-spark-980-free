@@ -7,7 +7,8 @@ SERVICE=Path(__file__).resolve().parents[1]/'robot/src/zigma-free-service'
 class OptionalTelegram(unittest.TestCase):
     def test_complete_absent_and_partial_transports(self):
         text=SERVICE.read_text()
-        block=text[text.index('  # Telegram transport is optional'):text.index('  nohup nice -n 10 "$base/free-zigma-agent-arm"')]
+        start=text.index('  # Telegram transport is optional')
+        block=text[start:text.index('  nohup ', start)]
         with tempfile.TemporaryDirectory(prefix='optional telegram ') as temp:
             base=Path(temp);curl=base/'zigma-curl-arm';ca=base/'telegram-ca.pem'
             for executable,certificate in ((False,False),(True,False),(False,True),(True,True)):
