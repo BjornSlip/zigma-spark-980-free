@@ -1,16 +1,17 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const root=path.join(__dirname,'../../src/web');
 const text=fs.readFileSync(path.join(root,'app.js'),'utf8');
-const fn=text.slice(text.indexOf('async function loadCleaningReports()'),text.indexOf('async function loadEvents()'));
+const fn=text.slice(text.indexOf('function renderActivityHistory('),text.indexOf('async function loadEvents()'));
 class Element {
  constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.textContent='';}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  addEventListener(){}
  setAttribute(){}
+ querySelector(){return null;}
 }
 (async()=>{
-for(const lang of ['en','es','de','ru']){
+for(const lang of ['en','es','de','ru','pl']){
  const words=JSON.parse(fs.readFileSync(path.join(root,'lang-'+lang+'.json'),'utf8'));
  const host=new Element('div');
  const rows=['combined_report','native_report','local_report'].map((source,i)=>({id:String(i),source,started:'2026-12-27 10:25',ended:'2026-12-27 10:58',outcome:'finished_reported',clean_area_m2:37,clean_time_s:1980,map_available:true}));
@@ -25,5 +26,5 @@ for(const lang of ['en','es','de','ru']){
  context.app.status.area_unit='ft2';await context.loadCleaningReports();
  assert(host.children.filter(n=>n.tagName==='article').every(c=>c.children[0].children[1].textContent.includes('ft²')));
 }
-console.log('History presentation PASS: shared/local/native names and classes, four languages, conflict text, map controls, units');
+console.log('History presentation PASS: shared/local/native names and classes, five languages, conflict text, map controls, units');
 })().catch(error=>{console.error(error);process.exit(1);});

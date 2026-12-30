@@ -68,4 +68,50 @@ test-spatial-feedback`, `node installer/tests/test_rooms_web.js`.
   usable room list are missing; see `ROOM_WALL_VARIANT_REVIEW.md`.
 - Room cleaning without "room mode" (hoslam 0x41/0x42) has not been observed.
   If the robot ignores `selected_zone`, room mode may have to be switched on first.
-- Per-room policies (`save_zone_info`) and order (`set_clean_policy`) are not exposed yet.
+- `zigmactl cleanroom --fan` now uses `save_zone_info` on the three reviewed Zigma pairs, with full policy readback and native room-mode confirmation. This is not yet a physical validation campaign; other room families keep their existing fan-less cleaning path. Cleaning-order customization (`set_clean_policy`) is not exposed.
+
+## Command-line room cleaning
+
+`zigmactl rooms` lists numeric IDs alongside the Zigma Free names currently saved
+on the robot. `zigmactl rooms --json` returns the agent room document. Names are
+for display; commands always select numeric IDs.
+
+```
+zigmactl cleanroom --room 0 --passes 1 --fan 3 --room 2 --passes 2 --fan 2
+zigmactl cleanroom --all --fan 2 --repeat-room 2
+zigmactl cleanroom --room 0 --passes 2 --dry-run
+```
+
+Each `--room` starts independent settings: one pass and no fan override by default.
+The following `--passes` and `--fan` belong to that room and never carry into the
+next one. `--all` uses every current room in the reported order. With `--all`,
+`--fan` applies to all rooms; `--repeat-room ID` (repeatable for distinct IDs) sets
+those rooms to two passes. Alternatively `--all --passes N` sets a common pass
+count; do not combine that with `--repeat-room`. Counts and fan levels are 1–3.
+Unknown IDs, duplicate IDs, mixed selectors and plans exceeding 16 rooms are
+refused before dispatch; there is no silent truncation. `--dry-run` only reads
+rooms and prints the resolved plan/JSON, including current names.
+
+The CLI calls the authenticated loopback agent at port 8765 and reads its password
+from `/root/zigma-free/data/access.token`; the password is never placed in argv
+or printed. `ZIGMA_AGENT_PORT` and `ZIGMA_ACCESS_TOKEN_FILE` allow custom local
+installations/tests, never a remote host. The agent validates the current map
+context, room IDs, idle state and link. A POST or native command is never retried
+automatically after a missing/uncertain response.
+
+An explicit fan override updates the stored **native per-room policy** and enables
+native room mode; those settings persist rather than being a temporary global fan
+change. Other cleaning, mopping and ground policies and native room order are
+preserved. The helper queries a fresh correlated native snapshot, saves only when
+needed, reads all policies back, confirms room mode and rechecks the layout and
+idle state before sending one selected-room command. Missing policy fields,
+unsupported native pairs, oversized policy messages or uncertain readback stop
+before cleaning. `power_available` reports this support; currently original Zigma
+(Caccamora/Ciccio/Ciccia), Issue04 and UART exact pairs. Fan-less room cleaning
+continues to use the pre-existing supported pairs.
+
+The CLI needs matching updated `zigmactl`, agent, core and zone helper for fan
+overrides. The scheduler and web controls have not been changed. Firmware
+execution, policy persistence and actual per-room fan changes still need physical
+validation. Host regression targets are `test-cleanroom-cli`, `test-room-power`,
+`test-room-power-api` and `test-core-raw-status`.

@@ -238,6 +238,13 @@ select:focus,select:focus-visible{outline:none!important;border-color:var(--acce
 .room-chip:hover{border-color:var(--line-strong);background:var(--surface-3)}
 .room-chip.selected{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .room-chip i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.room-choice{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+.room-passes{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.room-passes>span{margin-right:3px}
+.room-passes button{min-width:44px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.room-passes button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
+.room-passes button:disabled{opacity:.55;cursor:default}
+.room-passes button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* map views */
 .laser-view .map-toolbar,.laser-view #map-coordinates,.laser-view .zone-list,.laser-view .selection-panel,.laser-view .area-list,.laser-view .rooms-panel,.detailed-view .rooms-panel{display:none!important}
 .laser-view .map-legend>span:nth-child(1),.laser-view .map-legend>span:nth-child(3),.laser-view .map-legend>span:nth-child(4){display:none}
@@ -457,6 +464,11 @@ select:focus,select:focus-visible{outline:none!important;border-color:var(--acce
 .activity-row strong{display:block;font-weight:550;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .activity-row time{display:block;color:var(--faint);font-size:11px;margin-top:2px}
 .activity-row .event-icon{width:36px;height:36px;padding:0}
+.activity-history{min-width:0;border-top:1px solid var(--line)}
+.activity-history>summary{cursor:pointer;min-height:44px;padding:14px 0;font-size:13px;font-weight:650;line-height:1.4;color:var(--ink-2);overflow-wrap:anywhere}
+.activity-history-list{display:grid;min-width:0;max-height:min(65dvh,600px);overflow-y:auto;overscroll-behavior:contain;padding-right:8px}
+.activity-history>summary:focus-visible,.activity-history-list:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+#cleaning-reports .activity-history-list{gap:12px;padding-bottom:4px}
 #cleaning-reports{padding-bottom:16px;gap:12px}
 #cleaning-reports>h2{padding:16px 0 0}
 #cleaning-reports>p{color:var(--muted);font-size:12px;line-height:1.5}
@@ -602,6 +614,28 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 .day-presets button{padding:0;background:none;color:var(--accent-ink);font:inherit;font-size:13px;font-weight:600;line-height:1.25}
 .day-presets button:hover{color:var(--accent-strong);text-decoration:underline;text-underline-offset:3px}
 #schedule-action-note{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
+#schedule-rooms-unavailable,#schedule-rooms-status{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 10px}
+#schedule-dialog.rooms-schedule{width:min(640px,calc(100% - 24px))}
+#schedule-rooms-list{max-height:min(34dvh,300px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+#schedule-rooms-list:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.schedule-room-head,.schedule-room-row{display:grid;grid-template-columns:minmax(0,1.25fr) 76px minmax(0,1.25fr);gap:8px 12px;align-items:center;padding:10px 0}
+.schedule-room-head{position:sticky;top:0;z-index:1;background:var(--surface);font-size:11px;color:var(--muted);font-weight:550}
+.schedule-room-row{border-top:1px solid var(--line)}
+.schedule-room-row>strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.schedule-room-row .field{margin:0;min-width:0}
+.schedule-room-row .schedule-room-caption{display:none}
+.schedule-room-row select{min-height:44px;padding:0 8px}
+#schedule-rooms-scroll-hint{display:block;color:var(--muted);font-size:11px;margin-top:6px}
+#schedule-rooms-reset{margin-top:8px;white-space:normal}
+#schedule-dialog.rooms-schedule .dialog-footer{position:sticky;bottom:-24px;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:12px 0;margin-top:8px}
+@media(max-width:540px){
+ #schedule-rooms-list{max-height:min(30dvh,240px);padding:0 10px}
+ .schedule-room-head{display:none}
+ .schedule-room-row{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);padding:10px 0}
+ .schedule-room-row:first-of-type{border-top:0}
+ .schedule-room-row>strong{grid-column:1/-1}
+ .schedule-room-row .schedule-room-caption{display:block}
+}
 #schedule-confirm-field span{display:flex;gap:8px;align-items:flex-start;line-height:1.45;font-size:12px;color:var(--ink-2)}
 #schedule-action-confirm{width:18px;height:18px;flex-shrink:0;margin-top:1px;accent-color:var(--accent)}
 .dialog-footer{display:flex;justify-content:flex-end;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}
@@ -858,6 +892,15 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 .metric-tooltip .metric-load{margin-top:8px}
 @media(prefers-reduced-motion:no-preference){.metric-bar>span{transition:width .25s ease}}
 
+.room-clean-summary{flex-basis:100%;margin:8px 0 12px;color:var(--ink);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.room-clean-summary[hidden]{display:none}
+
+#room-name-dialog{max-width:min(440px,calc(100vw - 32px));border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink);padding:24px}
+#room-name-dialog p{font-size:13px;line-height:1.6;color:var(--muted)}
+#room-clear-all{color:var(--danger,#a43c36)}
+#room-clear-all[hidden]{display:none}
+@media(min-width:1000px){.map-stage{min-height:clamp(280px,38vw,420px);height:var(--aligned-map-height,clamp(280px,38vw,420px))}}
+@media(min-width:1500px){.map-stage{min-height:440px;height:var(--aligned-map-height,440px)}}
 /* Quick floor switching uses the existing map restoration workflow. */
 .floor-switch{display:flex;flex-direction:column;gap:7px;margin:0 20px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--btn-radius)}
 .floor-switch-current{font-size:13px;color:var(--muted);overflow-wrap:anywhere}

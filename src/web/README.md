@@ -57,3 +57,48 @@ Local regression tests: `make -C src/robot test-pairing-password`.
 `credits.json` keeps the About page credits in the `code`, `firmware` and `issues` arrays. A person may appear in more than one group; retain previous names and avoid case-insensitive duplicates within a group. Firmware credits include shared dumps and diagnostic firmware data.
 
 `last_reviewed_at` is an ISO 8601 UTC timestamp through which GitHub contributions have been reviewed. For the next update, review issues and pull requests **updated at or after** that timestamp, including new comments, reviews and reopened older discussions. Use the review start time as the next cutoff so changes arriving during the review are picked up next time. Advance the timestamp only after completing the review; it is a review cutoff, not the package build date. The initial dated review covered the full issue and pull request history.
+
+## Room names and experimental clearing
+
+Room names are Zigma Free labels saved on the robot through `PUT /api/rooms/label`.
+Empty labels restore the default. Within the current map, names are associated only
+with room numbers. Geometry, room signature, dimensions and split/merge operations
+do not reset names for numbers that remain present. Only names whose numbers
+disappear are removed (and do not return if those numbers are reused later).
+Changing or restoring a map resets all names. No name migration is attempted.
+
+`room_clear` is separate from split/merge/clean. Its experimental button is shown
+only when `/api/rooms` advertises `clear_available`: currently the exact Zigma
+Issue04 app/navigation pair (also used by the documented FW4.5.56/Issue34 cases).
+Original Caccamora/Ciccio, UART, Puron, RoboJet and X-Style are not enabled for
+clearing by analogy. Their native clear handlers still require direct review.
+The server requires an idle robot, current map context and `confirm:true`.
+An uncertain attempt is persisted before dispatch to prevent duplicate retries.
+It remains `clear_unconfirmed` until a later layout change; even `clear_changed`
+is not a claim that the result survives reboot. The browser asks for confirmation.
+No map reset or binary map-file editing is used to emulate deleting rooms.
+
+
+Room schedules
+--------------
+
+In **New schedule**, **Full clean by rooms** cleans every current room. Each
+room shows its current name and numeric ID, with 1–3 passes and optional native
+power (1 Quiet, 2 Normal, 3 Strong). Defaults are one pass and the saved native
+power. Changing power persists that setting on the robot. Firmware without
+per-room power can still schedule passes; its power controls are disabled.
+The list has its own bounded scroll area, with compact desktop rows and a
+sticky save/cancel footer on small screens. All 16 supported rooms remain
+editable without making the dialog grow with the number of rooms.
+The existing **Full clean** action and its global fan setting are unchanged.
+
+The `clean_rooms` schedule stores `room_map_id` and `room_overrides`, not room
+names, geometry, or a frozen list of rooms. At execution the agent builds a
+single `room_clean` request from the current rooms and current map context.
+New rooms get defaults. A missing custom room ID, different map, pending room
+edit, unsupported explicit power, unavailable rooms, or more than 16 rooms
+skips the whole run. Edit the schedule to review/reset settings; there is no
+partial clean, fallback to global cleaning, or automatic retry that day.
+An idle/docked robot without errors needs a fresh report or a recent cache
+with an active local link, matching the interactive rooms API. Cron calls the
+agent for this action so these checks and the daily duplicate guard apply.

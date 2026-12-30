@@ -405,6 +405,7 @@ static cJSON *cron_health(bool ensure) {
 
 #include "zigma_schedule_commands.h"
 #include "zigma_cron_view.h"
+#include "zigma_schedule_rooms.h"
 
 static bool direct_control(cJSON *job) {
     const char *action = str(job, "action", "clean");
@@ -425,6 +426,9 @@ static bool same_schedule_execution(cJSON *a, cJSON *b) {
             return false;
     if (!strcmp(action, "clean"))
         return fan_power(a) == fan_power(b);
+    if (!strcmp(action, "clean_rooms"))
+        return !strcmp(str(a, "room_map_id", ""), str(b, "room_map_id", "")) &&
+               cJSON_Compare(get(a, "room_overrides"), get(b, "room_overrides"), 1);
     if (!strcmp(action, "play_song"))
         return !strcmp(str(a, "song", ""), str(b, "song", ""));
     if (!strcmp(action, "custom_command"))
@@ -486,7 +490,7 @@ static cJSON *validate_jobs(cJSON *input, char *error, size_t cap) {
         const char *action = str(j, "action", "clean");
         bool restore = !strcmp(action, "restore_master");
         if (strcmp(action, "clean") && strcmp(action, "dock") && strcmp(action, "reboot") &&
-            !restore && !schedule_extra(j)) {
+            strcmp(action, "clean_rooms") && !restore && !schedule_extra(j)) {
             snprintf(error, cap, "Unsupported schedule action");
             goto fail;
         }
@@ -535,6 +539,15 @@ static cJSON *validate_jobs(cJSON *input, char *error, size_t cap) {
         cJSON_AddBoolToObject(o, "enabled", cJSON_IsTrue(enabled));
         setstr(o, "action", action);
         setbool(o, "confirm_action", restore || !strcmp(action, "reboot"));
+        if (!strcmp(action, "clean_rooms")) {
+            if (!schedule_rooms_valid(j)) {
+                cJSON_Delete(o);
+                snprintf(error, cap, "Check the room schedule map, passes and power");
+                goto fail;
+            }
+            setstr(o, "room_map_id", str(j, "room_map_id", ""));
+            cJSON_AddItemToObject(o, "room_overrides", schedule_rooms_overrides(j));
+        }
         if (!strcmp(action, "clean")) {
             cJSON *power_source = j;
             if (!get(j, "fan_power")) {
@@ -1508,6 +1521,8 @@ static bool issue_option(cJSON *body, char *err, size_t cap) {
     return true;
 }
 
+static void json_response(int fd, int code, cJSON *o);
+static void error_response(int fd, int code, const char *message);
 #include "zigma_rooms_api.h"
 
 static bool issue(const char *action, cJSON *body, char *err, size_t cap) {
@@ -1591,7 +1606,7 @@ static bool issue(const char *action, cJSON *body, char *err, size_t cap) {
         return false;
     }
     if (!strcmp(action, "room_split") || !strcmp(action, "room_merge") ||
-        !strcmp(action, "room_clean")) {
+        !strcmp(action, "room_clean") || !strcmp(action, "room_clear")) {
         if (!strcmp(mode, "demo")) {
             snprintf(err, cap, "Rooms need a connected robot");
             return false;
@@ -2212,9 +2227,9 @@ static bool recent_local_link(cJSON *status) {
            cJSON_IsTrue(get(status, "local_link_active"));
 }
 
-static bool schedule_state_recent(cJSON *status, bool restoring, bool reboot,
+static bool schedule_state_recent(cJSON *status, bool allow_linked_cache, bool reboot,
                                   bool native_idle_verified) {
-    return cJSON_IsTrue(get(status, "fresh")) || (restoring && recent_local_link(status)) ||
+    return cJSON_IsTrue(get(status, "fresh")) || (allow_linked_cache && recent_local_link(status)) ||
            (reboot && native_idle_verified);
 }
 
@@ -2286,7 +2301,7 @@ static void scheduled_run(int fd, int id) {
         return;
     }
     const char *action = str(j, "action", "clean");
-    bool restoring = !strcmp(action, "restore_master");
+    bool restoring = !strcmp(action, "restore_master"), by_rooms = !strcmp(action, "clean_rooms");
     cJSON *st = status_json();
     const char *work = str(st, "working_status", "unknown");
     bool blocked =
@@ -2304,7 +2319,9 @@ static void scheduled_run(int fd, int id) {
             cJSON_IsTrue(get(context, "idle")) && strlen(str(context, "id", "")) > 0;
         cJSON_Delete(context);
     }
-    bool state_recent = schedule_state_recent(st, restoring, reboot, native_idle_verified);
+    /* Docked robots may retain their last state report. Use the same live-link
+     * and recent-cache rule as the interactive rooms API. */
+    bool state_recent = schedule_state_recent(st, restoring || by_rooms, reboot, native_idle_verified);
     const char *reason = blocked       ? "skipped_map_transition"
                          : !error_free ? "skipped_robot_error"
                          : (!idle && (strcmp(action, "dock") || !dockable_state(work)))
@@ -2327,7 +2344,7 @@ static void scheduled_run(int fd, int id) {
         error_response(fd, 409, reason);
         return;
     }
-    if (restoring) {
+    if (restoring || by_rooms) {
         setstr(j, "last_state_check", fresh ? "fresh_report" : "cache_and_active_link");
     } else if (reboot) {
         setstr(j, "last_state_check",
@@ -2391,6 +2408,19 @@ static void scheduled_run(int fd, int id) {
         }
         char *args[] = {(char *)control_bin, "reboot", NULL};
         ok = !strcmp(mode, "demo") || (control_bin && run_process(args, NULL, 0) == 0);
+    } else if (!strcmp(action, "clean_rooms")) {
+        cJSON *doc = rooms_document(), *request = schedule_rooms_plan(j, doc);
+        if (!request) {
+            cJSON_Delete(doc);
+            setstr(j, "last_result", "skipped_rooms_unavailable");
+            event("schedule", "Scheduled room cleaning skipped: review the map and room settings");
+            save_state();
+            schedule_log(id, 409, "skipped_rooms_unavailable");
+            error_response(fd, 409, "Scheduled rooms are unavailable or changed; review this schedule");
+            return;
+        }
+        ok = issue_rooms_document("room_clean", request, doc, err, sizeof(err));
+        cJSON_Delete(request);
     } else
         ok = issue(!strcmp(action, "dock") ? "dock" : "clean", j, err, sizeof(err));
     setstr(j, "last_result", ok ? "dispatched" : "failed_or_uncertain");
@@ -3874,6 +3904,11 @@ static void api(int fd, const char *method, const char *url, const char *body,
     }
     if (!strncmp(url, "/api/telegram", 13)) {
         tg_api(fd, method, url, input);
+        cJSON_Delete(input);
+        return;
+    }
+    if (!strcmp(method, "PUT") && !strcmp(url, "/api/rooms/label")) {
+        rooms_label_put(fd, input);
         cJSON_Delete(input);
         return;
     }

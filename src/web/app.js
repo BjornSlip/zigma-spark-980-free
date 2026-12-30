@@ -63,7 +63,7 @@ updateThemeControls();
 if(window.matchMedia){const mq=window.matchMedia('(prefers-color-scheme: dark)');mq.addEventListener?.('change',event=>{if(readSavedTheme())return;setTheme(event.matches?'dark':'light',false);});}
 window.addEventListener('storage',event=>{if(event.key===THEME_KEY&&(event.newValue==='dark'||event.newValue==='light'))setTheme(event.newValue,false);});
 window.addEventListener('pageshow',()=>{const saved=readSavedTheme();if(saved&&saved!==document.documentElement.dataset.theme)setTheme(saved,false);});
-const app = { connected:false, page:'control', status:null, map:null, schedules:[], events:[], tool:'pan', selection:null, rooms:null, roomPick:[], roomLine:null, roomSplit:false,
+const app = { connected:false, page:'control', status:null, map:null, schedules:[], events:[], tool:'pan', selection:null, rooms:null, roomPick:[], roomPasses:new Map(), roomSelectionContext:null, roomLine:null, roomSplit:false,
   editingId:null, days:new Set([1,2,3,4,5]), busy:false, apiBusy:false, key:sessionStorage.getItem('zigma-key') || '',
   view:{zoom:1, panX:0, panY:0}, drag:null, lastEvents:0, activeArea:null, editingZone:null, zoneBase:null, pendingZones:null, areaQueue:[] };
 try {const saved=JSON.parse(sessionStorage.getItem('zigma-area'));if(saved&&saved.rect&&!saved.rects)saved.rects=[saved.rect];if(saved&&Array.isArray(saved.rects)&&saved.rects.length&&saved.context&&Number.isFinite(saved.at))app.activeArea=saved;}catch{}
@@ -165,7 +165,7 @@ async function api(url, options={}) {
   if(!response.ok) {
    if(response.status===401 && !$('access-dialog').open) $('access-dialog').showModal();
    const code=value.error||'',message=code.startsWith('update_')&&typeof updateUploadMessage==='function'?updateUploadMessage(code):code||t("app.the_request_could_not_be_completed.2b13bd");
-   const error=new Error(message);error.code=code;error.status=response.status;throw error;
+   const error=new Error(systemText(message));error.code=code;error.status=response.status;throw error;
   }
   return value;
   } finally { clearTimeout(timer); }
@@ -360,10 +360,10 @@ async function sendCommand(action,extra={}) {
  let dispatched=false;
  try { const result=await api('/api/commands',{method:'POST',body:JSON.stringify({action,...extra}),timeoutMs:['dock','goto'].includes(action)?25000:6500});
   dispatched=true;
-  if(!['setfan','setwater'].includes(action))app.pending=result.result==='simulated'||['set_forbidden','room_split','room_merge'].includes(action)?null:{action,at:result.dispatched_at || sTime()};
+  if(!['setfan','setwater'].includes(action))app.pending=result.result==='simulated'||['set_forbidden','room_split','room_merge','room_clear'].includes(action)?null:{action,at:result.dispatched_at || sTime()};
   if(action==='area_clean'){app.areaQueue=[];app.activeArea={rects:extra.rects.map(r=>({...r})),context:extra.map_context,at:result.dispatched_at||sTime(),started:result.result==='simulated',locked:true};saveArea();setTool('pan');}
   const message=result.result==='simulated'?t("app.done_simulated_action.a2aecf"):action==='setfan'?t("app.fan_power_sent_cleaning_mode_unchanged.993dad"):action==='setwater'?(extra.recheck?t("app.water_flow_sent_the_robot_will_report_th.06aef0"):t("app.water_flow_sent_cleaning_mode_unchanged.a392e3")):action==='goto'?t("app.destination_dispatched_arrival_has_not_b.1c0c54"):['room_split','room_merge'].includes(action)?t('app.rooms_sent'):t("app.command_dispatched_waiting_for_robot_fee.e807ef");
-  $('command-result').textContent=message;$('command-result').classList.remove('hidden');toast(message);
+  $('command-result').textContent=action==='room_clear'?t('app.rooms_clear_unconfirmed'):message;$('command-result').classList.remove('hidden');toast(message);
   await refresh();await loadEvents();return true;
  } catch(error) {
   // Dispatch failure (including an uncertain timeout): show the last reported flow.
@@ -430,18 +430,37 @@ function statusUnavailable(error){
 }
 function systemText(value){const text=String(value??'');const key=zigmaI18n.sources[text]||Object.keys(zigmaI18n.english).find(k=>zigmaI18n.english[k]===text);return key?t(key):text;}
 function scheduleResultLabel(code){const key='app.schedule_result_'+code;return Object.hasOwn(zigmaI18n.english,key)?t(key):tf('app.schedule_result_unknown',code);}
+function scheduleEventActionLabel(code){const clean=String(code??'').replace(/[^a-z_]/g,''),key='app.event_schedule_action_'+clean;return Object.hasOwn(zigmaI18n.english,key)?t(key):String(code??'').replaceAll('_',' ');}
+function scheduleEventSkipReason(code){const clean=String(code??'').replace(/[^a-z_]/g,''),key='app.event_schedule_skip_'+clean;return Object.hasOwn(zigmaI18n.english,key)?t(key):String(code??'').replaceAll('_',' ');}
+function scheduleEventDetail(message){const text=String(message??'');return text==='update_busy'?t('app.event_schedule_update_busy'):systemText(text);}
+function eventText(value){
+ const text=String(value??''),direct=systemText(text);
+ if(direct!==text)return direct;
+ if(text==='update_busy')return t('app.event_schedule_update_busy');
+ let match;
+ if((match=text.match(/^Schedule (\d+): (.+)$/)))return tf('app.event_schedule_detail',match[1],scheduleEventDetail(match[2]));
+ if((match=text.match(/^Schedule (\d+) \(([^)]+)\): ([^;]+); no retry today$/)))return tf('app.event_schedule_skipped',match[1],scheduleEventActionLabel(match[2]),scheduleEventSkipReason(match[3]));
+ if((match=text.match(/^Area command for (\d+) areas dispatched; waiting for robot feedback$/)))return tf('app.event_area_command_for_areas_dispatched_waiting_for_robot_feedback',match[1]);
+ return text;
+}
 function eventElement(event,compact=false) {
  const row=document.createElement('div');row.className=compact?'recent-event':'activity-row';
  const badge=document.createElement('span');badge.className='event-icon';badge.innerHTML=icon(event.kind==='schedule'?'calendar':event.kind==='map'?'area':event.kind==='error'?'info':'check');
- const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=systemText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
+ const content=document.createElement('div'),text=document.createElement('strong'),time=document.createElement('time');text.textContent=eventText(event.message);time.dateTime=new Date(event.timestamp*1000).toISOString();time.textContent=dateFormat.format(new Date(event.timestamp*1000));content.append(text,time);row.append(badge,content);return row;
 }
-async function loadCleaningReports() {
- const host=$('cleaning-reports');if(!host)return;
- const data=await api('/api/sessions'),signature=JSON.stringify([data,app.status?.area_unit]);if(host.dataset.catalog===signature)return;host.dataset.catalog=signature;host.replaceChildren();
- if(!data.available)return;
- if(!data.items.length){if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.records_are_present_but_none_can_be_asso.9e670b");host.append(note);}return;}
- const title=document.createElement('h2');title.textContent=t("app.cleaning_reports.b88c26");host.append(title);
- for(const report of [...data.items].sort((a,b)=>String(b.started).localeCompare(String(a.started)))){
+function renderActivityHistory(host,items,render,heading=null) {
+ const previous=host.querySelector('.activity-history'),expanded=previous?.open===true,scrollTop=previous?.querySelector('.activity-history-list')?.scrollTop||0;
+ host.replaceChildren(...(heading?[heading]:[]),...items.slice(0,5).map(item=>render(item)));
+ if(items.length<=5)return;
+ const disclosure=document.createElement('details');disclosure.className='activity-history';
+ const summary=document.createElement('summary');summary.textContent=tf('app.activity_older_count',items.length-5);
+ const list=document.createElement('div');list.className='activity-history-list';list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label',t('app.activity_older_label'));
+ let rendered=false;
+ const reveal=()=>{if(disclosure.open&&!rendered){list.replaceChildren(...items.slice(5).map(item=>render(item)));rendered=true;list.scrollTop=scrollTop;}};
+ disclosure.append(summary,list);disclosure.addEventListener('toggle',reveal);host.append(disclosure);
+ if(expanded){disclosure.open=true;reveal();}
+}
+function cleaningReportElement(report) {
   const row=document.createElement('article');row.className='activity-row cleaning-report '+(report.source==='combined_report'?'report-combined':report.source==='local_report'?'report-local':'report-native');
   const body=document.createElement('div');body.className='report-content';const heading=document.createElement('strong'),details=document.createElement('p');
   const outcome=['finished_reported','local_finish_reported'].includes(report.outcome)?t('app.report_finish_reported'):report.outcome==='partial_reported'?t('app.report_partial'):report.outcome==='conflicting_reports'?t('app.report_conflicting'):t('app.report_unconfirmed');
@@ -451,7 +470,7 @@ async function loadCleaningReports() {
   const result=document.createElement('p');result.className='report-outcome';result.textContent=outcome;
   if(report.completion_disagreement)result.textContent+=' · '+t('app.report_conflicting');
   body.append(heading,details,result);
-  row.append(body);host.append(row);
+  row.append(body);
   if(report.map_available){
    const button=document.createElement('button');button.className='quiet-button';button.textContent=t("app.view_cleaning_map.5e2190");body.append(button);
    button.addEventListener('click',async()=>{button.disabled=true;try{
@@ -461,20 +480,30 @@ async function loadCleaningReports() {
     ctx.strokeStyle='#087f71';ctx.lineWidth=1.5;ctx.beginPath();(map.path||[]).forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();body.append(canvas);button.remove();
    }catch(error){button.disabled=false;showError(error);}});
   }
- }
+ return row;
+}
+async function loadCleaningReports() {
+ const host=$('cleaning-reports');if(!host)return;
+ const data=await api('/api/sessions'),signature=JSON.stringify([data,app.status?.area_unit]);if(host.dataset.catalog===signature)return;host.dataset.catalog=signature;
+ if(!data.available){host.replaceChildren();return;}
+ if(!data.items.length){host.replaceChildren();if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.records_are_present_but_none_can_be_asso.9e670b");host.append(note);}return;}
+ const title=document.createElement('h2');title.textContent=t("app.cleaning_reports.b88c26");
+ renderActivityHistory(host,[...data.items].sort((a,b)=>String(b.started).localeCompare(String(a.started))),cleaningReportElement,title);
  if(data.integrity_errors||data.unassociated_records){const note=document.createElement('p');note.textContent=t("app.some_records_could_not_be_associated_rel.54a21a");host.append(note);}
 }
 async function loadEvents() {
  if(manualHolding)return;
- const data=await api('/api/events');if(manualHolding)return;app.events=data.items;$('recent-events').replaceChildren(...data.items.slice(0,2).map(e=>eventElement(e,true)));
- $('activity-list').replaceChildren(...data.items.map(e=>eventElement(e)));app.lastEvents=Date.now();if(app.page==='activity')await loadCleaningReports();
+ const data=await api('/api/events');if(manualHolding)return;app.events=[...data.items].sort((a,b)=>b.timestamp-a.timestamp);$('recent-events').replaceChildren(...app.events.slice(0,2).map(e=>eventElement(e,true)));
+ const host=$('activity-list'),signature=JSON.stringify(app.events);if(host.dataset.catalog!==signature){renderActivityHistory(host,app.events,eventElement);host.dataset.catalog=signature;}app.lastEvents=Date.now();if(app.page==='activity')await loadCleaningReports();
 }
 function daySummary(days) {
  if(days.length===7)return t("app.every_day.8f1b75");if([1,2,3,4,5].every(d=>days.includes(d))&&days.length===5)return t("app.monday_to_friday.839609");
  return [1,2,3,4,5,6,0].filter(d=>days.includes(d)).map(d=>dayNames[d]).join(' · ');
 }
-async function loadSchedules() { const data=await api('/api/schedules');app.schedules=data.items;app.scheduleSongs=data.songs||[];renderSchedules(data); }
-function scheduleActionLabel(job){return job.action==='random_song'?t("app.random_song.e0bf4b"):job.action==='play_song'?tf("app.play_song.b056a5", job.song):job.action==='custom_command'?tf("app.custom_command.736dfd", job.command):job.action==='dock'?t("app.return_to_dock.66ed40"):job.action==='reboot'?t("app.reboot_robot.4213d2"):job.action==='restore_master'?tf("app.restore_master.3facea", job.master_name||t("app.unavailable_copy.bd0a28")):tf("app.full_clean_fan.832c78", job.fan_power??3);}
+async function loadSchedules() { const [data,rooms]=await Promise.all([api('/api/schedules'),api('/api/rooms').catch(()=>null)]);app.scheduleRooms=rooms;app.schedules=data.items;app.scheduleSongs=data.songs||[];renderSchedules(data); }
+function scheduleRoomName(id){const room=app.scheduleRooms?.rooms?.find(r=>r.room_id===id);return room?.label?`${room.label} · ${tf('app.rooms_label',id)}`:tf('app.rooms_label',id);}
+function scheduleRoomsSummary(job){return [t('app.schedule_rooms_title'),...(job.room_overrides||[]).map(r=>`${scheduleRoomName(r.room_id)}: ${r.times===1?t('app.rooms_one_pass'):tf('app.rooms_pass_count',r.times)}${r.fan_power?` · ${tf('app.schedule_rooms_power_value',r.fan_power)}`:''}`)].join(' · ');}
+function scheduleActionLabel(job){if(job.action==='clean_rooms')return scheduleRoomsSummary(job);return job.action==='random_song'?t("app.random_song.e0bf4b"):job.action==='play_song'?tf("app.play_song.b056a5", job.song):job.action==='custom_command'?tf("app.custom_command.736dfd", job.command):job.action==='dock'?t("app.return_to_dock.66ed40"):job.action==='reboot'?t("app.reboot_robot.4213d2"):job.action==='restore_master'?tf("app.restore_master.3facea", job.master_name||t("app.unavailable_copy.bd0a28")):tf("app.full_clean_fan.832c78", job.fan_power??3);}
 function scheduleRejectionReason(code){return ({outside_due_minute:t('app.schedule_outside_due_minute'),already_processed_today:t('app.schedule_already_processed_today'),clock_moved_backwards:t('app.schedule_clock_moved_backwards'),clock_unconfirmed:t('app.schedule_clock_unconfirmed'),crontab_pending:t('app.schedule_crontab_pending')})[code]||code.replaceAll('_',' ');}
 function renderExternalCron(data){
  const list=$('external-cron-list');list.replaceChildren();
@@ -509,7 +538,7 @@ function renderSchedules(data) {
  if(next)$('next-routine-time').textContent=new Intl.DateTimeFormat(t("app.en_gb.9c0e44"),{timeZone:robotTimezone,weekday:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(next.next_run*1000));
  $('next-routine-detail').textContent=next?next.label:t("app.no_schedules_yet.fbbd55");
 }
-function schedulePayload(job){const {id,label,time,days,enabled,action,confirm_action,master_uid,master_revision,master_name,fan_power,song,command}=job;return {id,label,time,days,enabled,action:action||'clean',confirm_action:Boolean(confirm_action),master_uid,master_revision,master_name,...((action||'clean')==='clean'&&fan_power!==undefined?{fan_power}:{}),...(action==='play_song'?{song}:{}),...(action==='custom_command'?{command}:{})};}
+function schedulePayload(job){const {id,label,time,days,enabled,action,confirm_action,master_uid,master_revision,master_name,fan_power,song,command,room_map_id,room_overrides}=job;return {id,label,time,days,enabled,action:action||'clean',confirm_action:Boolean(confirm_action),master_uid,master_revision,master_name,...((action||'clean')==='clean'&&fan_power!==undefined?{fan_power}:{}),...(action==='clean_rooms'?{room_map_id,room_overrides}:{}),...(action==='play_song'?{song}:{}),...(action==='custom_command'?{command}:{})};}
 async function saveSchedules(items) {
  if(app.busy)return false;app.busy=true;
  const clean=items.map(schedulePayload);
@@ -517,18 +546,66 @@ async function saveSchedules(items) {
  } catch(error) {showError(error);await loadSchedules().catch(()=>{});return false;}finally{app.busy=false;}
 }
 function renderDays() { const picker=$('day-picker');picker.replaceChildren();for(const day of [1,2,3,4,5,6,0]) {const b=document.createElement('button');b.type='button';b.textContent=dayNames[day];b.className=app.days.has(day)?'selected':'';b.setAttribute('aria-label',dayFull[day]);b.setAttribute('aria-pressed',String(app.days.has(day)));b.addEventListener('click',()=>{app.days.has(day)?app.days.delete(day):app.days.add(day);renderDays();});picker.append(b);} }
+function scheduleRoomsAvailable(){
+ const doc=app.scheduleRooms,rows=doc?.rooms;
+ return Boolean(doc?.available&&doc.map_context?.map_id&&Array.isArray(rows)&&rows.length>0&&rows.length<=16&&rows.every(r=>Number.isInteger(r.room_id)&&r.room_id>=0&&r.room_id<=255)&&new Set(rows.map(r=>r.room_id)).size===rows.length);
+}
+function scheduleRoomsProblem(){
+ if(!scheduleRoomsAvailable())return t('app.schedule_rooms_unavailable');
+ const doc=app.scheduleRooms;
+ if(app.scheduleRoomMap!==doc.map_context.map_id||(app.scheduleRoomOverrides||[]).some(o=>!doc.rooms.some(r=>r.room_id===o.room_id)||o.fan_power&&!doc.power_available))return t('app.schedule_rooms_review');
+ return '';
+}
+function renderScheduleRooms(){
+ const list=$('schedule-rooms-list');list.replaceChildren();
+ const head=document.createElement('div');head.className='schedule-room-head';head.setAttribute('aria-hidden','true');for(const key of ['app.schedule_rooms_room','app.schedule_rooms_passes','app.schedule_rooms_power']){const cell=document.createElement('span');cell.textContent=t(key);head.append(cell);}list.append(head);
+ list.setAttribute('aria-label',t('app.schedule_rooms_all'));
+ const available=scheduleRoomsAvailable(),problem=scheduleRoomsProblem();
+ $('schedule-action').querySelector('[value="clean_rooms"]').disabled=!available;
+ $('schedule-rooms-unavailable').textContent=t('app.schedule_rooms_unavailable');$('schedule-rooms-unavailable').classList.toggle('hidden',available);
+ $('schedule-rooms-status').textContent=problem||[t('app.schedule_rooms_defaults'),...(!app.scheduleRooms?.power_available?[t('app.schedule_rooms_power_unavailable')]:[])].join(' ');
+ $('schedule-rooms-reset').classList.toggle('hidden',!available||!problem);
+ $('schedule-rooms-count').textContent=available?tf('app.schedule_rooms_count',app.scheduleRooms.rooms.length):'';
+ $('schedule-rooms-scroll-hint').classList.toggle('hidden',!available||app.scheduleRooms.rooms.length<=3);
+ for(const room of available?app.scheduleRooms.rooms:[]){
+  const row=document.createElement('div');row.className='schedule-room-row';
+  const name=document.createElement('strong');name.textContent=scheduleRoomName(room.room_id);row.append(name);
+  const override=app.scheduleRoomOverrides.find(o=>o.room_id===room.room_id);
+  for(const [field,key,values] of [['times','app.schedule_rooms_passes',[1,2,3]],['fan_power','app.schedule_rooms_power',[0,1,2,3]]]){
+   const label=document.createElement('label');label.className='field';const title=document.createElement('span');title.className='schedule-room-caption';title.textContent=t(key);const select=document.createElement('select');select.dataset.roomId=room.room_id;select.dataset.roomField=field;select.setAttribute('aria-label',`${t(key)} · ${scheduleRoomName(room.room_id)}`);
+   for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=field==='times'?String(value):value===0?t('app.schedule_rooms_native'):t(['','app.schedule_rooms_quiet','app.schedule_rooms_normal','app.schedule_rooms_strong'][value]);select.append(option);}
+   select.value=String(override?.[field]??(field==='times'?1:0));select.disabled=field==='fan_power'&&!app.scheduleRooms.power_available;
+   select.addEventListener('change',()=>{
+    const current={room_id:room.room_id,times:1,...app.scheduleRoomOverrides.find(o=>o.room_id===room.room_id)};
+    if(field==='fan_power'&&select.value==='0')delete current.fan_power;else current[field]=Number(select.value);
+    app.scheduleRoomOverrides=app.scheduleRoomOverrides.filter(o=>o.room_id!==room.room_id);
+    if(current.times!==1||current.fan_power)app.scheduleRoomOverrides.push(current);
+    app.scheduleRoomOverrides.sort((a,b)=>a.room_id-b.room_id);updateScheduleAction();
+   });label.append(title,select);row.append(label);
+  }
+  list.append(row);
+ }
+ list.dispatchEvent(new Event('zigma-selects',{bubbles:true}));
+}
+$('schedule-rooms-reset').addEventListener('click',()=>{app.scheduleRoomMap=app.scheduleRooms?.map_context?.map_id||'';app.scheduleRoomOverrides=[];renderScheduleRooms();updateScheduleAction();});
 function updateScheduleAction(){
  const action=$('schedule-action').value,restore=action==='restore_master',special=action==='reboot'||restore;
+ $('schedule-dialog').classList.toggle('rooms-schedule',action==='clean_rooms');
  $('schedule-song-field').classList.toggle('hidden',action!=='play_song');$('schedule-song').required=action==='play_song';
  $('schedule-command-field').classList.toggle('hidden',action!=='custom_command');$('schedule-command').required=action==='custom_command';
  $('schedule-fan-field').classList.toggle('hidden',action!=='clean');
+ $('schedule-rooms-field').classList.toggle('hidden',action!=='clean_rooms');
+ $('schedule-save').disabled=action==='clean_rooms'&&!!scheduleRoomsProblem();
  $('schedule-master-field').classList.toggle('hidden',!restore);$('schedule-master').required=restore;
  $('schedule-confirm-field').classList.toggle('hidden',!special);$('schedule-action-confirm').required=special;
- $('schedule-action-note').textContent=action==='random_song'?t("app.plays_a_random_mp3_using_play_random_son.3feb2e"):action==='play_song'?t("app.plays_the_selected_file_from_the_songs_f.7e23b3"):action==='custom_command'?t("app.runs_your_shell_command_as_root_on_the_r.9deb97"):action==='dock'?t("app.stops_cleaning_and_returns_to_the_base_a.da6cb3"):action==='reboot'?t("app.reboots_both_controllers_directly_at_the.3d0500"):restore?t("app.restores_this_protected_copy_without_sta.fa916d"):t("app.sends_zigmactl_clean_directly_at_the_sel.12e28e");
+ $('schedule-action-note').textContent=action==='clean_rooms'?t('app.schedule_rooms_note'):action==='random_song'?t("app.plays_a_random_mp3_using_play_random_son.3feb2e"):action==='play_song'?t("app.plays_the_selected_file_from_the_songs_f.7e23b3"):action==='custom_command'?t("app.runs_your_shell_command_as_root_on_the_r.9deb97"):action==='dock'?t("app.stops_cleaning_and_returns_to_the_base_a.da6cb3"):action==='reboot'?t("app.reboots_both_controllers_directly_at_the.3d0500"):restore?t("app.restores_this_protected_copy_without_sta.fa916d"):t("app.sends_zigmactl_clean_directly_at_the_sel.12e28e");
 }
 $('schedule-action').addEventListener('change',()=>{$('schedule-action-confirm').checked=false;updateScheduleAction();});
 async function openSchedule(job=null) {
- let copies=[];try{copies=(await api('/api/map-library')).items.filter(copy=>!copy.deleted&&copy.verified!==false);}catch(error){/* Full clean and reboot remain available if the library is unavailable. */}
+ const [library,rooms]=await Promise.all([api('/api/map-library').catch(()=>({items:[]})),api('/api/rooms').catch(()=>null)]);
+ const copies=library.items.filter(copy=>!copy.deleted&&copy.verified!==false);
+ app.scheduleRooms=rooms;app.scheduleRoomMap=job?.room_map_id||rooms?.map_context?.map_id||'';
+ app.scheduleRoomOverrides=structuredClone(job?.room_overrides||[]);renderScheduleRooms();
  const select=$('schedule-master');select.replaceChildren();for(const copy of copies){const option=document.createElement('option');option.value=copy.uid;option.textContent=tf("app.map.4b478a", copy.name, copy.id);option.dataset.revision=copy.revision;select.append(option);}
  if(!copies.length||job?.master_uid&&!copies.some(copy=>copy.uid===job.master_uid)){const option=document.createElement('option');option.value=job?.master_uid||'';option.textContent=job?.master_uid?t("app.saved_copy_unavailable_choose_another.3ff5fd"):t("app.no_verified_master_copies.dd9e31");option.dataset.revision=job?.master_revision||'';select.prepend(option);}
  if(job?.master_uid)select.value=job.master_uid;
@@ -537,9 +614,10 @@ async function openSchedule(job=null) {
  app.editingId=job?.id??null;app.days=new Set(job?.days || [1,2,3,4,5]);$('schedule-dialog-title').textContent=job?t("app.edit_schedule.01950b"):t("app.new_schedule.936006");$('schedule-label').value=job?.label || '';$('schedule-time').value=job?.time || '09:30';$('schedule-error').classList.add('hidden');renderDays();$('schedule-dialog').showModal();
 }
 $('schedule-form').addEventListener('submit',async event=>{event.preventDefault();const label=$('schedule-label').value.trim();if(!app.days.size||!label){$('schedule-error').textContent=t("app.choose_at_least_one_day_and_enter_a_name.2bb638");$('schedule-error').classList.remove('hidden');return;}
- const old=app.schedules.find(x=>x.id===app.editingId);const item={id:app.editingId,label,time:$('schedule-time').value,days:[...app.days].sort(),enabled:old?.enabled??true,action:$('schedule-action').value,song:$('schedule-song').value.trim(),command:$('schedule-command').value,...($('schedule-action').value==='clean'?{fan_power:Number($('schedule-fan-power').value)}:{}),confirm_action:$('schedule-action-confirm').checked,master_uid:$('schedule-master').value,master_revision:$('schedule-master').selectedOptions[0]?.dataset.revision||''};
+ if($('schedule-action').value==='clean_rooms'&&scheduleRoomsProblem()){$('schedule-error').textContent=scheduleRoomsProblem();$('schedule-error').classList.remove('hidden');return;}
+ const old=app.schedules.find(x=>x.id===app.editingId);const item={id:app.editingId,label,time:$('schedule-time').value,days:[...app.days].sort(),enabled:old?.enabled??true,action:$('schedule-action').value,song:$('schedule-song').value.trim(),command:$('schedule-command').value,...($('schedule-action').value==='clean'?{fan_power:Number($('schedule-fan-power').value)}:{}),...($('schedule-action').value==='clean_rooms'?{room_map_id:app.scheduleRoomMap,room_overrides:app.scheduleRoomOverrides}:{}),confirm_action:$('schedule-action-confirm').checked,master_uid:$('schedule-master').value,master_revision:$('schedule-master').selectedOptions[0]?.dataset.revision||''};
  const items=app.editingId?app.schedules.map(x=>x.id===app.editingId?item:x):[...app.schedules,item];
- const button=event.submitter;button.disabled=true;try{if(await saveSchedules(items))$('schedule-dialog').close();}finally{button.disabled=false;}
+ const button=event.submitter;button.disabled=true;try{if(await saveSchedules(items))$('schedule-dialog').close();}finally{updateScheduleAction();}
 });
 function mapDisplay(map,status,mode='map',now=Date.now()/1000) {if(map?.reset_pending||status?.map_reset_pending)return {map:null,geometry:false};const g=status?.map_geometry;const age=now-g?.cache_read_at;const valid=g?.available&&age>=0&&age<=15&&Number.isInteger(g.width)&&Number.isInteger(g.height)&&g.width>0&&g.height>0;const raster=map?.available&&Array.isArray(map.cells)&&map.cells.length===map.width*map.height;const relocating=status?.working_status==='Relocation';const changed=valid&&/^\d+$/.test(String(g.map_id??''))&&/^\d+$/.test(String(map?.map_id??''))&&String(g.map_id)!==String(map.map_id);if(relocating||changed)return {map:valid?g:null,geometry:true};if(mode==='geometry')return {map:valid?g:raster?map:null,geometry:true};return raster?{map,geometry:false}:{map:valid?g:null,geometry:true};}
 function savedReferenceSlot(catalog) {const ref=catalog?.native_reference_id,slot=catalog?.reference_file_slot;if(catalog?.reference_ambiguous||!/^([1-9][0-9]*)$/.test(ref||'')||!(/^(0|[1-9][0-9]*)$/.test(slot??'')))return null;const matches=(catalog.items||[]).filter(item=>item.native_reference_id===ref);return matches.length===1&&matches[0].id===slot?slot:null;}
@@ -614,7 +692,7 @@ function drawMap() {
  if(nav){const p=toScreen(nav,g);ctx.strokeStyle=nav?'#487b98':cssVar('--legend-robot','#487b98');ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+18*Math.cos(nav.heading),p.y+18*Math.sin(nav.heading));ctx.stroke();}
  document.querySelector('.legend-robot').style.background=nav?'#487b98':marker&&marker.quality!=='recorded'?cssVar('--legend-base','#436b53'):cssVar('--legend-path','#b4a181');
  $('position-legend').textContent=nav?t("app.navigation_position_cached.d93b02"):marker?.quality==='reported'?t("app.reported_position.bbaf69"):estimate?t("app.position_estimate_updating.2d1684"):marker?t("app.last_recorded_point_not_live.832ece"):t("app.position_unavailable.036e44");
- $('map-description').textContent=map.source==='synthetic'?t("app.an_example_home_without_private_data.03fef1"):t("app.map_received_from_the_agent.dad0f3");$('map-freshness').textContent=map.source==='synthetic'?t("app.simulated_data.509c08"):(nav?t("app.navigation_pose_and_heading_from_cache_p.c92a76"):(map.warning || t("app.last_received_path_freshness_unknown.c2732b")));
+ $('map-description').textContent=map.source==='synthetic'?t("app.an_example_home_without_private_data.03fef1"):t("app.map_received_from_the_agent.dad0f3");$('map-freshness').textContent=map.source==='synthetic'?t("app.simulated_data.509c08"):(nav?t("app.navigation_pose_and_heading_from_cache_p.c92a76"):(systemText(map.warning) || t("app.last_received_path_freshness_unknown.c2732b")));
  if(geometryOnly&&!display.detailed){$('map-description').textContent=app.status?.working_status==='Relocation'?t("app.relocating_path_view.873d25"):app.mapView==='geometry'?t("app.path_read_only.692a72"):t("app.current_map_unavailable_showing_path.816abe");$('map-freshness').textContent=map.frame==='native_geometry_bounds'?t("app.native_zone_geometry_units_and_measureme.74f5c8"):t("app.path_and_available_zones_measurement_tim.97521c");}
  if(display.detailed){ctx.restore();$('map-description').textContent=editableMapFrame()?t("app.detailed_occupancy_editing_in_the_curren.112542"):t("app.detailed_occupancy_saved_map_read_only.e4dc0c");$('map-freshness').textContent=t("app.saved_occupancy_cached_overlays_alignmen.4054c8");}
 
@@ -698,12 +776,61 @@ function roomsWaiting(){return app.rooms?.operation?.phase==='waiting';}
 function roomsEditable(){return Boolean(roomsAligned()&&app.rooms.editable&&app.connected&&!app.busy&&!app.activeArea?.locked&&!app.pendingZones);}
 function roomAtPoint(p,rooms){if(!p)return null;for(const r of rooms||[]){const pts=r.points||[];let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;}if(inside)return r.room_id;}return null;}
 function roomCentroid(points){let area=0,x=0,y=0;for(let i=0,j=points.length-1;i<points.length;j=i++){const p=points[j],q=points[i],c=p.x*q.y-q.x*p.y;area+=c;x+=(p.x+q.x)*c;y+=(p.y+q.y)*c;}if(Math.abs(area)<1e-9)return {x:points.reduce((sum,p)=>sum+p.x,0)/points.length,y:points.reduce((sum,p)=>sum+p.y,0)/points.length};return {x:x/(3*area),y:y/(3*area)};}
-function toggleRoom(id){if(id===null||app.roomSplit)return;const i=app.roomPick.indexOf(id);if(i>=0)app.roomPick.splice(i,1);else app.roomPick.push(id);app.roomLine=null;renderRooms();drawMap();}
-function clearRooms(){app.roomPick=[];app.roomLine=null;app.roomSplit=false;}
+function roomPassCount(id){const times=app.roomPasses.get(id);return [1,2,3].includes(times)?times:1;}
+function clearRooms(){app.roomPick=[];app.roomPasses.clear();app.roomSelectionContext=null;app.roomLine=null;app.roomSplit=false;}
+function syncRoomSelection(){
+ const aligned=roomsAligned(),context=aligned?app.rooms.map_context:null;
+ // Room IDs are only meaningful for this exact map and room layout.
+ const key=context?JSON.stringify([roomContextKey(context),context.room_signature]):null;
+ if(key!==app.roomSelectionContext||!aligned){clearRooms();app.roomSelectionContext=key;}
+ const ids=new Set(aligned?app.rooms.rooms.map(r=>r.room_id):[]);
+ app.roomPick=app.roomPick.filter(id=>ids.has(id));
+ for(const id of app.roomPasses.keys())if(!app.roomPick.includes(id))app.roomPasses.delete(id);
+ if(app.roomSplit&&app.roomPick.length!==1){app.roomSplit=false;app.roomLine=null;}
+ return aligned;
+}
+function toggleRoom(id){
+ if(!syncRoomSelection()||id===null||app.roomSplit||app.busy||roomsWaiting()||!app.rooms.rooms.some(r=>r.room_id===id))return;
+ const i=app.roomPick.indexOf(id);
+ if(i>=0){app.roomPick.splice(i,1);app.roomPasses.delete(id);}else app.roomPick.push(id);
+ app.roomLine=null;renderRooms();drawMap();
+}
+function setRoomPasses(id,times){
+ if(!syncRoomSelection()||!roomsEditable()||roomsWaiting()||app.roomSplit||!app.roomPick.includes(id)||![1,2,3].includes(times))return;
+ app.roomPasses.set(id,times);renderRooms();
+}
+function roomCleanPayload(){
+ if(!syncRoomSelection()||!roomsEditable()||roomsWaiting()||app.roomSplit||!app.roomPick.length||app.roomPick.length>16)return null;
+ return {rooms:app.roomPick.map(room_id=>({room_id,times:roomPassCount(room_id)}))};
+}
+async function cleanSelectedRooms(){const payload=roomCleanPayload();if(payload)await sendRooms('room_clean',payload);}
+function roomLabel(id){const label=app.rooms?.rooms?.find(r=>r.room_id===id)?.label;return label||tf('app.rooms_label',id);}
+async function renameSelectedRoom(){
+ if(app.roomPick.length!==1||app.busy||roomsWaiting())return;
+ const id=app.roomPick[0],context=structuredClone(app.rooms.map_context),dialog=$('room-name-dialog');
+ $('room-name-value').value=app.rooms.rooms.find(r=>r.room_id===id)?.label||'';
+ $('room-name-error').textContent='';dialog.returnValue='cancel';dialog.showModal();
+ const accepted=await new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='save'),{once:true}));
+ if(!accepted)return;
+ app.busy=true;renderRooms();
+ try{app.rooms=await api('/api/rooms/label',{method:'PUT',body:JSON.stringify({room_id:id,label:$('room-name-value').value.trim(),map_context:context})});}
+ catch(error){showError(error);}finally{app.busy=false;renderRooms();drawMap();}
+}
+async function clearAllRooms(){
+ if(!app.rooms?.clear_available||!roomsEditable()||roomsWaiting()||app.roomSplit)return;
+ const context=structuredClone(app.rooms.map_context);
+ if(!await confirmMapAction(t('app.rooms_clear_title'),t('app.rooms_clear_detail'),t('app.rooms_clear_button')))return;
+ // Check again after the confirmation: the map or robot state may have changed.
+ if(!roomsEditable()||roomsWaiting()||JSON.stringify(context)!==JSON.stringify(app.rooms.map_context))return;
+ await sendRooms('room_clear',{map_context:context,confirm:true});
+}
+function roomCleanSummary(){
+ return app.roomPick.map(id=>`${roomLabel(id)}: ${roomPassCount(id)===1?t('app.rooms_one_pass'):tf('app.rooms_pass_count',roomPassCount(id))}`).join(' · ');
+}
 function drawRooms(ctx,g){
  for(const room of app.rooms.rooms){const pts=room.points;if(!pts?.length)continue;const picked=app.roomPick.indexOf(room.room_id),color=roomColor(room.room_id);
   ctx.beginPath();pts.forEach((p,i)=>{const q=toScreen(p,g);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.closePath();ctx.fillStyle=color+(picked>=0?'66':'26');ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=picked>=0?2.4:1.2;ctx.stroke();
-  const c=toScreen(roomCentroid(pts),g),label=picked>=0&&app.roomPick.length>1?`${picked+1} · ${tf('app.rooms_label',room.room_id)}`:tf('app.rooms_label',room.room_id);
+  const c=toScreen(roomCentroid(pts),g),label=picked>=0&&app.roomPick.length>1?`${picked+1} · ${roomLabel(room.room_id)}`:roomLabel(room.room_id);
   ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle=cssVar('--map-label-halo','#ffffffd9');ctx.strokeText(label,c.x,c.y);ctx.fillStyle=cssVar('--map-label','#253b32');ctx.fillText(label,c.x,c.y);ctx.textAlign='start';}
  if(app.roomLine){const a=toScreen(app.roomLine.a,g),b=toScreen(app.roomLine.b,g);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='#c0392b';ctx.lineWidth=2.5;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);for(const p of [a,b]){ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fillStyle='#c0392b';ctx.fill();}}
 }
@@ -719,6 +846,8 @@ function roomsStatusText(){
  if(!r.available)return {unsupported:t('app.rooms_unsupported'),map_unavailable:t('app.rooms_map_unavailable'),rooms_unavailable:t('app.rooms_none'),rooms_malformed:t('app.rooms_malformed')}[r.reason]||t('app.rooms_none');
  if(!roomsAligned())return t('app.rooms_other_map');
  const op=r.operation,recent=op&&Number.isFinite(op.resolved_at)&&sTime()-op.resolved_at<60;
+ if(op?.phase==='clear_unconfirmed'&&op.map_id===r.map_context?.map_id)return t('app.rooms_clear_unconfirmed');
+ if(op?.phase==='clear_changed'&&op.map_id===r.map_context?.map_id)return t('app.rooms_clear_changed');
  if(op?.phase==='waiting')return t('app.rooms_waiting');
  if(recent){const outcome=roomOutcomeText(op);if(outcome)return outcome;}
  if(app.roomSplit)return app.roomLine?t('app.rooms_split_ready'):tf('app.rooms_split_draw',app.roomPick[0]);
@@ -728,21 +857,52 @@ function roomsStatusText(){
 function renderRooms(){
  document.querySelector('[data-tool=rooms]').classList.toggle('hidden',!app.status?.capabilities?.rooms);
  const show=app.tool==='rooms';$('rooms-panel').classList.toggle('hidden',!show);if(!show)return;
- const aligned=roomsAligned(),ids=new Set(aligned?app.rooms.rooms.map(r=>r.room_id):[]);app.roomPick=app.roomPick.filter(id=>ids.has(id));if(app.roomSplit&&app.roomPick.length!==1){app.roomSplit=false;app.roomLine=null;}
- $('rooms-status').textContent=roomsStatusText();
- const list=$('room-list');list.replaceChildren();
- if(aligned)for(const room of [...app.rooms.rooms].sort((a,b)=>a.room_id-b.room_id)){const chip=document.createElement('button');chip.type='button';chip.className='room-chip'+(app.roomPick.includes(room.room_id)?' selected':'');const swatch=document.createElement('i');swatch.style.background=roomColor(room.room_id);chip.append(swatch,tf('app.rooms_label',room.room_id));chip.setAttribute('aria-pressed',String(app.roomPick.includes(room.room_id)));chip.disabled=app.roomSplit;chip.addEventListener('click',()=>toggleRoom(room.room_id));list.append(chip);}
- const editable=roomsEditable(),n=app.roomPick.length,waiting=roomsWaiting();
- $('room-clean').textContent=n>1?tf('app.rooms_clean_n',n):t('app.rooms_clean');$('room-clean').disabled=!editable||n<1||app.roomSplit;
+ const aligned=syncRoomSelection(),editable=roomsEditable(),n=app.roomPick.length,waiting=roomsWaiting();
+ $('rooms-status').textContent=n>16?tf('app.rooms_max_selected',16):roomsStatusText();
+ const summary=$('room-clean-summary');summary.hidden=!n||app.roomSplit;
+ const summaryText=summary.hidden?'':tf('app.rooms_clean_plan',roomCleanSummary());
+ if(summary.textContent!==summaryText)summary.textContent=summaryText;
+ const list=$('room-list'),rooms=aligned?[...app.rooms.rooms].sort((a,b)=>a.room_id-b.room_id):[];
+ const passLabel=t('app.rooms_passes');
+ // Polling must not replace focused controls while the selection is unchanged.
+ const renderKey=JSON.stringify([app.roomSelectionContext,app.roomSplit,app.busy,editable,waiting,passLabel,t('app.rooms_passes_for'),rooms.map(r=>[r.room_id,roomLabel(r.room_id),app.roomPick.includes(r.room_id),roomPassCount(r.room_id)])]);
+ if(list.dataset.renderKey!==renderKey){
+  const focused=document.activeElement?.dataset?.roomControl;
+  list.replaceChildren();list.dataset.renderKey=renderKey;let restoreFocus=null;
+  for(const room of rooms){
+   const id=room.room_id,picked=app.roomPick.includes(id),label=roomLabel(id);
+   const item=document.createElement('span');item.className='room-choice';
+   const chip=document.createElement('button');chip.type='button';chip.className='room-chip'+(picked?' selected':'');chip.dataset.roomControl=String(id);
+   const swatch=document.createElement('i');swatch.style.background=roomColor(id);chip.append(swatch,label);chip.setAttribute('aria-pressed',String(picked));chip.disabled=app.roomSplit||app.busy||waiting;chip.addEventListener('click',()=>toggleRoom(id));item.append(chip);
+   if(focused===chip.dataset.roomControl)restoreFocus=chip;
+   if(picked&&!app.roomSplit){
+    const passes=document.createElement('span');passes.className='room-passes';passes.setAttribute('role','group');passes.setAttribute('aria-label',tf('app.rooms_passes_for',label));
+    const caption=document.createElement('span');caption.textContent=passLabel;passes.append(caption);
+    for(const times of [1,2,3]){
+     const button=document.createElement('button');button.type='button';button.textContent=times+'×';button.dataset.roomControl=id+':'+times;
+     button.setAttribute('aria-pressed',String(roomPassCount(id)===times));button.disabled=!editable||waiting;
+     button.addEventListener('click',()=>setRoomPasses(id,times));passes.append(button);
+     if(focused===button.dataset.roomControl)restoreFocus=button;
+    }
+    item.append(passes);
+   }
+   list.append(item);
+  }
+  if(restoreFocus&&!restoreFocus.disabled)restoreFocus.focus({preventScroll:true});
+ }
+ $('room-clean').textContent=n>1?tf('app.rooms_clean_n',n):t('app.rooms_clean');$('room-clean').disabled=!editable||waiting||n<1||n>16||app.roomSplit;
  $('room-merge').disabled=!editable||waiting||n!==2||app.roomSplit;
  $('room-split').textContent=app.roomSplit?t('app.rooms_split_apply'):t('html.rooms_split');$('room-split').disabled=!editable||waiting||n!==1||(app.roomSplit&&!app.roomLine);
- $('room-cancel').disabled=!n&&!app.roomSplit;
+ $('room-cancel').disabled=app.busy||(!n&&!app.roomSplit);
+ if($('room-rename'))$('room-rename').disabled=app.busy||waiting||n!==1||app.roomSplit;
+ if($('room-clear-all')){$('room-clear-all').hidden=!app.rooms?.clear_available;$('room-clear-all').disabled=!editable||waiting||app.roomSplit;}
+
 }
 async function loadRooms(){
  const before=app.rooms?.operation;app.rooms=await api('/api/rooms');
  const after=app.rooms?.operation;if(before?.phase==='waiting'&&after&&after.phase!=='waiting'&&after.dispatched_at===before.dispatched_at){const outcome=roomOutcomeText(after);if(outcome)toast(outcome);}
 }
-async function sendRooms(action,extra){const ok=await sendCommand(action,{...extra,map_context:app.rooms.map_context});if(ok){clearRooms();await loadRooms().catch(()=>{});renderRooms();drawMap();}}
+async function sendRooms(action,extra){const request=sendCommand(action,{...extra,map_context:app.rooms.map_context});renderRooms();const ok=await request;if(ok){clearRooms();await loadRooms().catch(()=>{});}renderRooms();drawMap();}
 function visibleMapZones(map) {return (map.zones||[]).filter((zone,index)=>!((app.tool==='zone'||app.tool==='wall')&&app.selection&&app.editingZone===index));}
 function zoneAtPoint(point,map) {for(let index=(map.zones||[]).length-1;index>=0;index--){const rect=zoneRectangle(map.zones[index]);if(rect&&insideSelection(point,rect))return index;}return null;}
 function insideSelection(point,rect) {if(point&&rect?.wall){const dx=point.x-rect.x,dy=point.y-rect.y,len=rect.width**2+rect.height**2,t=len?Math.max(0,Math.min(1,(dx*rect.width+dy*rect.height)/len)):0;return Math.hypot(dx-t*rect.width,dy-t*rect.height)<=2;}return Boolean(point&&rect&&point.x>=rect.x&&point.x<=rect.x+rect.width&&point.y>=rect.y&&point.y<=rect.y+rect.height);}
@@ -846,13 +1006,32 @@ canvas.addEventListener('pointerleave',()=>{app.hoverScreen=null;$('map-coordina
 canvas.addEventListener('wheel',event=>{event.preventDefault();app.view.zoom=Math.max(.65,Math.min(4,app.view.zoom*(event.deltaY<0?1.12:.9)));drawMap();},{passive:false});
 canvas.addEventListener('keydown',event=>{if(event.key==='Escape'){if(app.editingZone!==null&&(app.tool==='zone'||app.tool==='wall')){app.editingZone=null;app.zoneBase=structuredClone(app.map?.zones||[]);if(app.tool==='zone')$('zone-restriction').value='all';if(typeof renderZones==='function')renderZones();}app.selection=null;if(app.tool==='rooms')clearRooms();renderSelection();renderRooms();drawMap();}if(event.key==='+'||event.key==='='){app.view.zoom=Math.min(4,app.view.zoom*1.2);drawMap();}if(event.key==='-'){app.view.zoom=Math.max(.65,app.view.zoom/1.2);drawMap();}});
 new ResizeObserver(drawMap).observe(canvas);
+// Align the map panel with Next routine on desktop; keep the compact mobile map.
+(()=>{
+ const panel=document.querySelector('.map-panel'),stage=document.querySelector('.map-stage'),next=document.querySelector('.next-routine');
+ if(!panel||!stage||!next)return;
+ let frame;
+ const sync=()=>{frame=null;if(innerWidth<1000){stage.style.removeProperty('--aligned-map-height');return;}
+  if(!panel.getBoundingClientRect().height)return;
+  const minimum=parseFloat(getComputedStyle(stage).minHeight)||280;
+  const desired=Math.max(minimum,next.getBoundingClientRect().bottom-panel.getBoundingClientRect().top-(panel.getBoundingClientRect().height-stage.getBoundingClientRect().height));
+  if(Math.abs(stage.getBoundingClientRect().height-desired)>1)stage.style.setProperty('--aligned-map-height',desired+'px');
+ };
+ const schedule=()=>{if(!frame)frame=requestAnimationFrame(sync);};
+ const observer=new ResizeObserver(schedule);observer.observe(panel);observer.observe(document.querySelector('.right-column'));
+ window.addEventListener('resize',schedule);schedule();
+})();
+
 for(const key of ['x','y','width','height'])$(`rect-${key}`).addEventListener('input',()=>{if(!app.selection)return;const value=Number($(`rect-${key}`).value);if(!Number.isFinite(value))return;app.selection[key]=value;drawMap();});
 $('apply-selection').addEventListener('click',async()=>{if(app.tool==='zone'||app.tool==='wall'){if(!app.selection)return;const ok=await changeZone(app.editingZone===null?'add':'update',app.editingZone);if(ok){app.selection=null;renderSelection();drawMap();}return;}
  const rects=areaRects().map(r=>({x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)}));if(!rects.length)return;
  const ok=await sendCommand('area_clean',rects.length===1?{rect:rects[0],rects,map_context:app.selectionContext}:{rects,map_context:app.selectionContext});if(ok){app.selection=null;app.areaQueue=[];renderSelection();drawMap();}});
 $('add-area').addEventListener('click',addArea);
 $('room-cancel').addEventListener('click',()=>{clearRooms();renderRooms();drawMap();});
-$('room-clean').addEventListener('click',()=>{if(app.roomPick.length)sendRooms('room_clean',{rooms:app.roomPick.map(room_id=>({room_id,times:1}))});});
+$('room-clean').addEventListener('click',cleanSelectedRooms);
+$('room-rename').addEventListener('click',renameSelectedRoom);
+$('room-name-cancel').addEventListener('click',()=>$('room-name-dialog').close('cancel'));
+$('room-clear-all').addEventListener('click',clearAllRooms);
 $('room-merge').addEventListener('click',()=>{if(app.roomPick.length===2)sendRooms('room_merge',{room_ids:[...app.roomPick]});});
 $('room-split').addEventListener('click',()=>{if(app.roomPick.length!==1)return;if(!app.roomSplit){app.roomSplit=true;app.roomLine=null;renderRooms();drawMap();return;}if(app.roomLine)sendRooms('room_split',{room_id:app.roomPick[0],line:[app.roomLine.a,app.roomLine.b]});});
 $('cancel-selection').addEventListener('click',()=>{if(app.tool==='zone'||app.tool==='wall'){app.editingZone=null;app.zoneBase=structuredClone(app.map?.zones||[]);if(app.tool==='zone')$('zone-restriction').value='all';}app.selection=null;app.areaQueue=[];renderSelection();if(typeof renderZones==='function')renderZones();drawMap();});
@@ -1161,6 +1340,12 @@ function floorOutcome(restoration,pending){
  if(!pending||!restoration||restoration.operation_uid!==pending.operationUid||restoration.uid!==pending.uid)return null;
  return ({new_map_observed:'app.master_restored',native_restored:'app.map_import_confirmed',restore_failed:'app.native_restore_failed',superseded:'app.old_restoration_superseded',not_sent:'app.floor_unconfirmed'})[restoration.phase]||null;
 }
+// restore_master returns a JSON 400/409 before dispatch, or the explicit
+// state-persistence failure. A missing response (including HTTP 503 after
+// a helper timeout) cannot establish that the native order was not sent.
+function floorRestoreRejected(error){
+ return Boolean(typeof error?.code==='string'&&error.code&&([400,401,403,409].includes(error.status)||(error.status===500&&error.code==='Restore could not be recorded; no order sent')));
+}
 function floorControlReady(){
  return !floorState.loading&&!floorState.working&&!floorState.pending&&!savedMapMutation&&!app.busy&&!manualHolding&&!app.pending&&!app.activeArea?.locked&&!app.pendingZones&&app.connected&&floorCanRestore(floorState.catalog,app.status);
 }
@@ -1218,9 +1403,14 @@ async function switchFloor(){
    renderStatus();await dispatchMasterRestore(target,catalog,operationUid);
    floorState.message=t('app.master_restoration_pending');
   }catch(error){
-   // A timeout may mean the robot received the request. Never resend;
-   // only matching native feedback can clear this attempt.
-   floorState.message=t('app.floor_unconfirmed')+' '+error.message;app.mapTag=null;
+   if(floorRestoreRejected(error)){
+    floorState.pending=null;floorState.catalog=null;
+    floorState.message=t('app.floor_rejected')+' '+error.message;
+   }else{
+    // A timeout may mean the robot received the request. Never resend;
+    // only matching native feedback can clear this attempt.
+    floorState.message=t('app.floor_unconfirmed')+' '+error.message;app.mapTag=null;
+   }
   }finally{app.busy=false;savedMapMutation=false;renderStatus();}
  }catch(error){floorState.message=t('app.floor_changed')+' '+error.message;}
  finally{floorState.working=false;floorState.lastRead=0;renderFloorSwitch();if(!floorState.pending)loadFloorSwitch();}
@@ -1673,6 +1863,7 @@ $('nor-start').addEventListener('click',async()=>{
   schedulePosition();
  },true);
  for(const select of document.querySelectorAll('select'))enhance(select);
+ document.addEventListener('zigma-selects',event=>{for(const select of event.target.querySelectorAll('select'))enhance(select);});
 })();
 
 // Theme-consistent time picker for the schedule start time.

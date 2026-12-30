@@ -493,6 +493,9 @@ static void room_geometry(const cJSON *in) {
     cJSON *o = stamp();
     cJSON_AddStringToObject(o, "map_id", id->valuestring);
     cJSON_AddItemToObject(o, "room_zone_info", cJSON_Duplicate(rooms, 1));
+    cJSON *request_id = get(get(in, "extend"), "zigma_request_id");
+    if (cJSON_IsString(request_id) && strlen(request_id->valuestring)>=8 && strlen(request_id->valuestring)<=80)
+        cJSON_AddStringToObject(o, "zigma_request_id", request_id->valuestring);
     output("room-snapshot.json", o);
 }
 
@@ -522,11 +525,13 @@ static void metadata_message(const cJSON *in, bool settings) {
             cJSON_AddNumberToObject(o, "Volume", volume->valuedouble);
             accepted++;
         }
-        static const char *const flags[] = {"over_ridge", "ContinueCleaning", NULL};
+        static const char *const flags[] = {"over_ridge", "ContinueCleaning", "zone_policy_enable", NULL};
         for (unsigned i = 0; flags[i]; i++) {
             cJSON *v = get(in, flags[i]);
             if (cJSON_IsBool(v)) {
                 cJSON_AddBoolToObject(o, flags[i], cJSON_IsTrue(v));
+                if (!strcmp(flags[i], "zone_policy_enable"))
+                    cJSON_AddNumberToObject(o, "zone_policy_enable_at_ms", (double)monotonic_ms());
                 accepted++;
             }
         }

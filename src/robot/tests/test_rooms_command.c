@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../src/zigma_rooms_command.h"
+#include "../src/zigma_spatial_profiles.h"
 
 static int encode(long *type, char *text, int argc, ...) {
     char *argv[24];
@@ -19,6 +20,15 @@ int main(void) {
     long type = 0;
     char text[4096];
 
+    assert(zigma_room_clear_pair_hashes(ZIGMA_ISSUE04_APP_SHA,ZIGMA_ISSUE04_NAV_SHA));
+    assert(!zigma_room_clear_pair_hashes(ZIGMA_ORIGINAL_APP_SHA,ZIGMA_ORIGINAL_NAV_SHA));
+    assert(!zigma_room_clear_pair_hashes(ZIGMA_ISSUE04_APP_SHA,ZIGMA_ORIGINAL_NAV_SHA));
+    assert(zigma_room_clear_pair_profiles("zigma-issue04","zigma-issue04"));
+    assert(!zigma_room_clear_pair_profiles("zigma","zigma"));
+    assert(!zigma_room_clear_pair_profiles("puron","puron"));
+    assert(!encode(&type, text, 1, "clear"));
+    assert(type == 0x28 && !text[0]);
+    assert(encode(&type, text, 2, "clear", "1") == 2);
     /* split ID X1 Y1 X2 Y2 -> split_line_x [X1,X2], split_line_y [Y1,Y2] */
     assert(!encode(&type, text, 6, "split", "2", "40", "-10", "40", "-60"));
     assert(type == 11);

@@ -16,10 +16,10 @@ const catalog={items:[{id:'31',name:'Downstairs'},{id:'32',name:'Upstairs'}],nat
 const status={fresh:true,error:'NoError',working_status:'Standby'};
 const t=key=>english[key]??key,tf=(key,...v)=>t(key).replace(/\{(\d+)\}/g,(_,n)=>v[n]);
 let calls=[],confirmed=true,apiCatalog=catalog,apiLibrary={items:[item]},apiStatus=status,fail=false;
-let nextId=0;
-const ctx=vm.createContext({document:{createElement:()=>new Element(),documentElement:{lang:'en'}},$:id=>elements[id],t,tf,app:{page:'control',connected:true,status,map:{available:true,map_id:'32'}},savedMapMutation:false,manualHolding:false,saveArea(){},setTool(){},renderZones(){},drawMap(){},renderStatus(){},newCopyId:()=>String(++nextId).padStart(32,'0'),confirmMapAction:async()=>confirmed,api:async(url,options)=>{
+let nextId=0,confirmationDetail="";
+const ctx=vm.createContext({document:{createElement:()=>new Element(),documentElement:{lang:'en'}},$:id=>elements[id],t,tf,app:{page:'control',connected:true,status,map:{available:true,map_id:'32'}},savedMapMutation:false,manualHolding:false,saveArea(){},setTool(){},renderZones(){},drawMap(){},renderStatus(){},newCopyId:()=>String(++nextId).padStart(32,'0'),confirmMapAction:async(_title,detail)=>{confirmationDetail=detail;return confirmed;},api:async(url,options)=>{
  calls.push({url,options});if(url==='/api/maps')return apiCatalog;if(url==='/api/map-library')return apiLibrary;if(url==='/api/status')return apiStatus;
- if(fail)throw Error('timeout');return {accepted:true};
+ if(fail)throw fail===true?Error('timeout'):fail;return {accepted:true};
 }});
 const start=source.indexOf('async function dispatchMasterRestore('),end=source.indexOf('function mapCard(',start);
 assert(start>=0&&end>start);vm.runInContext(source.slice(start,end),ctx);
@@ -60,7 +60,35 @@ async function setup(){Object.assign(ctx.app,{page:'control',connected:true,stat
  assert.equal(ctx.floorOutcome({uid:id,operation_uid:'old',phase:'new_map_observed'},state().pending),null);
  assert.equal(ctx.floorOutcome({uid:id,operation_uid:req.operation_uid,phase:'native_restored'},state().pending),'app.map_import_confirmed');
  ctx.app.status={...status,map_restore:{uid:id,operation_uid:req.operation_uid,phase:'new_map_observed'}};ctx.renderFloorSwitch();assert.equal(state().pending,null);assert.equal(elements['floor-status'].textContent,t('app.master_restored'));
- await setup();fail=true;await ctx.switchFloor();assert.equal(post().length,1);assert.ok(state().pending);assert.match(elements['floor-status'].textContent,/not confirmed/i);await ctx.switchFloor();assert.equal(post().length,1);
+ // Confirmed pre-dispatch rejection must release the pending lock without a reload.
+ for(const error of [
+  Object.assign(Error('Restore requires an idle robot'),{status:409,code:'Restore requires an idle robot'}),
+  Object.assign(Error('Invalid JSON'),{status:400,code:'Invalid JSON'}),
+  Object.assign(Error('Restore could not be recorded; no order sent'),{status:500,code:'Restore could not be recorded; no order sent'})
+ ]){
+  await setup();fail=error;await ctx.switchFloor();
+  assert.equal(post().length,1);assert.equal(state().pending,null);
+  assert.match(elements['floor-status'].textContent,/rejected before dispatch/i);
+  assert.match(confirmationDetail,/custom room names will be reset/i);
+  // A fresh catalog is enough to re-enable the control; no matching
+  // restoration operation exists for the rejected request.
+  await ctx.loadFloorSwitch();await Promise.resolve();
+  assert.equal(elements['floor-select'].disabled,false);
+  assert.equal(elements['floor-activate'].disabled,false);
+  assert.equal(post().length,1);
+  fail=false;await ctx.switchFloor();assert.equal(post().length,2);assert.ok(state().pending);
+ }
+ // Unknown transport and server failures are not proof of non-dispatch.
+ for(const error of [
+  Object.assign(Error('Master library unavailable'),{status:503,code:'Master library unavailable'}),
+  Object.assign(Error('Unexpected server failure'),{status:500,code:'Unexpected server failure'}),
+  Object.assign(Error('Invalid response'),{status:409})
+ ]){
+  await setup();fail=error;await ctx.switchFloor();await ctx.loadFloorSwitch();
+  assert.ok(state().pending);assert.equal(elements['floor-select'].disabled,true);
+  await ctx.switchFloor();assert.equal(post().length,1);
+ }
+ await setup();fail=true;await ctx.switchFloor();assert.equal(post().length,1);assert.ok(state().pending);await ctx.loadFloorSwitch();assert.ok(state().pending);assert.match(elements['floor-status'].textContent,/not confirmed/i);await ctx.switchFloor();assert.equal(post().length,1);
  for(const lang of ['en','de','es','pl','ru']){const pack=JSON.parse(fs.readFileSync(path.join(web,'lang-'+lang+'.json')));for(const key of Object.keys(english).filter(k=>k.startsWith('app.floor_')||k.startsWith('html.floor_')))assert.ok(pack[key],lang+': '+key);}
- console.log('Quick floor switching: verified masters, identity and version guards, cancellation, single dispatch, matching native confirmation and uncertain delivery PASS');
+ console.log('Quick floor switching: verified masters, identity and version guards, cancellation, single dispatch, matching native confirmation, rejection recovery, warning and uncertain delivery PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});

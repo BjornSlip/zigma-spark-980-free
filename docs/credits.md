@@ -33,3 +33,26 @@ be corrected; it is never evaluated as HTML or JavaScript.
   firmware. A GitHub issue alone does not establish a dump contribution.
 
 Issue references: <https://github.com/bultza/zigma-spark-980-free/issues>.
+
+## Review for v1.2.2 — 30 December 2026
+
+The release roster was checked against all public issue authors, repository
+contributors and merged pull requests. Existing attributions for code supplied
+outside merged pull requests and for verified firmware data were preserved.
+
+- **Polish interface:** thanks to [RomanZw](https://github.com/RomanZw) for the
+  translation and follow-up improvements ([#67](https://github.com/bultza/zigma-spark-980-free/pull/67),
+  [#69](https://github.com/bultza/zigma-spark-980-free/pull/69)). Polish ships in
+  v1.2.2 after being deliberately omitted from the v1.2.1 package.
+- **Web interface redesign:** thanks to [shiny-spark](https://github.com/shiny-spark)
+  for the responsive interface and themes ([#70](https://github.com/bultza/zigma-spark-980-free/pull/70)).
+- **Community clients:** thanks to [zugr09](https://github.com/zugr09) for the
+  Android app and Zigma Spark Wear ([#72](https://github.com/bultza/zigma-spark-980-free/issues/72)).
+- **Reports and testing:** thanks to the issue reporters and firmware contributors
+  listed in About, including the follow-up reports on maps, installation and
+  firmware recognition. A report or a new model name does not by itself establish
+  firmware compatibility.
+
+Open pull requests, including #25, #45, #75 and #76, are not counted as merged
+features in this release. The quick floor switching and per-room cleaning-pass
+proposals remain outside the v1.2.2 package.
