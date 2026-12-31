@@ -1043,18 +1043,29 @@ $('map-view').addEventListener('change',()=>{$('map-coordinates').textContent='X
 $('reset-map').addEventListener('click',()=>{app.view={zoom:1,panX:0,panY:0};drawMap();});
 $('zoom-in').addEventListener('click',()=>{app.view.zoom=Math.min(4,app.view.zoom*1.2);drawMap();});$('zoom-out').addEventListener('click',()=>{app.view.zoom=Math.max(.65,app.view.zoom/1.2);drawMap();});
 $('clean-fan-power').addEventListener('change',()=>sendCommand('setfan',{fan_power:Number($('clean-fan-power').value)}));
+function placePopover(trigger,popover){
+ const rect=trigger.getBoundingClientRect(),width=popover.offsetWidth,height=popover.offsetHeight;
+ const rawLeft=rect.left+rect.width/2-width/2;
+ const left=Math.max(8,Math.min(innerWidth-width-8,rawLeft));
+ const above=rect.top-height-8,below=rect.bottom+8;
+ const top=above>=8?above:below+height<=innerHeight-8?below:Math.max(8,Math.min(innerHeight-height-8,rect.top+rect.height/2-height/2));
+ popover.style.left=`${left}px`;popover.style.top=`${top}px`;
+}
 initMetricTooltips();
-for(const option of ['y-mop','dnd']){
- const button=$(option+'-info'),tooltip=$(option+'-tooltip'),row=button.parentElement;
- const hide=()=>{tooltip.hidden=true;};
- const show=()=>{document.querySelectorAll('.option-tooltip').forEach(item=>{item.hidden=true;});tooltip.hidden=false;};
- button.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')show();});
- button.addEventListener('focus',show);
- button.addEventListener('click',show);
- row.addEventListener('pointerleave',()=>{if(document.activeElement!==button)hide();});
- button.addEventListener('blur',hide);
- document.addEventListener('pointerdown',event=>{if(!row.contains(event.target))hide();});
- document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
+const tooltipClosers=[];
+const closeTooltips=except=>{for(const close of tooltipClosers)if(close!==except)close();};
+for(const button of document.querySelectorAll('[data-tooltip]')){
+ const tooltip=$(button.dataset.tooltip);
+ if(!tooltip)continue;
+ const hide=()=>{tooltip.hidden=true;button.setAttribute('aria-expanded','false');};
+ tooltipClosers.push(hide);
+ button.setAttribute('aria-expanded','false');
+ const show=()=>{closeTooltips(hide);tooltip.hidden=false;button.setAttribute('aria-expanded','true');placePopover(button,tooltip);};
+ button.addEventListener('click',()=>{if(tooltip.hidden)show();else hide();});
+ document.addEventListener('pointerdown',event=>{if(!button.contains(event.target)&&!tooltip.contains(event.target))hide();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!tooltip.hidden){hide();button.focus();}});
+ const reposition=()=>{if(tooltip.hidden)return;const rect=button.getBoundingClientRect();if(rect.bottom<=0||rect.top>=innerHeight)hide();else placePopover(button,tooltip);};
+ window.addEventListener('resize',reposition);window.addEventListener('scroll',reposition,true);
 }
 $('clean-y-mop').addEventListener('change',()=>sendMoppingOption('y_mop',$('clean-y-mop').checked));
 $('clean-dnd').addEventListener('change',()=>sendMoppingOption('dnd',$('clean-dnd').checked));
