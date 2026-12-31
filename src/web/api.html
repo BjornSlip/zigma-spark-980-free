@@ -716,7 +716,7 @@
 <h2 id="tag-settings-and-access">Settings and access</h2>
 <section class="operation" id="get-api-settings"><h3><span class="method get">GET</span> <code>/api/settings</code></h3>
 <p class="summary">Read robot settings</p>
-<p>Includes local language, timezone, units, options and experimental feature gates.</p>
+<p>Includes local language, timezone, units, options and experimental feature gates. show_floor_switch_home is a persisted boolean, default true, controlling only the home-page shortcut; floor switching remains available in Saved maps.</p>
 <h4>Responses</h4><ul>
 <li><code>200</code> Read robot settings.</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
@@ -835,6 +835,13 @@
 <pre><code>{
   &quot;action&quot;: &quot;update_check&quot;,
   &quot;value&quot;: &quot;true&quot;
+}</code></pre>
+<h5><code>show_floor_switch_home</code></h5>
+<p>Persist visibility of the home-page floor-switching shortcut without sending a native robot command.</p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>show_floor_switch_home</td><td>Yes</td><td></td></tr><tr><td><code>value</code></td><td>true / false</td><td>Yes</td><td>Boolean string. Default true; affects only the home page. Saved maps always retains floor switching.</td></tr></tbody></table></div>
+<pre><code>{
+  &quot;action&quot;: &quot;show_floor_switch_home&quot;,
+  &quot;value&quot;: &quot;false&quot;
 }</code></pre>
 <h4>Responses</h4><ul>
 <li><code>200</code> Apply one setting action.</li>

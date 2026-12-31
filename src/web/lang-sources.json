@@ -395,5 +395,7 @@
   "Select two different rooms to merge": "app.rooms_error_merge",
   "The robot did not split the room. Draw the line across the whole room, from wall to wall": "app.rooms_error_split_refused",
   "The robot did not merge these rooms. Select two rooms that touch": "app.rooms_error_merge_refused",
-  "The rooms changed, but the robot did not confirm saving them. Check the map before cleaning": "app.rooms_error_save_uncertain"
+  "The rooms changed, but the robot did not confirm saving them. Check the map before cleaning": "app.rooms_error_save_uncertain",
+  "Show floor switching on the home page": "html.show_floor_switch_home",
+  "Always available in Saved maps.": "html.floor_switch_always_in_maps"
 }

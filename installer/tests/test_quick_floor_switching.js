@@ -89,6 +89,23 @@ async function setup(){Object.assign(ctx.app,{page:'control',connected:true,stat
   await ctx.switchFloor();assert.equal(post().length,1);
  }
  await setup();fail=true;await ctx.switchFloor();assert.equal(post().length,1);assert.ok(state().pending);await ctx.loadFloorSwitch();assert.ok(state().pending);assert.match(elements['floor-status'].textContent,/not confirmed/i);await ctx.switchFloor();assert.equal(post().length,1);
+ // One shared control keeps identity and pending state when changing pages.
+ await setup();
+ const home={append(node){node.parentElement=this;}},maps={append(node){node.parentElement=this;}};
+ const widget={parentElement:home,hidden:false};
+ Object.assign(elements,{'floor-switch':widget,'floor-switch-home':home,'floor-switch-maps':maps});
+ ctx.renderFloorSwitch();assert.equal(widget.parentElement,home);assert.equal(widget.hidden,false);
+ ctx.app.status={...status,show_floor_switch_home:false};calls=[];
+ ctx.renderFloorSwitch();assert.equal(widget.hidden,true);
+ await ctx.loadFloorSwitch();await ctx.switchFloor();assert.equal(calls.length,0);
+ ctx.app.page='maps';ctx.renderFloorSwitch();
+ assert.equal(widget.parentElement,maps);assert.equal(widget.hidden,false);
+ await ctx.loadFloorSwitch();elements['floor-select'].value=id;
+ await ctx.switchFloor();assert.equal(post().length,1);assert.ok(state().pending);
+ const pending=state().pending;ctx.app.page='control';ctx.renderFloorSwitch();
+ assert.equal(widget.parentElement,home);assert.equal(widget.hidden,true);assert.equal(state().pending,pending);
+ ctx.app.page='maps';ctx.renderFloorSwitch();assert.equal(widget.hidden,false);
+ await ctx.switchFloor();assert.equal(post().length,1);
  for(const lang of ['en','de','es','pl','ru']){const pack=JSON.parse(fs.readFileSync(path.join(web,'lang-'+lang+'.json')));for(const key of Object.keys(english).filter(k=>k.startsWith('app.floor_')||k.startsWith('html.floor_')))assert.ok(pack[key],lang+': '+key);}
  console.log('Quick floor switching: verified masters, identity and version guards, cancellation, single dispatch, matching native confirmation, rejection recovery, warning and uncertain delivery PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});

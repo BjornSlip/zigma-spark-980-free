@@ -1113,5 +1113,7 @@
   "app.floor_changed": "El estado del robot, el mapa activo o la copia maestra ha cambiado. Actualiza y vuelve a seleccionar. No se envió ninguna restauración.",
   "app.floor_unconfirmed": "Restauración sin confirmar. Comprueba el robot y actualiza los mapas; no repitas automáticamente.",
   "app.floor_confirm": "Restaurar {0} (mapa {1}) como mapa de trabajo. Lleva primero el robot a la planta deseada. La copia maestra protegida no cambia; no se inicia la limpieza. Los nombres personalizados de las habitaciones de Zigma Free se restablecerán.",
-  "app.floor_rejected": "Restauración rechazada antes del envío. Actualiza los mapas y vuelve a intentarlo cuando esté listo."
+  "app.floor_rejected": "Restauración rechazada antes del envío. Actualiza los mapas y vuelve a intentarlo cuando esté listo.",
+  "html.show_floor_switch_home": "Mostrar el cambio de planta en la portada",
+  "html.floor_switch_always_in_maps": "Siempre disponible en Mapas guardados."
 }

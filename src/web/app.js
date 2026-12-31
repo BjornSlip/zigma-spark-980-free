@@ -174,8 +174,9 @@ function changePage(page) {
  if(page!=='control')manualPad.release();
  app.page=page;laserSchedule();document.querySelectorAll('.page').forEach(el=>el.classList.toggle('hidden',el.id!==`page-${page}`));
  document.querySelectorAll('.nav-item').forEach(el=>{const active=el.dataset.page===page;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
+ placeFloorSwitch();
  if(page==='control'){requestAnimationFrame(drawMap);loadFloorSwitch();}
- if(page==='maps') loadSavedMaps().catch(showError);
+ if(page==='maps'){loadSavedMaps().catch(showError);loadFloorSwitch();}
  if(page==='schedules') loadSchedules().catch(showError);
  if(page==='activity') loadEvents().catch(showError);
  if(page==='settings') loadSettings().catch(showError);
@@ -1083,7 +1084,7 @@ $('access-button').addEventListener('click',()=>$('access-dialog').showModal());
 $('clear-access').addEventListener('click',()=>{app.key='';laserSchedule();sessionStorage.removeItem('zigma-key');$('access-key').value='';$('access-dialog').close();refresh();});
 $('access-form').addEventListener('submit',async event=>{event.preventDefault();app.key=$('access-key').value.trim();try{await api('/api/status');sessionStorage.setItem('zigma-key',app.key);laserSchedule();$('access-error').classList.add('hidden');$('access-dialog').close();await refresh();await loadSchedules();await loadEvents();}catch(error){$('access-error').textContent=error.message;$('access-error').classList.remove('hidden');}});
 function pollingBudget(status,failures=0,elapsed=0){const cleaning=['AutoClean','SpotClean','SelectClean','PlanningRect','BackCharging','Relocation','cleaning'].includes(status?.working_status);const base=cleaning?3000:2500;return {mapMs:cleaning?5000:2500,waitMs:Math.min(15000,Math.max(base*Math.pow(2,Math.min(3,failures)),elapsed/2))};}
-async function poll() {const started=Date.now();if(!document.hidden&&!manualHolding&&!app.busy&&!app.apiBusy){const budget=pollingBudget(app.status,app.pollFailures||0);const ok=await refresh({map:Date.now()-Math.max(app.lastMapAt||0,app.lastMapAttemptAt||0)>=Math.min(15000,budget.mapMs*Math.pow(2,app.mapFailures||0))});if(ok===false)app.pollFailures=Math.min(3,(app.pollFailures||0)+1);else if(ok===true){app.pollFailures=0;if(app.page==='control'&&app.connected&&!document.hidden&&!manualHolding&&!app.busy&&Date.now()-floorState.lastRead>60000)loadFloorSwitch();}if(!manualHolding&&!app.busy&&app.connected&&Date.now()-app.lastEvents>10000)await loadEvents().catch(()=>{});}setTimeout(poll,pollingBudget(app.status,app.pollFailures||0,Date.now()-started).waitMs);}
+async function poll() {const started=Date.now();if(!document.hidden&&!manualHolding&&!app.busy&&!app.apiBusy){const budget=pollingBudget(app.status,app.pollFailures||0);const ok=await refresh({map:Date.now()-Math.max(app.lastMapAt||0,app.lastMapAttemptAt||0)>=Math.min(15000,budget.mapMs*Math.pow(2,app.mapFailures||0))});if(ok===false)app.pollFailures=Math.min(3,(app.pollFailures||0)+1);else if(ok===true){app.pollFailures=0;if(floorPageVisible()&&app.connected&&!document.hidden&&!manualHolding&&!app.busy&&Date.now()-floorState.lastRead>60000)loadFloorSwitch();}if(!manualHolding&&!app.busy&&app.connected&&Date.now()-app.lastEvents>10000)await loadEvents().catch(()=>{});}setTimeout(poll,pollingBudget(app.status,app.pollFailures||0,Date.now()-started).waitMs);}
 document.addEventListener('visibilitychange',()=>{laserSchedule();if(!document.hidden){refresh();loadUpdate().catch(()=>{});}});
 $('laser-overlay').addEventListener('click',()=>{laserView.overlay=!laserView.overlay;drawMap();if(laserView.overlay)refresh();});
 $('laser-rotate').addEventListener('click',()=>{laserView.mode=laserView.mode==='fixed'?'robot':'fixed';drawMap();});
@@ -1178,9 +1179,11 @@ function renderExperiments(s){
 }
 async function loadSettings(){
  const s=await api('/api/settings');app.settings=s;$('settings-name').value=s.robot_name;$('settings-timezone').replaceChildren();renderTimezones();$('settings-timezone').value=s.timezone;$('settings-ntp-server').value=s.ntp_server||'';$('settings-area-unit').value=s.area_unit||'m2';
+ $('settings-floor-switch-home').checked=s.show_floor_switch_home!==false;
  $('proxy-host').value=s.https_proxy_host||'';$('proxy-warning-ack').checked=false;
  $('settings-mode').textContent=s.simulated?t("app.simulated.f4207b"):t("app.local.93c147");$('settings-current-time').textContent=`${s.local_datetime.replace('T',' ')} · ${s.timezone}`;
- $('general-save').disabled=!s.editable||!s.options_editable||typeof s.over_ridge!=='boolean'||typeof s.continue_clean!=='boolean';
+ for(const id of ['settings-name','settings-timezone','settings-ntp-server'])$(id).disabled=!s.editable;
+ $('general-save').disabled=false;
  $('ssh-submit').disabled=!s.ssh_available;renderExperiments(s);renderOptionValues(s);renderNtp(s);await Promise.all([loadVoices(),loadTelegram()]);
 }
 async function saveSetting(action,value,button){
@@ -1214,7 +1217,8 @@ async function saveSettingsGroup(formId,resultId,values,afterSave){
 }
 $('general-form').addEventListener('submit',e=>{
  e.preventDefault();
- const values=[['name',$('settings-name').value.trim()],['timezone',$('settings-timezone').value],['ntp_server',$('settings-ntp-server').value.trim()],['area_unit',$('settings-area-unit').value],['over_ridge',String($('settings-over-ridge').checked)],['continue_clean',String($('settings-continue-clean').checked)]];
+ const fields=[['name','settings-name'],['timezone','settings-timezone'],['ntp_server','settings-ntp-server'],['area_unit','settings-area-unit'],['over_ridge','settings-over-ridge'],['continue_clean','settings-continue-clean'],['show_floor_switch_home','settings-floor-switch-home']];
+ const values=fields.filter(([,id])=>!$(id).disabled).map(([action,id])=>{const input=$(id);return [action,input.type==='checkbox'?String(input.checked):input.value.trim()];});
  saveSettingsGroup('general-form','general-result',values);
 });
 $('experimental-form').addEventListener('submit',e=>{
@@ -1314,6 +1318,14 @@ async function dispatchMasterRestore(item,catalog,operationUid){
 // can share a native ID with another snapshot. The dropdown suggests a floor,
 // not proof that the active geometry is identical to a protected master.
 const floorState={catalog:null,copies:[],loading:false,working:false,pending:null,message:'',signature:'',defaultUid:'',lastRead:0};
+function floorPageVisible(){return app.page==='maps'||(app.page==='control'&&app.status?.show_floor_switch_home!==false);}
+function placeFloorSwitch(){
+ const widget=$('floor-switch'),home=$('floor-switch-home'),maps=$('floor-switch-maps');
+ if(!widget||!home||!maps)return;
+ const destination=app.page==='maps'?maps:home;
+ if(widget.parentElement!==destination)destination.append(widget);
+ widget.hidden=app.page!=='maps'&&app.status?.show_floor_switch_home===false;
+}
 function floorCopies(library){
  return (Array.isArray(library?.items)?library.items:[]).filter(item=>item&&item.deleted===false&&item.verified===true&&typeof item.uid==='string'&&/^[a-f0-9]{32}$/.test(item.uid)&&typeof item.version==='string'&&item.version&&(!item.kind||item.kind==='master'));
 }
@@ -1365,6 +1377,7 @@ function floorControlReady(){
  return !floorState.loading&&!floorState.working&&!floorState.pending&&!savedMapMutation&&!app.busy&&!manualHolding&&!app.pending&&!app.activeArea?.locked&&!app.pendingZones&&app.connected&&floorCanRestore(floorState.catalog,app.status);
 }
 function renderFloorSwitch(){
+ placeFloorSwitch();
  const select=$('floor-select'),button=$('floor-activate'),current=$('floor-current'),refreshButton=$('floor-refresh');
  const status=app.status,restoration=status?.map_restore;
  if(floorState.pending){
@@ -1387,7 +1400,7 @@ function renderFloorSwitch(){
  const notice=$('floor-status');if(notice.textContent!==message)notice.textContent=message;
 }
 async function loadFloorSwitch(){
- if(floorState.loading||floorState.working||manualHolding||app.page!=='control')return;
+ if(floorState.loading||floorState.working||manualHolding||!floorPageVisible())return;
  floorState.loading=true;renderFloorSwitch();
  try{
   const [catalog,library]=await Promise.all([api('/api/maps'),api('/api/map-library')]);
@@ -1399,9 +1412,10 @@ async function loadFloorSwitch(){
  finally{floorState.lastRead=Date.now();floorState.loading=false;renderFloorSwitch();}
 }
 async function switchFloor(){
+ const page=app.page;
  const item=floorState.copies.find(copy=>copy.uid===$('floor-select').value);
  const original=floorState.catalog;
- if(!item||!floorControlReady()||item.uid===floorDefaultUid(original,app.status,app.map,floorState.copies))return;
+ if(!floorPageVisible()||!item||!floorControlReady()||item.uid===floorDefaultUid(original,app.status,app.map,floorState.copies))return;
  floorState.working=true;renderFloorSwitch();
  try{
   if(!await confirmMapAction(t("app.restore_this_master_to_the_robot.bc461e"),tf("app.floor_confirm",floorMapName(item),item.id),t("app.restore_master.0c9a59"),'RESTORE'))return;
@@ -1409,7 +1423,7 @@ async function switchFloor(){
   // substitute a new copy/version or changed active identity silently.
   const [status,catalog,library]=await Promise.all([api('/api/status'),api('/api/maps'),api('/api/map-library')]);
   const target=floorCopies(library).find(copy=>copy.uid===item.uid&&copy.version===item.version);
-  if(app.page!=='control'||app.busy||savedMapMutation||manualHolding||app.pending||app.activeArea?.locked||app.pendingZones||!app.connected||!target||!floorCanRestore(catalog,status)||catalog.restore_context.id!==original.restore_context.id){
+  if(app.page!==page||!floorPageVisible()||app.busy||savedMapMutation||manualHolding||app.pending||app.activeArea?.locked||app.pendingZones||!app.connected||!target||!floorCanRestore(catalog,status)||catalog.restore_context.id!==original.restore_context.id){
    floorState.message=t('app.floor_changed');return;
   }
   floorState.message='';const operationUid=newCopyId();

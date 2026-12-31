@@ -1113,5 +1113,7 @@
   "app.floor_changed": "Robot state, active map or master copy changed. Refresh and select again. No restore sent.",
   "app.floor_unconfirmed": "Restore not confirmed. Inspect the robot and refresh maps; do not repeat automatically.",
   "app.floor_confirm": "Restore {0} (map {1}) as the working map. Move the robot to the intended floor first. The protected master stays unchanged; no cleaning starts. Zigma Free’s custom room names will be reset.",
-  "app.floor_rejected": "Restore rejected before dispatch. Refresh maps and try again when ready."
+  "app.floor_rejected": "Restore rejected before dispatch. Refresh maps and try again when ready.",
+  "html.show_floor_switch_home": "Show floor switching on the home page",
+  "html.floor_switch_always_in_maps": "Always available in Saved maps."
 }

@@ -1113,5 +1113,7 @@
   "app.floor_changed": "Stan robota, aktywna mapa lub kopia główna uległy zmianie. Odśwież i wybierz ponownie. Nie wysłano polecenia przywracania.",
   "app.floor_unconfirmed": "Nie potwierdzono przywrócenia. Sprawdź robota i odśwież mapy; nie ponawiaj automatycznie.",
   "app.floor_confirm": "Przywróć {0} (mapa {1}) jako mapę roboczą. Najpierw przenieś robota na wybrane piętro. Chroniona kopia główna pozostanie bez zmian; sprzątanie się nie rozpocznie. Własne nazwy pomieszczeń w Zigma Free zostaną zresetowane.",
-  "app.floor_rejected": "Przywrócenie odrzucono przed wysłaniem. Odśwież mapy i spróbuj ponownie, gdy robot będzie gotowy."
+  "app.floor_rejected": "Przywrócenie odrzucono przed wysłaniem. Odśwież mapy i spróbuj ponownie, gdy robot będzie gotowy.",
+  "html.show_floor_switch_home": "Pokazuj zmianę piętra na stronie głównej",
+  "html.floor_switch_always_in_maps": "Zawsze dostępne w Zapisanych mapach."
 }

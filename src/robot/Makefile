@@ -338,6 +338,13 @@ test-credits:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_credits.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-credits
 	build/tests/test-credits
 
+# Local map-display preference; no native robot adapter is needed.
+.PHONY: test-map-display
+test-map-display:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_map_display.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-map-display
+	build/tests/test-map-display
+
 # Code formatting (style comes from the repository-root .clang-format).
 #   make format        - reformat all project C sources and headers in place
 #   make format-check  - fail if any file is not clang-format clean (for CI)

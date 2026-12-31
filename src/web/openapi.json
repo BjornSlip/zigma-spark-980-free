@@ -1841,7 +1841,7 @@
           "Settings and access"
         ],
         "summary": "Read robot settings",
-        "description": "Includes local language, timezone, units, options and experimental feature gates.",
+        "description": "Includes local language, timezone, units, options and experimental feature gates. show_floor_switch_home is a persisted boolean, default true, controlling only the home-page shortcut; floor switching remains available in Saved maps.",
         "responses": {
           "200": {
             "description": "Read robot settings.",
@@ -1933,6 +1933,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SettingUpdateCheck"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SettingShowFloorSwitchHome"
                   }
                 ]
               }
@@ -5332,6 +5335,34 @@
             "room_signature": "current-signature"
           },
           "confirm": true
+        }
+      },
+      "SettingShowFloorSwitchHome": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "show_floor_switch_home"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "Boolean string. Default true; affects only the home page. Saved maps always retains floor switching."
+          }
+        },
+        "required": [
+          "action",
+          "value"
+        ],
+        "description": "Persist visibility of the home-page floor-switching shortcut without sending a native robot command.",
+        "example": {
+          "action": "show_floor_switch_home",
+          "value": "false"
         }
       }
     }

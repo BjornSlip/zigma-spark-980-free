@@ -105,6 +105,16 @@ An idle/docked robot without errors needs a fresh report or a recent cache
 with an active local link, matching the interactive rooms API. Cron calls the
 agent for this action so these checks and the daily duplicate guard apply.
 
+## Floor-switching shortcuts
+
+The home map has a **Switch floor** disclosure at the bottom, closed by default.
+Under **Settings → General**, **Show floor switching on the home page**
+controls that shortcut. The choice is saved on the robot and applies across
+browsers; it does not change robot behavior or restore a map.
+**Saved maps** always includes the same floor-switching control, independently
+of the home-page preference. Both locations share selection and pending-operation
+state and use the existing typed restoration confirmation.
+
 ## Automatic restoration backups
 
 Restoring a map protects the native files that may be replaced (all native

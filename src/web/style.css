@@ -917,7 +917,16 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 @media(min-width:1500px){.map-stage{min-height:440px;height:var(--aligned-map-height,440px)}}
 
 /* Quick floor switching uses the existing map restoration workflow. */
-.floor-switch{display:flex;flex-direction:column;gap:7px;margin:0 20px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--btn-radius)}
+.floor-switch{margin:0 20px 16px;padding-top:10px;border-top:1px solid var(--line)}
+.floor-switch>summary{display:flex;align-items:center;gap:6px;min-height:28px;list-style:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.floor-switch>summary::-webkit-details-marker{display:none}
+.floor-switch>summary:hover{color:var(--ink)}
+.floor-switch>summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:var(--btn-radius)}
+.floor-switch-chevron{margin-left:0;width:16px;height:16px;transform:rotate(-90deg)}
+.floor-switch[open]>summary .floor-switch-chevron{transform:rotate(0);color:var(--accent-ink)}
+.floor-switch-content{display:flex;flex-direction:column;gap:7px;padding-top:10px}
+.floor-switch:not([open])>.floor-switch-content{display:none}
+#floor-switch-maps .floor-switch{margin:0 0 20px}
 .floor-switch-current{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .floor-switch-current strong{color:var(--ink)}
 .floor-switch-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

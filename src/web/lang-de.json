@@ -1113,5 +1113,7 @@
   "app.floor_changed": "Roboterstatus, aktive Karte oder Masterkopie geändert. Aktualisieren und erneut auswählen. Keine Wiederherstellung gesendet.",
   "app.floor_unconfirmed": "Wiederherstellung unbestätigt. Roboter prüfen und Karten aktualisieren; nicht automatisch wiederholen.",
   "app.floor_confirm": "{0} (Karte {1}) als Arbeitskarte wiederherstellen. Roboter zuerst ins gewünschte Stockwerk bringen. Die geschützte Masterkopie bleibt unverändert; keine Reinigung startet. Benutzerdefinierte Raumnamen in Zigma Free werden zurückgesetzt.",
-  "app.floor_rejected": "Wiederherstellung vor dem Senden abgelehnt. Karten aktualisieren und bei Bereitschaft erneut versuchen."
+  "app.floor_rejected": "Wiederherstellung vor dem Senden abgelehnt. Karten aktualisieren und bei Bereitschaft erneut versuchen.",
+  "html.show_floor_switch_home": "Stockwerkwechsel auf der Startseite anzeigen",
+  "html.floor_switch_always_in_maps": "Unter Gespeicherte Karten immer verfügbar."
 }

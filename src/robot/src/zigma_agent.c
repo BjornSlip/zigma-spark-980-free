@@ -815,6 +815,7 @@ static cJSON *status_json(void) {
     cJSON_AddNumberToObject(o, "server_time", time(NULL));
     cJSON_AddStringToObject(o, "timezone", current_zone);
     cJSON_AddStringToObject(o, "area_unit", str(state, "area_unit", "m2"));
+    setbool(o, "show_floor_switch_home", !cJSON_IsFalse(get(state, "show_floor_switch_home")));
     if (!strcmp(mode, "demo")) {
         setstr(o, "working_status", activity);
         setnum(o, "battery_level", 87);
@@ -2466,6 +2467,7 @@ static cJSON *settings_json(void) {
     setbool(o, "update_check", update_enabled());
     experimental_view(o, true);
     setstr(o, "area_unit", str(state, "area_unit", "m2"));
+    setbool(o, "show_floor_switch_home", !cJSON_IsFalse(get(state, "show_floor_switch_home")));
     cJSON_AddItemToObject(o, "timezones", timezone_list());
     setbool(o, "ssh_available", ssh_keys_file != NULL);
     setbool(o, "audio_available", voices_dir != NULL);
@@ -2530,6 +2532,30 @@ static bool settings_apply(cJSON *input, char *error, size_t cap) {
     const char *action = str(input, "action", ""), *value = str(input, "value", "");
     char host[64] = {0};
     const char *arg = value;
+    if (!strcmp(action, "show_floor_switch_home")) {
+        if (strcmp(value, "true") && strcmp(value, "false")) {
+            snprintf(error, cap, "Invalid setting value");
+            return false;
+        }
+        cJSON *previous = cJSON_Duplicate(get(state, action), true);
+        if (get(state, action) && !previous) {
+            snprintf(error, cap,
+                     "Setting processed but state could not be saved; refresh before retrying");
+            return false;
+        }
+        setbool(state, action, !strcmp(value, "true"));
+        if (!save_state()) {
+            if (previous)
+                cJSON_ReplaceItemInObject(state, action, previous);
+            else
+                cJSON_DeleteItemFromObject(state, action);
+            snprintf(error, cap,
+                     "Setting processed but state could not be saved; refresh before retrying");
+            return false;
+        }
+        cJSON_Delete(previous);
+        return true;
+    }
     if (!strcmp(action, "https_proxy_host")) {
         if (*value && !valid_proxy_host(value)) {
             snprintf(error, cap, "Enter one lowercase DNS name without a scheme, port or wildcard");
