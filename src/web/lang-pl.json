@@ -419,6 +419,8 @@
   "app.no_new_backup_saved.cd93b7": "Nie zapisano nowej kopii zapasowej.",
   "app.verify_copy.867ebb": "ZWERYFIKUJ KOPIĘ",
   "app.trash.79bcf8": "KOSZ",
+  "app.restoration_backup": "AUTOMATYCZNA KOPIA PRZYWRACANIA",
+  "app.restoration_backup_retention": "Automatyczne kopie przywracania mogą zostać usunięte po zweryfikowaniu nowszych kopii. Aby zachować mapę na dłużej, zapisz ręcznie kopię główną.",
   "app.before_clear.88c40c": "PRZED WYCZYSZCZENIEM",
   "app.deletion_backup.a9fab8": "KOPIA PRZED USUNIĘCIEM",
   "app.master_copy.7aed34": "KOPIA GŁÓWNA",

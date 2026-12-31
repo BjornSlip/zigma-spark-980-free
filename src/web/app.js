@@ -1463,7 +1463,9 @@ function renderRobotMap(item,catalog,list,generation){
  list.append(card);if(catalog.items.length===1||savedPreviewCache.has(previewKey(item)))showSavedPreview(item,card,generation);
 }
 function renderMasterMap(item,list,generation,catalog){
- const card=mapCard(item,generation),actions=card.querySelector('.saved-map-actions'),badge=card.querySelector('.tiny-badge');badge.classList.remove('hidden');badge.textContent=item.verified===false?t("app.verify_copy.867ebb"):item.deleted?t("app.trash.79bcf8"):item.kind==='reset_backup'?t("app.before_clear.88c40c"):item.kind==='deletion_backup'?t("app.deletion_backup.a9fab8"):t("app.master_copy.7aed34");
+ const card=mapCard(item,generation),actions=card.querySelector('.saved-map-actions'),badge=card.querySelector('.tiny-badge');badge.classList.remove('hidden');badge.textContent=item.verified===false?t("app.verify_copy.867ebb"):item.deleted?t("app.trash.79bcf8"):item.kind==='restoration_backup'?t("app.restoration_backup"):item.kind==='reset_backup'?t("app.before_clear.88c40c"):item.kind==='deletion_backup'?t("app.deletion_backup.a9fab8"):t("app.master_copy.7aed34");
+ if(item.kind==='restoration_backup'&&!item.deleted&&item.verified!==false)
+  badge.title=t("app.restoration_backup_retention");
  if(!item.deleted){
   const activate=mapButton(actions,t("app.restore_master_to_robot.480f7f"),true);
   activate.disabled=item.verified===false||!catalog?.restore_available||!app.status||( !app.status.fresh&&!(app.status.cache_available&&app.status.local_link_active))||app.status.error!=='NoError';

@@ -137,4 +137,11 @@ for(const [source,key] of historyEvents){
  for(const dictionary of [german,spanish,polish,russian])assert.notEqual(dictionary[key],source,key);
 }
 assert.match(app,/eventText\(event\.message\)/);
+// Automatic restoration backups are distinguishable from clear and manual copies.
+assert.match(app,/item\.kind==='restoration_backup'\?t\("app\.restoration_backup"\)/);
+assert.match(app,/badge\.title=t\("app\.restoration_backup_retention"\)/);
+for(const key of ['app.restoration_backup','app.restoration_backup_retention']){
+ assert.equal(typeof english[key],'string');
+ for(const dictionary of [german,spanish,polish,russian])assert.notEqual(dictionary[key],english[key],key);
+}
 console.log('i18n dictionaries and fallback PASS');
