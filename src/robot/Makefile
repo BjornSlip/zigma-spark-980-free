@@ -214,6 +214,12 @@ test-web-dock:
 	build/tests/test-web-dock
 	node ../../installer/tests/test_web_dock.js
 
+.PHONY: test-network-hostname
+test-network-hostname:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_network_hostname.c -o build/tests/test-network-hostname
+	build/tests/test-network-hostname
+
 .PHONY: test-experimental
 test-experimental:
 	mkdir -p build/tests

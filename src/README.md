@@ -147,6 +147,19 @@ For an individual component, run `make -C src/robot TARGET` using a target from 
 
 The version header is generated from `src/robot/versions.json`. The browser assets are copied directly into the deployment archive.
 
+### DHCP hostname in local mode
+
+Whenever `zigma-network-arm` starts its DHCP client, it sends the robot's name
+from `/root/hostname`. If that file is missing or invalid, it tries the current
+system hostname, then falls back to `ROBOT`. Names use the same single-label
+rules as Settings and the boot script: 1–63 lowercase ASCII letters, digits or
+hyphens, with no leading or trailing hyphen.
+
+Changing the name in Settings does not interrupt an existing connection. The
+DHCP name is read again the next time the client starts, including after a
+robot reboot; a lease renewal by an already running client keeps its old name.
+The router may retain a cached device label after receiving the new name.
+
 ## HTTP API reference
 
 `src/web/openapi.json` is the source for the HTTP API reference served at `/api`.

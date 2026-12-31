@@ -20,12 +20,16 @@
 #include <time.h>
 #include <unistd.h>
 
+#define DHCP_HOSTNAME_MAX 63
+#define DHCP_HOSTNAME_OPTION_SIZE (sizeof("hostname:") + DHCP_HOSTNAME_MAX)
+
 static volatile sig_atomic_t stopping;
 static const char *iface = "wlan0", *config = "/root/yg/etc/wpa_supplicant.conf";
 static const char *runtime = "/tmp/zigma-network", *procroot = "/proc";
 static const char *wpa = "/root/bin/wpa_supplicant", *cli = "/root/bin/wpa_cli";
 static const char *dhcp = "/sbin/udhcpc", *ifconfig_bin = "/sbin/ifconfig";
 static const char *hook = "/root/etc/udhcpc.script";
+static const char *hostname_file = "/root/hostname";
 static unsigned poll_ms = 5000, retry_ms = 1000;
 static pid_t wpa_pid, dhcp_pid;
 static int lock_fd = -1;
@@ -85,6 +89,59 @@ static bool regular_readable(const char *path) {
     return stat(path, &st) == 0 && S_ISREG(st.st_mode) && access(path, R_OK) == 0;
 }
 
+/* Match the single-label hostname accepted by S03zigma-hostname and Settings. */
+static bool valid_dhcp_hostname(const char *name) {
+    size_t n = strlen(name);
+    if (!n || n > DHCP_HOSTNAME_MAX || name[0] == '-' || name[n - 1] == '-')
+        return false;
+    for (size_t i = 0; i < n; i++)
+        if (!(name[i] >= 'a' && name[i] <= 'z') && !(name[i] >= '0' && name[i] <= '9') &&
+            name[i] != '-')
+            return false;
+    return true;
+}
+
+static bool saved_dhcp_hostname(char name[DHCP_HOSTNAME_MAX + 1]) {
+    int fd = open(hostname_file, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0)
+        return false;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) {
+        close(fd);
+        return false;
+    }
+    FILE *f = fdopen(fd, "r");
+    if (!f) {
+        close(fd);
+        return false;
+    }
+    char text[DHCP_HOSTNAME_MAX + 2];
+    size_t n = fread(text, 1, sizeof text, f);
+    bool ok = feof(f) && !ferror(f);
+    if (fclose(f))
+        ok = false;
+    if (!ok)
+        return false;
+    if (n && text[n - 1] == '\n')
+        n--;
+    if (n > DHCP_HOSTNAME_MAX)
+        return false;
+    text[n] = '\0';
+    if (strlen(text) != n || !valid_dhcp_hostname(text))
+        return false;
+    memcpy(name, text, n + 1);
+    return true;
+}
+
+static void dhcp_hostname_option(char option[DHCP_HOSTNAME_OPTION_SIZE]) {
+    char name[DHCP_HOSTNAME_MAX + 1] = {0};
+    if (!saved_dhcp_hostname(name) &&
+        (gethostname(name, sizeof name) || !memchr(name, '\0', sizeof name) ||
+         !valid_dhcp_hostname(name)))
+        snprintf(name, sizeof name, "ROBOT");
+    snprintf(option, DHCP_HOSTNAME_OPTION_SIZE, "hostname:%s", name);
+}
+
 static bool child_alive(pid_t *pid) {
     if (*pid <= 0)
         return false;
@@ -127,6 +184,15 @@ static pid_t spawn(char *const argv[], int output) {
         close(output);
     execv(argv[0], argv);
     _exit(127);
+}
+
+/* Re-read the name whenever DHCP starts; renaming never forces a reconnect. */
+static pid_t start_dhcp(void) {
+    char hostname_option[DHCP_HOSTNAME_OPTION_SIZE];
+    dhcp_hostname_option(hostname_option);
+    char *args[] = {(char *)dhcp, "-f",      "-i", (char *)iface,   "-s", (char *)hook,
+                    "-p",         dhcp_path, "-x", hostname_option, NULL};
+    return spawn(args, -1);
 }
 
 static void stop_child(pid_t *pid) {
@@ -593,10 +659,7 @@ int main(int argc, char **argv) {
                 } else {
                     state = "dhcp_wait";
                     if (!child_alive(&dhcp_pid) && mono_ms() >= retry_at) {
-                        char *dargs[] = {
-                            (char *)dhcp, "-f",      "-i", (char *)iface,    "-s", (char *)hook,
-                            "-p",         dhcp_path, "-x", "hostname:ROBOT", NULL};
-                        dhcp_pid = spawn(dargs, -1);
+                        dhcp_pid = start_dhcp();
                         if (dhcp_pid < 0)
                             dhcp_pid = 0;
                         retry_at = mono_ms() + backoff(failures);
