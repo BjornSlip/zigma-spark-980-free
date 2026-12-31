@@ -916,6 +916,17 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 @media(min-width:1000px){.map-stage{min-height:clamp(280px,38vw,420px);height:var(--aligned-map-height,clamp(280px,38vw,420px))}}
 @media(min-width:1500px){.map-stage{min-height:440px;height:var(--aligned-map-height,440px)}}
 
+/* Quick floor switching uses the existing map restoration workflow. */
+.floor-switch{display:flex;flex-direction:column;gap:7px;margin:0 20px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--btn-radius)}
+.floor-switch-current{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.floor-switch-current strong{color:var(--ink)}
+.floor-switch-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.floor-switch-controls label{font-size:12px;color:var(--muted)}
+.floor-switch-controls .select-shell{flex:1;min-width:120px;max-width:100%}
+.floor-switch-controls select{width:100%;min-width:0;max-width:100%}
+.floor-switch-status{margin:0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.floor-switch-status:empty{display:none}
+
 /* iOS Safari zooms the page when a focused text control is smaller than 16px. */
 @media(max-width:760px),(hover:none) and (pointer:coarse){
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea{font-size:16px!important}

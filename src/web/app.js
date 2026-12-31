@@ -174,7 +174,7 @@ function changePage(page) {
  if(page!=='control')manualPad.release();
  app.page=page;laserSchedule();document.querySelectorAll('.page').forEach(el=>el.classList.toggle('hidden',el.id!==`page-${page}`));
  document.querySelectorAll('.nav-item').forEach(el=>{const active=el.dataset.page===page;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
- if(page==='control') requestAnimationFrame(drawMap);
+ if(page==='control'){requestAnimationFrame(drawMap);loadFloorSwitch();}
  if(page==='maps') loadSavedMaps().catch(showError);
  if(page==='schedules') loadSchedules().catch(showError);
  if(page==='activity') loadEvents().catch(showError);
@@ -265,6 +265,7 @@ function initMetricTooltips() {
 function renderStatus() {
  manualPad.update();
  const s=app.status;if(!s)return;
+ renderFloorSwitch();
  if(s.map_reset_pending){if(app.activeArea){app.activeArea=null;saveArea();}app.selection=null;app.areaQueue=[];app.pendingZones=null;app.mapTag=null;app.map={available:false,reset_pending:true,warning:s.map_restore?t("app.master_restoration_pending_waiting_for_n.5c95cb"):t("app.clear_request_recorded_waiting_for_a_new.85099b")};if(app.tool!=='pan')setTool('pan');}
  const area=nextAreaState(app.activeArea,s);if(area!==app.activeArea){app.activeArea=area;saveArea();drawMap();}
  if(s.timezone&&s.timezone!==robotTimezone){robotTimezone=s.timezone;dateFormat=new Intl.DateTimeFormat(t("app.en_gb.147aa4"),{timeZone:robotTimezone,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});timeFormat=new Intl.DateTimeFormat(t("app.en_gb.5f8c64"),{timeZone:robotTimezone,hour:'2-digit',minute:'2-digit'});}
@@ -1082,7 +1083,7 @@ $('access-button').addEventListener('click',()=>$('access-dialog').showModal());
 $('clear-access').addEventListener('click',()=>{app.key='';laserSchedule();sessionStorage.removeItem('zigma-key');$('access-key').value='';$('access-dialog').close();refresh();});
 $('access-form').addEventListener('submit',async event=>{event.preventDefault();app.key=$('access-key').value.trim();try{await api('/api/status');sessionStorage.setItem('zigma-key',app.key);laserSchedule();$('access-error').classList.add('hidden');$('access-dialog').close();await refresh();await loadSchedules();await loadEvents();}catch(error){$('access-error').textContent=error.message;$('access-error').classList.remove('hidden');}});
 function pollingBudget(status,failures=0,elapsed=0){const cleaning=['AutoClean','SpotClean','SelectClean','PlanningRect','BackCharging','Relocation','cleaning'].includes(status?.working_status);const base=cleaning?3000:2500;return {mapMs:cleaning?5000:2500,waitMs:Math.min(15000,Math.max(base*Math.pow(2,Math.min(3,failures)),elapsed/2))};}
-async function poll() {const started=Date.now();if(!document.hidden&&!manualHolding&&!app.busy&&!app.apiBusy){const budget=pollingBudget(app.status,app.pollFailures||0);const ok=await refresh({map:Date.now()-Math.max(app.lastMapAt||0,app.lastMapAttemptAt||0)>=Math.min(15000,budget.mapMs*Math.pow(2,app.mapFailures||0))});if(ok===false)app.pollFailures=Math.min(3,(app.pollFailures||0)+1);else if(ok===true)app.pollFailures=0;if(!manualHolding&&!app.busy&&app.connected&&Date.now()-app.lastEvents>10000)await loadEvents().catch(()=>{});}setTimeout(poll,pollingBudget(app.status,app.pollFailures||0,Date.now()-started).waitMs);}
+async function poll() {const started=Date.now();if(!document.hidden&&!manualHolding&&!app.busy&&!app.apiBusy){const budget=pollingBudget(app.status,app.pollFailures||0);const ok=await refresh({map:Date.now()-Math.max(app.lastMapAt||0,app.lastMapAttemptAt||0)>=Math.min(15000,budget.mapMs*Math.pow(2,app.mapFailures||0))});if(ok===false)app.pollFailures=Math.min(3,(app.pollFailures||0)+1);else if(ok===true){app.pollFailures=0;if(app.page==='control'&&app.connected&&!document.hidden&&!manualHolding&&!app.busy&&Date.now()-floorState.lastRead>60000)loadFloorSwitch();}if(!manualHolding&&!app.busy&&app.connected&&Date.now()-app.lastEvents>10000)await loadEvents().catch(()=>{});}setTimeout(poll,pollingBudget(app.status,app.pollFailures||0,Date.now()-started).waitMs);}
 document.addEventListener('visibilitychange',()=>{laserSchedule();if(!document.hidden){refresh();loadUpdate().catch(()=>{});}});
 $('laser-overlay').addEventListener('click',()=>{laserView.overlay=!laserView.overlay;drawMap();if(laserView.overlay)refresh();});
 $('laser-rotate').addEventListener('click',()=>{laserView.mode=laserView.mode==='fixed'?'robot':'fixed';drawMap();});
@@ -1301,6 +1302,138 @@ async function mapMutation(button,work){
  if(savedMapMutation)return;savedMapMutation=true;button.disabled=true;const status=$('saved-maps-action-status');status.textContent='';
  try{const result=await work();status.textContent=typeof result==='string'?result:result?.message||'';const catalog=await loadSavedMaps();if(result?.deletionId&&catalog?.deletion?.id===result.deletionId&&catalog.deletion.phase==='deleted_observed')status.textContent=tf('app.map_deletion_confirmed',result.deletionId);}catch(error){status.textContent=error.message;}finally{savedMapMutation=false;button.disabled=false;}
 }
+// Shared by Saved maps and the shortcut. Activation never starts cleaning.
+async function dispatchMasterRestore(item,catalog,operationUid){
+ const result=await api('/api/map-library/activate',{method:'POST',timeoutMs:25000,body:JSON.stringify({uid:item.uid,version:item.version,active_id:catalog.restore_context.id,operation_uid:operationUid,active_backup_uid:newCopyId(),target_backup_uid:newCopyId(),confirm:true,confirmation_text:'RESTORE'})});
+ if(result.accepted!==true)throw new Error(t('app.floor_unconfirmed'));
+ app.mapTag=null;app.map={available:false,reset_pending:true,warning:t("app.master_restore_sent_waiting_for_native_c.d178a4")};app.activeArea=null;app.selection=null;app.pendingZones=null;app.detailMap=null;saveArea();setTool('pan');renderZones();drawMap();
+ return result;
+}
+
+// Keep master identity (UID/version) distinct from native map ID. A master
+// can share a native ID with another snapshot. The dropdown suggests a floor,
+// not proof that the active geometry is identical to a protected master.
+const floorState={catalog:null,copies:[],loading:false,working:false,pending:null,message:'',signature:'',defaultUid:'',lastRead:0};
+function floorCopies(library){
+ return (Array.isArray(library?.items)?library.items:[]).filter(item=>item&&item.deleted===false&&item.verified===true&&typeof item.uid==='string'&&/^[a-f0-9]{32}$/.test(item.uid)&&typeof item.version==='string'&&item.version&&(!item.kind||item.kind==='master'));
+}
+function floorMapName(item){return item.name||tf("app.map.2479cc",item.id);}
+function floorActiveLabel(catalog,status,map){
+ if(!catalog||status?.map_reset_pending||catalog.reset_pending||status?.working_status==='Relocation')return t('app.floor_unknown');
+ const id=catalog.native_active_id;
+ if(id!=null&&String(id)!=='0'){
+  if(map?.available&&map.map_id!=null&&String(map.map_id)!==String(id))return t('app.floor_unknown');
+  const item=catalog.items?.find(row=>String(row.id)===String(id));
+  return item?floorMapName(item):tf("app.map.2479cc",id);
+ }
+ const slot=catalog.reference_file_slot;
+ if(slot!=null&&!catalog.reference_ambiguous){
+  const item=catalog.items?.find(row=>String(row.id)===String(slot));
+  if(item)return tf('app.floor_reference',floorMapName(item));
+ }
+ return t('app.floor_unknown');
+}
+function floorDefaultUid(catalog,status,map,copies){
+ if(!catalog||status?.map_reset_pending||catalog.reset_pending||status?.working_status==='Relocation')return '';
+ const id=catalog.native_active_id;
+ if(id==null||String(id)==='0'||(map?.available&&map.map_id!=null&&String(map.map_id)!==String(id)))return '';
+ const matches=copies.filter(copy=>String(copy.id)===String(id));
+ if(matches.length===1)return matches[0].uid;
+ // Multiple snapshots of a floor are not interchangeable. Only use a
+ // uniquely named match or the exact master from a confirmed restoration.
+ const restoration=catalog.restoration;
+ if(restoration?.phase==='new_map_observed'&&matches.some(copy=>copy.uid===restoration.uid))return restoration.uid;
+ const name=catalog.items?.find(row=>String(row.id)===String(id))?.name;
+ const named=name?matches.filter(copy=>copy.name===name):[];
+ return named.length===1?named[0].uid:'';
+}
+function floorCanRestore(catalog,status){
+ const context=catalog?.restore_context;
+ return Boolean(catalog?.restore_available===true&&!catalog.reset_pending&&context?.idle===true&&typeof context.id==='string'&&/^\d+$/.test(context.id)&&Number.isFinite(context.log_inode)&&Number.isFinite(context.log_offset)&&status&&!status.map_reset_pending&&(status.fresh||(status.cache_available&&status.local_link_active))&&status.error==='NoError'&&['PileCharging','DirCharging','Standby','Hibernating','charging','idle'].includes(status.working_status));
+}
+function floorOutcome(restoration,pending){
+ if(!pending||!restoration||restoration.operation_uid!==pending.operationUid||restoration.uid!==pending.uid)return null;
+ return ({new_map_observed:'app.master_restored',native_restored:'app.map_import_confirmed',restore_failed:'app.native_restore_failed',superseded:'app.old_restoration_superseded',not_sent:'app.floor_unconfirmed'})[restoration.phase]||null;
+}
+// restore_master returns a JSON 400/409 before dispatch, or the explicit
+// state-persistence failure. A missing response (including HTTP 503 after
+// a helper timeout) cannot establish that the native order was not sent.
+function floorRestoreRejected(error){
+ return Boolean(typeof error?.code==='string'&&error.code&&([400,401,403,409].includes(error.status)||(error.status===500&&error.code==='Restore could not be recorded; no order sent')));
+}
+function floorControlReady(){
+ return !floorState.loading&&!floorState.working&&!floorState.pending&&!savedMapMutation&&!app.busy&&!manualHolding&&!app.pending&&!app.activeArea?.locked&&!app.pendingZones&&app.connected&&floorCanRestore(floorState.catalog,app.status);
+}
+function renderFloorSwitch(){
+ const select=$('floor-select'),button=$('floor-activate'),current=$('floor-current'),refreshButton=$('floor-refresh');
+ const status=app.status,restoration=status?.map_restore;
+ if(floorState.pending){
+  const outcome=floorOutcome(restoration,floorState.pending);
+  if(outcome){floorState.message=t(outcome);floorState.pending=null;floorState.lastRead=0;floorState.catalog=null;}
+ }
+ current.textContent=app.connected?floorActiveLabel(floorState.catalog,status,app.map):t('app.floor_unknown');
+ const defaultUid=app.connected?floorDefaultUid(floorState.catalog,status,app.map,floorState.copies):'';
+ const defaultChanged=defaultUid!==floorState.defaultUid;
+ const signature=JSON.stringify([defaultUid,...floorState.copies.map(item=>[item.uid,item.version,floorMapName(item),item.id])]);
+ if(signature!==floorState.signature||!select.options.length){
+  const chosen=select.value;select.replaceChildren();
+  if(!defaultUid){const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=t('app.floor_choose');select.append(placeholder);}
+  for(const item of floorState.copies){const option=document.createElement('option');option.value=item.uid;option.textContent=tf('app.floor_option',floorMapName(item),item.id,new Date(item.created_at*1000).toLocaleString(document.documentElement.lang));select.append(option);}
+  select.value=!defaultChanged&&floorState.copies.some(item=>item.uid===chosen)?chosen:defaultUid;floorState.signature=signature;floorState.defaultUid=defaultUid;
+ }
+ const ready=floorControlReady();select.disabled=!ready||!floorState.copies.length;button.disabled=select.disabled||!select.value||select.value===defaultUid;
+ refreshButton.disabled=floorState.loading||floorState.working||manualHolding;
+ const message=floorState.message||(floorState.loading?t('app.floor_loading'):(floorState.pending||(status?.map_reset_pending&&status.map_restore))?t('app.master_restoration_pending'):!floorState.catalog?t('app.floor_unavailable'):!floorState.copies.length?t('app.floor_no_copies'):!ready?t('app.floor_not_ready'):'');
+ const notice=$('floor-status');if(notice.textContent!==message)notice.textContent=message;
+}
+async function loadFloorSwitch(){
+ if(floorState.loading||floorState.working||manualHolding||app.page!=='control')return;
+ floorState.loading=true;renderFloorSwitch();
+ try{
+  const [catalog,library]=await Promise.all([api('/api/maps'),api('/api/map-library')]);
+  if(!Array.isArray(catalog?.items)||!Array.isArray(library?.items))throw new Error(t('app.floor_unavailable'));
+  floorState.catalog=catalog;floorState.copies=floorCopies(library);
+  if(floorState.message===t('app.floor_unavailable'))floorState.message='';
+  if(floorState.pending){const outcome=floorOutcome(catalog.restoration,floorState.pending);if(outcome){floorState.pending=null;floorState.message=t(outcome);}}
+ }catch(error){floorState.catalog=null;floorState.copies=[];if(!floorState.pending)floorState.message=t('app.floor_unavailable');}
+ finally{floorState.lastRead=Date.now();floorState.loading=false;renderFloorSwitch();}
+}
+async function switchFloor(){
+ const item=floorState.copies.find(copy=>copy.uid===$('floor-select').value);
+ const original=floorState.catalog;
+ if(!item||!floorControlReady()||item.uid===floorDefaultUid(original,app.status,app.map,floorState.copies))return;
+ floorState.working=true;renderFloorSwitch();
+ try{
+  if(!await confirmMapAction(t("app.restore_this_master_to_the_robot.bc461e"),tf("app.floor_confirm",floorMapName(item),item.id),t("app.restore_master.0c9a59"),'RESTORE'))return;
+  // Re-read status, identity and master version after confirmation. Never
+  // substitute a new copy/version or changed active identity silently.
+  const [status,catalog,library]=await Promise.all([api('/api/status'),api('/api/maps'),api('/api/map-library')]);
+  const target=floorCopies(library).find(copy=>copy.uid===item.uid&&copy.version===item.version);
+  if(app.page!=='control'||app.busy||savedMapMutation||manualHolding||app.pending||app.activeArea?.locked||app.pendingZones||!app.connected||!target||!floorCanRestore(catalog,status)||catalog.restore_context.id!==original.restore_context.id){
+   floorState.message=t('app.floor_changed');return;
+  }
+  floorState.message='';const operationUid=newCopyId();
+  floorState.pending={uid:target.uid,operationUid};app.busy=true;savedMapMutation=true;
+  try{
+   renderStatus();await dispatchMasterRestore(target,catalog,operationUid);
+   floorState.message=t('app.master_restoration_pending');
+  }catch(error){
+   if(floorRestoreRejected(error)){
+    floorState.pending=null;floorState.catalog=null;
+    floorState.message=t('app.floor_rejected')+' '+error.message;
+   }else{
+    // A timeout may mean the robot received the request. Never resend;
+    // only matching native feedback can clear this attempt.
+    floorState.message=t('app.floor_unconfirmed')+' '+error.message;app.mapTag=null;
+   }
+  }finally{app.busy=false;savedMapMutation=false;renderStatus();}
+ }catch(error){floorState.message=t('app.floor_changed')+' '+error.message;}
+ finally{floorState.working=false;floorState.lastRead=0;renderFloorSwitch();if(!floorState.pending)loadFloorSwitch();}
+}
+$('floor-select').addEventListener('change',renderFloorSwitch);
+$('floor-activate').addEventListener('click',switchFloor);
+$('floor-refresh').addEventListener('click',()=>{if(!floorState.pending)floorState.message='';loadFloorSwitch();});
+
 function mapCard(item,generation){
  const card=document.createElement('article');card.className='saved-map-card';
  card.innerHTML=t("app.div_class_saved_map_heading_h2_h2_span_c.5129a7");
@@ -1341,7 +1474,9 @@ function renderRobotMap(item,catalog,list,generation){
  list.append(card);if(catalog.items.length===1||savedPreviewCache.has(previewKey(item)))showSavedPreview(item,card,generation);
 }
 function renderMasterMap(item,list,generation,catalog){
- const card=mapCard(item,generation),actions=card.querySelector('.saved-map-actions'),badge=card.querySelector('.tiny-badge');badge.classList.remove('hidden');badge.textContent=item.verified===false?t("app.verify_copy.867ebb"):item.deleted?t("app.trash.79bcf8"):item.kind==='reset_backup'?t("app.before_clear.88c40c"):item.kind==='deletion_backup'?t("app.deletion_backup.a9fab8"):t("app.master_copy.7aed34");
+ const card=mapCard(item,generation),actions=card.querySelector('.saved-map-actions'),badge=card.querySelector('.tiny-badge');badge.classList.remove('hidden');badge.textContent=item.verified===false?t("app.verify_copy.867ebb"):item.deleted?t("app.trash.79bcf8"):item.kind==='restoration_backup'?t("app.restoration_backup"):item.kind==='reset_backup'?t("app.before_clear.88c40c"):item.kind==='deletion_backup'?t("app.deletion_backup.a9fab8"):t("app.master_copy.7aed34");
+ if(item.kind==='restoration_backup'&&!item.deleted&&item.verified!==false)
+  badge.title=t("app.restoration_backup_retention");
  if(!item.deleted){
   const activate=mapButton(actions,t("app.restore_master_to_robot.480f7f"),true);
   activate.disabled=item.verified===false||!catalog?.restore_available||!app.status||( !app.status.fresh&&!(app.status.cache_available&&app.status.local_link_active))||app.status.error!=='NoError';
@@ -1349,8 +1484,7 @@ function renderMasterMap(item,list,generation,catalog){
   activate.addEventListener('click',async()=>{
    if(!await confirmMapAction(t("app.restore_this_master_to_the_robot.bc461e"),tf("app.map_will_become_the_robot_s_working_map_.5b53d0", item.name, item.id),t("app.restore_master.0c9a59"),'RESTORE'))return;
    mapMutation(activate,async()=>{
-    const result=await api('/api/map-library/activate',{method:'POST',body:JSON.stringify({uid:item.uid,version:item.version,active_id:catalog.restore_context.id,operation_uid:newCopyId(),active_backup_uid:newCopyId(),target_backup_uid:newCopyId(),confirm:true,confirmation_text:'RESTORE'})});
-    if(result.accepted){app.mapTag=null;app.map={available:false,reset_pending:true,warning:t("app.master_restore_sent_waiting_for_native_c.d178a4")};app.activeArea=null;app.selection=null;app.pendingZones=null;saveArea();setTool('pan');renderZones();drawMap();}
+    await dispatchMasterRestore(item,catalog,newCopyId());
     return t("app.restoration_dispatched_no_cleaning_start.46923c");
    });
   });

@@ -234,21 +234,53 @@ static void test_legacy(int dir) {
             cJSON_AddStringToObject(request, "operation_uid", "fedcba9876543210fedcba9876543210");
             cJSON *inventory_before = issue15_inventory(actual);
             assert(inventory_before && cJSON_GetArraySize(inventory_before) == 2);
-            assert(restore_backup_all(lib, request, &error));
+            assert(restore_backup_all(lib, request, true, &error));
             cJSON *inventory_after = issue15_inventory(actual);
             assert(inventory_after && cJSON_Compare(inventory_before, inventory_after, true));
             cJSON_Delete(inventory_before);
             cJSON_Delete(inventory_after);
             for (unsigned slot = 0; slot < 2; slot++) {
-                char uid[33], file[48];
+                char uid[33];
                 snprintf(uid, sizeof uid, "%.24s%08x", string(request, "operation_uid"), slot);
                 cJSON *backup = manifest(lib, uid);
                 assert(backup && !strcmp(string(backup, "native_reference_id"), "12"));
+                assert(!strcmp(string(backup, "kind"), "restoration_backup"));
+                cJSON_Delete(backup);
+            }
+            cJSON *repeat_request = cJSON_Duplicate(request, 1);
+            putstr(repeat_request, "operation_uid", "33333333333333333333333333333333");
+            assert(restore_backup_all(lib, repeat_request, true, &error));
+            for (unsigned slot = 0; slot < 2; slot++) {
+                char uid[33];
+                snprintf(uid, sizeof uid, "%.24s%08x", string(repeat_request, "operation_uid"), slot);
+                assert(!manifest(lib, uid)); /* identical contents reuse first backups */
+            }
+            cJSON_Delete(repeat_request);
+            cJSON *clear_request = cJSON_Duplicate(request, 1);
+            putstr(clear_request, "operation_uid", "22222222222222222222222222222222");
+            assert(restore_backup_all(lib, clear_request, false, &error));
+            for (unsigned slot = 0; slot < 2; slot++) {
+                char uid[33], file[48];
+                snprintf(uid, sizeof uid, "%.24s%08x", string(clear_request, "operation_uid"), slot);
+                cJSON *backup = manifest(lib, uid);
+                assert(backup && !strcmp(string(backup, "kind"), "reset_backup"));
                 cJSON_Delete(backup);
                 lib_path(file, uid, "map");
-                unlinkat(lib, file, 0);
+                assert(!unlinkat(lib, file, 0));
                 lib_path(file, uid, "json");
-                unlinkat(lib, file, 0);
+                assert(!unlinkat(lib, file, 0));
+            }
+            cJSON_Delete(clear_request);
+            for (unsigned slot = 0; slot < 2; slot++) {
+                char uid[33], file[48];
+                snprintf(uid, sizeof uid, "%.24s%08x", string(request, "operation_uid"), slot);
+                cJSON *backup = manifest(lib, uid);
+                assert(backup && !strcmp(string(backup, "kind"), "restoration_backup"));
+                cJSON_Delete(backup);
+                lib_path(file, uid, "map");
+                assert(!unlinkat(lib, file, 0));
+                lib_path(file, uid, "json");
+                assert(!unlinkat(lib, file, 0));
             }
             /* The library slot 0 must dispatch header reference 12, never slot 0. */
             cJSON *zero_request = cJSON_Duplicate(request, 1);
@@ -293,7 +325,7 @@ static void test_legacy(int dir) {
             unlinkat(lib, "11111111111111111111111111111111.json", 0);
             unlinkat(dir, "MAP_0", 0);
             assert(symlinkat("MAP_1", dir, "MAP_0") == 0);
-            assert(!restore_backup_all(lib, request, &error) && error);
+            assert(!restore_backup_all(lib, request, true, &error) && error);
             unlinkat(dir, "MAP_0", 0);
             /* Directory iteration can save MAP_1 before rejecting MAP_0. */
             for (unsigned slot = 0; slot < 2; slot++) {
@@ -422,6 +454,233 @@ static void test_v4(int dir) {
     legacy_preview_only = false;
 }
 
+/* Exercise the exact backup helpers on private synthetic files, never IPC. */
+static cJSON *backup_request(const char *source, const struct map *m, unsigned number,
+                             const char *kind) {
+    char uid[33], id[16];
+    snprintf(uid, sizeof uid, "%032x", number);
+    snprintf(id, sizeof id, "%u", m->id);
+    cJSON *r = cJSON_CreateObject();
+    cJSON_AddStringToObject(r, "uid", uid);
+    cJSON_AddStringToObject(r, "id", id);
+    cJSON_AddStringToObject(r, "revision", m->revision);
+    cJSON_AddStringToObject(r, "name", "Before master restore");
+    cJSON_AddStringToObject(r, "kind", kind);
+    cJSON_AddStringToObject(r, "source_dir", source);
+    return r;
+}
+
+static void backup_uid(char uid[33], unsigned number) {
+    snprintf(uid, 33, "%032x", number);
+}
+
+static bool backup_exists(int lib, unsigned number, const char *kind) {
+    char uid[33];
+    backup_uid(uid, number);
+    cJSON *meta = manifest(lib, uid);
+    bool exists = meta && !strcmp(string(meta, "kind"), kind);
+    cJSON_Delete(meta);
+    return exists;
+}
+
+static bool backup_intact(int lib, unsigned number) {
+    char uid[33], raw[48];
+    backup_uid(uid, number);
+    cJSON *meta = manifest(lib, uid);
+    uint32_t id;
+    bool ok = meta && map_id(string(meta, "id"), &id);
+    struct map copy;
+    lib_path(raw, uid, "map");
+    if (ok && read_named_map(lib, raw, id, &copy)) {
+        ok = !strcmp(copy.revision, string(meta, "revision"));
+        free(copy.data);
+    } else
+        ok = false;
+    cJSON_Delete(meta);
+    return ok;
+}
+
+static void backup_age(int lib, unsigned number, double at) {
+    char uid[33];
+    backup_uid(uid, number);
+    cJSON *meta = manifest(lib, uid);
+    assert(meta && cJSON_ReplaceItemInObjectCaseSensitive(meta, "created_at", cJSON_CreateNumber(at)));
+    assert(write_manifest(lib, uid, meta));
+    cJSON_Delete(meta);
+}
+
+static bool automatic_backup(int lib, const char *source, const struct map *m, unsigned number,
+                             unsigned protected, const char **error) {
+    char uid[33];
+    backup_uid(uid, protected);
+    cJSON *r = backup_request(source, m, number, "restoration_backup");
+    bool ok = save_restoration_backup(lib, r, m, protected ? uid : "", error);
+    cJSON_Delete(r);
+    return ok;
+}
+
+static void test_restoration_retention(int dir, const char *source) {
+    char libpath[] = "/tmp/zigma-retention-XXXXXX";
+    assert(mkdtemp(libpath));
+    int lib = open(libpath, O_RDONLY | O_DIRECTORY);
+    assert(lib >= 0);
+    int lock = openat(lib, ".lock", O_RDWR | O_CREAT, 0600);
+    assert(lock >= 0 && !flock(lock, LOCK_EX));
+    unsigned char b[325];
+    struct map current;
+    fixture(b, 6);
+    write_fixture(dir, b, sizeof b);
+    assert(read_map(dir, 1, &current));
+    const char *error = NULL;
+    const char *kinds[] = {"master", "deletion_backup", "reset_backup"};
+    /* Identical manual, deletion and ambiguous legacy backups never qualify. */
+    for (unsigned i = 0; i < 3; i++) {
+        cJSON *r = backup_request(source, &current, i + 1, kinds[i]);
+        cJSON *saved = save_copy(lib, r, &error);
+        assert(saved && !error);
+        cJSON_Delete(saved);
+        cJSON_Delete(r);
+    }
+    assert(automatic_backup(lib, source, &current, 10, 0, &error) && !error);
+    backup_age(lib, 10, 100);
+    cJSON *clear_collision = backup_request(source, &current, 10, "reset_backup");
+    cJSON *saved = save_copy(lib, clear_collision, &error);
+    assert(!saved && error);
+    cJSON_Delete(clear_collision);
+    error = NULL;
+    assert(automatic_backup(lib, source, &current, 11, 0, &error) && !error);
+    assert(backup_exists(lib, 10, "restoration_backup"));
+    assert(!backup_exists(lib, 11, "restoration_backup"));
+    free(current.data);
+
+    /* A second distinct revision is kept. A matching backup is reused even
+     * when it is not the newest. A third revision removes only the oldest. */
+    put32(b + 12, 2);
+    write_fixture(dir, b, sizeof b);
+    assert(read_map(dir, 1, &current));
+    assert(automatic_backup(lib, source, &current, 12, 0, &error));
+    backup_age(lib, 12, 200);
+    free(current.data);
+
+    put32(b + 12, 0);
+    write_fixture(dir, b, sizeof b);
+    assert(read_map(dir, 1, &current));
+    assert(automatic_backup(lib, source, &current, 13, 0, &error));
+    assert(!backup_exists(lib, 13, "restoration_backup"));
+    free(current.data);
+
+    put32(b + 12, 3);
+    write_fixture(dir, b, sizeof b);
+    assert(read_map(dir, 1, &current));
+    assert(automatic_backup(lib, source, &current, 14, 0, &error));
+    backup_age(lib, 14, 300);
+    assert(!backup_exists(lib, 10, "restoration_backup"));
+    assert(backup_exists(lib, 12, "restoration_backup") && backup_intact(lib, 12));
+    assert(backup_exists(lib, 14, "restoration_backup") && backup_intact(lib, 14));
+    free(current.data);
+
+    /* A stale source on the dedup path also cannot authorize pruning. */
+    assert(read_map(dir, 1, &current));
+    put32(b + 12, 4);
+    write_fixture(dir, b, sizeof b);
+    assert(!automatic_backup(lib, source, &current, 19, 0, &error) && error);
+    assert(backup_intact(lib, 12) && backup_intact(lib, 14));
+    error = NULL;
+    free(current.data);
+
+    /* A failed publication must leave BOTH extant backups unchanged. */
+    put32(b + 12, 4);
+    write_fixture(dir, b, sizeof b);
+    assert(read_map(dir, 1, &current));
+    char uid[33], temp[80], raw[48];
+    backup_uid(uid, 15);
+    snprintf(temp, sizeof temp, ".%s.%ld.tmp", uid, (long)getpid());
+    assert(!mkdirat(lib, temp, 0700));
+    assert(!automatic_backup(lib, source, &current, 15, 0, &error) && error);
+    assert(backup_exists(lib, 12, "restoration_backup") && backup_intact(lib, 12));
+    assert(backup_exists(lib, 14, "restoration_backup") && backup_intact(lib, 14));
+    assert(!unlinkat(lib, temp, AT_REMOVEDIR));
+    lib_path(raw, uid, "map");
+    assert(!unlinkat(lib, raw, 0)); /* tests only: remove failed fixture */
+    error = NULL;
+
+    /* Capacity failure likewise must NOT pre-delete to make room. */
+    backup_uid(uid, 16);
+    lib_path(raw, uid, "map");
+    int quota = openat(lib, raw, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(quota >= 0 && !ftruncate(quota, LIB_QUOTA));
+    close(quota);
+    assert(!automatic_backup(lib, source, &current, 17, 0, &error) && error);
+    assert(backup_exists(lib, 12, "restoration_backup") && backup_intact(lib, 12));
+    assert(backup_exists(lib, 14, "restoration_backup") && backup_intact(lib, 14));
+    assert(!unlinkat(lib, raw, 0));
+    error = NULL;
+
+    /* The selected restoration backup can still be needed for cleanup:
+     * protect that UID even when an otherwise newer backup exists. */
+    assert(automatic_backup(lib, source, &current, 18, 12, &error));
+    assert(backup_exists(lib, 12, "restoration_backup"));
+    assert(!backup_exists(lib, 14, "restoration_backup"));
+    assert(backup_exists(lib, 18, "restoration_backup"));
+    backup_age(lib, 18, 400);
+    free(current.data);
+
+    /* Different native slots do not share their retention quota. */
+    put32(b + 20, 2);
+    int fd = openat(dir, "MAP_2", O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(fd >= 0 && write(fd, b, sizeof b) == sizeof b);
+    close(fd);
+    assert(read_map(dir, 2, &current));
+    assert(automatic_backup(lib, source, &current, 20, 0, &error));
+    free(current.data);
+    assert(!unlinkat(dir, "MAP_2", 0));
+
+    /* A manually trashed automatic backup and a damaged copy are not
+     * retention candidates. No extra unverified data is discarded. */
+    backup_uid(uid, 12);
+    cJSON *meta = manifest(lib, uid);
+    assert(meta);
+    putbool(meta, "deleted", true);
+    assert(write_manifest(lib, uid, meta));
+    cJSON_Delete(meta);
+    backup_uid(uid, 18);
+    lib_path(raw, uid, "map");
+    fd = openat(lib, raw, O_WRONLY | O_TRUNC);
+    assert(fd >= 0);
+    close(fd);
+    put32(b + 20, 1);
+    put32(b + 12, 4);
+    write_fixture(dir, b, sizeof b);
+    assert(read_map(dir, 1, &current));
+    assert(automatic_backup(lib, source, &current, 21, 0, &error));
+    assert(backup_exists(lib, 12, "restoration_backup"));
+    assert(backup_exists(lib, 18, "restoration_backup"));
+    assert(backup_exists(lib, 20, "restoration_backup"));
+    assert(backup_exists(lib, 21, "restoration_backup"));
+    for (unsigned i = 0; i < 3; i++)
+        assert(backup_exists(lib, i + 1, kinds[i]));
+
+    /* The new raw files match the source, not a hash alone. */
+    backup_uid(uid, 21);
+    lib_path(raw, uid, "map");
+    struct map copy;
+    assert(read_named_map(lib, raw, 1, &copy) && same_map_bytes(&copy, &current));
+    free(copy.data);
+    free(current.data);
+    flock(lock, LOCK_UN);
+    close(lock);
+    DIR *entries = fdopendir(openat(lib, ".", O_RDONLY | O_DIRECTORY));
+    assert(entries);
+    struct dirent *entry;
+    while ((entry = readdir(entries)))
+        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, ".."))
+            assert(!unlinkat(lib, entry->d_name, 0));
+    closedir(entries);
+    close(lib);
+    assert(!rmdir(libpath));
+    puts("Restoration backup retention: PASS");
+}
+
 int main(void) {
     char path[] = "/tmp/zigma-map-formats-XXXXXX";
     assert(mkdtemp(path));
@@ -468,6 +727,7 @@ int main(void) {
     test_v2(dir);
     test_legacy(dir);
     test_v4(dir);
+    test_restoration_retention(dir, path);
     unlinkat(dir, "MAP_1", 0);
     close(dir);
     rmdir(path);

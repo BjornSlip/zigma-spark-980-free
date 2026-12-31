@@ -104,3 +104,19 @@ partial clean, fallback to global cleaning, or automatic retry that day.
 An idle/docked robot without errors needs a fresh report or a recent cache
 with an active local link, matching the interactive rooms API. Cron calls the
 agent for this action so these checks and the daily duplicate guard apply.
+
+## Automatic restoration backups
+
+Restoring a map protects the native files that may be replaced (all native
+slots on the legacy clear-all-on-import profile). New automatic restoration
+backups have kind `restoration_backup`, distinct from `reset_backup` created
+before clearing maps. The library reuses a byte-identical verified restoration
+backup of the same native slot and retains at most two eligible live, verified
+restoration backups per slot: the current bytes and the newest other revision.
+A selected restoration source is protected until native completion. The new
+backup must be durably published and verified before older eligible backups
+are removed; a full library or failed publication can still block restoration
+without removing earlier backups to make room. Manual master copies, deletion
+backups, legacy reset backups of unknown origin, trashed and unverifiable
+copies are never automatically pruned. Backups are visible separately in
+Saved maps. No migration or retroactive deletion is performed.
