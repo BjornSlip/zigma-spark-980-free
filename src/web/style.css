@@ -177,17 +177,17 @@ p{margin:0}
 #zone-restriction-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;font-size:11px;color:var(--muted)}
 #zone-restriction{max-width:100%}
 @media(min-width:1000px){
- .selection-panel.zone-editor{gap:8px}
- .zone-editor>div:first-child{flex:1 1 80px;min-width:80px;max-width:120px}
- .zone-editor .selection-coordinates{flex-wrap:nowrap}
- .zone-editor .selection-coordinates input{width:50px}
+ .selection-panel.compact-editor{gap:8px}
+ .compact-editor>div:first-child{flex:1 1 80px;min-width:80px;max-width:120px}
+ .compact-editor .selection-coordinates{flex-wrap:nowrap}
+ .compact-editor .selection-coordinates input{width:50px}
  .zone-editor #zone-restriction-field{flex:1 1 140px;min-width:140px;max-width:220px}
  .zone-editor #zone-restriction-field .select-shell,.zone-editor #zone-restriction{width:100%}
- .zone-editor .selection-actions{flex-wrap:nowrap;white-space:nowrap}
- .zone-editor .selection-actions button{padding:8px 12px}
+ .compact-editor .selection-actions{flex-wrap:nowrap;white-space:nowrap}
+ .compact-editor .selection-actions button{padding:8px 12px}
 }
 @media(min-width:1000px) and (max-width:1499px){
- .zone-editor .selection-coordinates label{flex-direction:column;align-items:flex-start;gap:2px}
+ .compact-editor .selection-coordinates label{flex-direction:column;align-items:flex-start;gap:2px}
 }
 /* Theme-consistent custom select controls */
 select{-webkit-appearance:none;-moz-appearance:none;appearance:none;height:40px;min-width:0;padding:0 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px;font-weight:500;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease;background-image:none!important;padding-right:34px!important;cursor:pointer;touch-action:manipulation}

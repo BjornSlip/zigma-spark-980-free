@@ -1127,5 +1127,8 @@
   "app.rooms_order_summary": "Kolejność: {0}",
   "app.schedule_rooms_order_config_error": "Sprawdź mapę, kolejność, liczbę przejazdów i moc w harmonogramie sprzątania pokoi",
   "html.floor_switch_enable": "Włącz zmianę piętra",
-  "html.floor_switch_enable_hint": "Pokazuje zmianę piętra na stronie głównej i w Zapisanych mapach. Domyślnie wyłączona; po wyłączeniu ukryta w obu miejscach."
+  "html.floor_switch_enable_hint": "Pokazuje zmianę piętra na stronie głównej i w Zapisanych mapach. Domyślnie wyłączona; po wyłączeniu ukryta w obu miejscach.",
+  "html.area_add_short": "+ Dodaj",
+  "app.area_clean_short": "Sprzątaj",
+  "app.area_clean_count_short": "Sprzątaj ({0})"
 }

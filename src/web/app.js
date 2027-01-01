@@ -775,6 +775,7 @@ function renderAreaList() {
 }
 function renderSelection() {
  $('selection-panel').classList.toggle('zone-editor',app.tool==='zone');
+ $('selection-panel').classList.toggle('compact-editor',app.tool==='zone'||app.tool==='area');
  const unclassified=app.status?.capabilities.zone_restriction_classes===false;if(unclassified)$('zone-restriction').value='all';$('zone-restriction-field').classList.toggle('hidden',app.tool!=='zone'||unclassified);
  const wall=app.tool==='wall';for(const key of ['width','height']){$(`rect-${key}`).min=wall?'-2048':'2';$(`rect-${key}`).parentElement.firstChild.textContent=wall?(key==='width'?t("app.end_x_offset.331568"):t("app.end_y_offset.2ff60a")):(key==='width'?t("app.width.5618f4"):t("app.height.f0b949"));}
  renderAreaList();
@@ -787,7 +788,9 @@ function renderSelection() {
  $('selection-title').textContent=wall?(app.editingZone===null?t("app.new_virtual_wall.b5496f"):tf("app.edit_wall.e6dfb3", app.editingZone+1)):app.tool==='zone'?(app.editingZone===null?t("app.new_no_go_zone.bc0a0f"):tf("app.edit_zone.badd82", app.editingZone+1)):limit>1?(r?tf("app.area_of_up_to.48b185", queued+1, limit):tf("app.selected.f7aebc", queued, queued===1?t("app.area.b72085"):t("app.areas.d78163"))):t("app.selected_area.24b401");$('selection-size').textContent=r?tf("app.map_cells.5691db", r.width, r.height):'';
  if(r)for(const key of ['x','y','width','height'])$(`rect-${key}`).value=String(Math.round(r[key]));
  $('add-area').classList.toggle('hidden',!area||limit<2||!r);$('add-area').disabled=app.busy||!r||r.width<2||r.height<2||queued+1>=limit;
- $('apply-selection').textContent=(wall||app.tool==='zone')?t('html.save.703f8b'):total>1?tf("app.clean_areas.bf8056", total):t("app.clean_this_area.92ad11");$('apply-selection').disabled=app.busy||!app.connected||((app.tool==='zone'||wall)&&!zoneEditingReady())||(r&&(wall?Math.hypot(r.width,r.height)<1:r.width<2||r.height<2))||(area&&(total<1||total>limit||app.activeArea?.locked||!app.status?.capabilities.area_clean||!geometryIdle(app.status,true)));
+ const apply=$('apply-selection'),description=(wall||app.tool==='zone')?t('html.save.703f8b'):total>1?tf('app.clean_areas.bf8056',total):t('app.clean_this_area.92ad11');
+ apply.textContent=(wall||app.tool==='zone')?description:total>1?tf('app.area_clean_count_short',total):t('app.area_clean_short');apply.setAttribute('aria-label',description);apply.title=description;
+ apply.disabled=app.busy||!app.connected||((app.tool==='zone'||wall)&&!zoneEditingReady())||(r&&(wall?Math.hypot(r.width,r.height)<1:r.width<2||r.height<2))||(area&&(total<1||total>limit||app.activeArea?.locked||!app.status?.capabilities.area_clean||!geometryIdle(app.status,true)));
 }
 function zoneEditingReady() {const s=app.status;return Boolean(!app.map?.zones_read_only&&editableMapFrame()&&app.connected&&!app.busy&&!app.pendingZones&&!app.activeArea?.locked&&s?.capabilities.map_edit&&(s.mode==='demo'||app.map?.zones_available)&&(s.fresh||(s.cache_available&&s.local_link_active))&&s.error==='NoError'&&geometryIdle(s));}
 function zoneSignature(zones) {return JSON.stringify((zones||[]).map(z=>{const points=z.points||rectangleZone(z,{}).points,xy=points.map(p=>[snapGridCell(p.x),snapGridCell(p.y)]),variants=[];for(const order of [xy,[...xy].reverse()])for(let i=0;i<order.length;i++)variants.push(JSON.stringify([...order.slice(i),...order.slice(0,i)]));return {polygon:variants.sort()[0],can_clean:z.can_clean,can_mop:z.can_mop};}));}

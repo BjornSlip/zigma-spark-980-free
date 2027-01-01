@@ -398,5 +398,6 @@
   "The rooms changed, but the robot did not confirm saving them. Check the map before cleaning": "app.rooms_error_save_uncertain",
   "Check the room schedule map, order, passes and power": "app.schedule_rooms_order_config_error",
   "Enable floor switching": "html.floor_switch_enable",
-  "Show floor switching on the home page and in Saved maps. Disabled by default; hidden in both places when off.": "html.floor_switch_enable_hint"
+  "Show floor switching on the home page and in Saved maps. Disabled by default; hidden in both places when off.": "html.floor_switch_enable_hint",
+  "+ Add": "html.area_add_short"
 }

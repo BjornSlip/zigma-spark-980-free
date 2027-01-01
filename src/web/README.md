@@ -8,6 +8,9 @@ reducing the canvas height. Expanding manual control in the right column still
 increases the map height. Mobile keeps its compact canvas and allows controls
 to wrap. The no-go editor uses a compact desktop row with an accessible
 restriction selector and a **Save** action.
+Area cleaning shares that compact layout with **+ Add** and **Clean** actions;
+the clean button shows the area count for multiple rectangles and retains its
+full accessible label and tooltip.
 
 ## Local API documentation
 

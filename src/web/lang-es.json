@@ -1127,5 +1127,8 @@
   "app.rooms_order_summary": "Orden: {0}",
   "app.schedule_rooms_order_config_error": "Revisa el mapa, el orden, las pasadas y la potencia de la programación por habitaciones",
   "html.floor_switch_enable": "Activar el cambio de planta",
-  "html.floor_switch_enable_hint": "Muestra el cambio de planta en la portada y en Mapas guardados. Desactivado por defecto; al desactivarlo se oculta en ambos sitios."
+  "html.floor_switch_enable_hint": "Muestra el cambio de planta en la portada y en Mapas guardados. Desactivado por defecto; al desactivarlo se oculta en ambos sitios.",
+  "html.area_add_short": "+ Añadir",
+  "app.area_clean_short": "Limpiar",
+  "app.area_clean_count_short": "Limpiar ({0})"
 }

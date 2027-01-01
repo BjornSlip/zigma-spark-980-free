@@ -1127,5 +1127,8 @@
   "app.rooms_order_summary": "Reihenfolge: {0}",
   "app.schedule_rooms_order_config_error": "Karte, Reihenfolge, Durchgänge und Leistung des Raumzeitplans prüfen",
   "html.floor_switch_enable": "Stockwerkwechsel aktivieren",
-  "html.floor_switch_enable_hint": "Zeigt den Stockwerkwechsel auf der Startseite und unter Gespeicherte Karten. Standardmäßig deaktiviert; bei Deaktivierung an beiden Stellen ausgeblendet."
+  "html.floor_switch_enable_hint": "Zeigt den Stockwerkwechsel auf der Startseite und unter Gespeicherte Karten. Standardmäßig deaktiviert; bei Deaktivierung an beiden Stellen ausgeblendet.",
+  "html.area_add_short": "+ Hinzufügen",
+  "app.area_clean_short": "Reinigen",
+  "app.area_clean_count_short": "Reinigen ({0})"
 }

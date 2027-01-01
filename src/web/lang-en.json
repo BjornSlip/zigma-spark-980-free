@@ -1127,5 +1127,8 @@
   "app.rooms_order_summary": "Order: {0}",
   "app.schedule_rooms_order_config_error": "Check the room schedule map, order, passes and power",
   "html.floor_switch_enable": "Enable floor switching",
-  "html.floor_switch_enable_hint": "Show floor switching on the home page and in Saved maps. Disabled by default; hidden in both places when off."
+  "html.floor_switch_enable_hint": "Show floor switching on the home page and in Saved maps. Disabled by default; hidden in both places when off.",
+  "html.area_add_short": "+ Add",
+  "app.area_clean_short": "Clean",
+  "app.area_clean_count_short": "Clean ({0})"
 }
