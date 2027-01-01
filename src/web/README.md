@@ -22,9 +22,10 @@ received-map subtitle is hidden; availability, relocation, read-only and demo
 notices remain visible.
 
 **Detailed Map** and saved-map previews retain one pixel per native cell
-(`preview_step: 1`), with no 400-pixel downsampling or averaging. They use the
-normal map's light/dark palette: transparent unobserved cells, free space,
-uncertainty and occupied space, with continuous shades between the categories.
+(`preview_step: 1`), with no 400-pixel downsampling or averaging. They use
+a neutral gray palette in both themes: transparent unobserved cells and a
+continuous, higher-contrast gradient from occupied to free space. Detailed-map
+colors are independent of the normal map's palette.
 Switching themes recolours cached pixels locally. Native format/dimension
 validation remains in place; demand-driven preview transfers allow the full
 supported raster rather than truncating it at the previous response limit.

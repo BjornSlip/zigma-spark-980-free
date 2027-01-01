@@ -1406,7 +1406,7 @@ $('proxy-host-form').addEventListener('submit',async event=>{
 const savedPreviewCache=new Map();
 let savedCatalogGeneration=0,savedMapMutation=false;
 function savedMapPalette(){
- return [['--map-free','#f7f9f5'],['--map-unknown','#d7b98a'],['--map-occupied','#aebfb2']].map(([key,fallback])=>{let hex=cssVar(key,fallback);if(/^#[0-9a-f]{3}$/i.test(hex))hex='#'+[...hex.slice(1)].map(c=>c+c).join('');if(!/^#[0-9a-f]{6}$/i.test(hex))hex=fallback;return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));});
+ return [['--map-detail-free','#f7f9f5'],['--map-detail-mid','#92999d'],['--map-detail-occupied','#30363d']].map(([key,fallback])=>{let hex=cssVar(key,fallback);if(/^#[0-9a-f]{3}$/i.test(hex))hex='#'+[...hex.slice(1)].map(c=>c+c).join('');if(!/^#[0-9a-f]{6}$/i.test(hex))hex=fallback;return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));});
 }
 function savedPreviewPixels(preview,palette=savedMapPalette()) {
  const w=preview.preview_width,h=preview.preview_height,hex=preview.pixels;

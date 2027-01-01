@@ -4,7 +4,7 @@ const source=fs.readFileSync(path.join(__dirname,'../../src/web/app.js'),'utf8')
 const ctx=vm.createContext({t:()=> 'Invalid preview'});
 vm.runInContext(source.slice(source.indexOf('function savedMapPalette('),source.indexOf('function recolourSavedPreviews(')),ctx);
 const fixture=(w,h,pixels)=>({preview_width:w,preview_height:h,pixels,orientation:'row0_top_v2',encoding:'occupancy-u8-hex'});
-const light=[[247,249,245],[215,185,138],[174,191,178]],dark=[[30,32,36],[180,141,90],[126,131,141]];
+const light=[[247,249,245],[146,153,157],[48,54,61]],dark=[[30,32,36],[130,139,150],[229,233,239]];
 for(const palette of [light,dark]){
  const image=ctx.savedPreviewPixels(fixture(4,1,'000180ff'),palette);
  assert.deepEqual([...image.slice(0,4)],[0,0,0,0],'unobserved cells reveal the map background');
