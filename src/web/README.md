@@ -1,5 +1,14 @@
 # Web interface
 
+## Map layout while editing
+
+On desktop, the base map panel aligns with **Next routine**. Opening zone,
+area, room or floor-switching controls extends the panel downward without
+reducing the canvas height. Expanding manual control in the right column still
+increases the map height. Mobile keeps its compact canvas and allows controls
+to wrap. The no-go editor uses a compact desktop row with an accessible
+restriction selector and a **Save** action.
+
 ## Local API documentation
 
 The robot serves `api.html` at `/api` and `/api/`, and `openapi.json` at
@@ -79,6 +88,27 @@ is not a claim that the result survives reboot. The browser asks for confirmatio
 No map reset or binary map-file editing is used to emulate deleting rooms.
 
 
+## Manual room cleaning
+
+Select one or more rooms on the map, then choose 1–3 passes independently for
+each selected room. Each room also has a power selector: **Saved**, **1 · Quiet**,
+**2 · Normal** or **3 · Strong**. Saved omits `fan_power` from that room's request
+and keeps its native policy; when known, the UI shows that policy beside Saved.
+Explicit power changes remain saved on the robot. Up to 16 selected rooms are
+sent together through the existing `room_clean` command, each with its own
+`times` and optional `fan_power`. Unselected rooms are not included.
+Selected rooms appear in cleaning order, with numbered positions, a drag handle
+and up/down buttons for touch or keyboard use. Moving a room keeps its passes
+and power. Map labels follow the same sequence. This order applies only to the
+current request; it does not overwrite the robot's saved native `clean_order`.
+
+Power controls require `power_available`. If support disappears after an
+explicit choice, cleaning is blocked until that choice is reset to Saved or
+the selection is cleared. Map/layout changes clear the draft; unchanged polling
+preserves controls and focus. A bounded list keeps all selected rooms accessible
+without growing the panel indefinitely. The existing split/merge/rename actions
+and typed map-restoration confirmations are unchanged.
+
 Room schedules
 --------------
 
@@ -94,10 +124,16 @@ sticky save/cancel footer on small screens. All 16 supported rooms remain
 editable without making the dialog grow with the number of rooms.
 The existing **Full clean** action and its global fan setting are unchanged.
 
-The `clean_rooms` schedule stores `room_map_id` and `room_overrides`, not room
-names, geometry, or a frozen list of rooms. At execution the agent builds a
+Move rooms with the drag handles or up/down buttons to save an independent
+cleaning order for each schedule. Editing, enabling or renaming a schedule
+preserves its order and per-room settings; skipped rooms remain excluded.
+
+The `clean_rooms` schedule stores `room_map_id`, `room_overrides` and optional
+`room_order` (numeric IDs), not room names or geometry. At execution the agent builds a
 single `room_clean` request from the current rooms and current map context.
-New rooms get defaults. A missing custom room ID, different map, pending room
+New rooms get defaults and are appended after explicitly ordered rooms. Older
+schedules without an order use the current reported order. A missing ordered
+or custom room ID, different map, pending room
 edit, unsupported explicit power, unavailable rooms, or more than 16 rooms
 skips the whole run. Edit the schedule to review/reset settings; there is no
 partial clean, fallback to global cleaning, or automatic retry that day.
@@ -108,12 +144,15 @@ agent for this action so these checks and the daily duplicate guard apply.
 ## Floor-switching shortcuts
 
 The home map has a **Switch floor** disclosure at the bottom, closed by default.
-Under **Settings → General**, **Show floor switching on the home page**
-controls that shortcut. The choice is saved on the robot and applies across
-browsers; it does not change robot behavior or restore a map.
-**Saved maps** always includes the same floor-switching control, independently
-of the home-page preference. Both locations share selection and pending-operation
-state and use the existing typed restoration confirmation.
+Under **Settings → General**, **Enable floor switching** is marked
+**Experimental** and is disabled by default. It controls the shortcut on both
+the home page and **Saved maps**: when off, neither page shows it or loads its
+shortcut data. The choice is saved on the robot and applies across browsers;
+enabling it does not restore a map. Both locations share selection and
+pending-operation state and use the existing typed restoration confirmation.
+The API keeps the historical `show_floor_switch_home` name for compatibility;
+it now gates both locations. Previously saved explicit `true` choices stay
+enabled, while an absent setting defaults to `false`.
 
 ## Automatic restoration backups
 

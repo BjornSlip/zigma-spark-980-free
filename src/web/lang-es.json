@@ -1114,6 +1114,18 @@
   "app.floor_unconfirmed": "Restauración sin confirmar. Comprueba el robot y actualiza los mapas; no repitas automáticamente.",
   "app.floor_confirm": "Restaurar {0} (mapa {1}) como mapa de trabajo. Lleva primero el robot a la planta deseada. La copia maestra protegida no cambia; no se inicia la limpieza. Los nombres personalizados de las habitaciones de Zigma Free se restablecerán.",
   "app.floor_rejected": "Restauración rechazada antes del envío. Actualiza los mapas y vuelve a intentarlo cuando esté listo.",
-  "html.show_floor_switch_home": "Mostrar el cambio de planta en la portada",
-  "html.floor_switch_always_in_maps": "Siempre disponible en Mapas guardados."
+  "app.rooms_saved_power_value": "Guardada: {0}",
+  "app.rooms_power_for": "{0}: potencia de aspiración",
+  "app.rooms_power_saved_note": "Las potencias elegidas se guardan en el robot.",
+  "app.rooms_power_review": "El control de potencia no está disponible. Elige Guardada o borra la selección.",
+  "app.rooms_order": "Orden",
+  "app.rooms_order_position": "Posición {0} de {1}",
+  "app.rooms_order_drag": "Arrastra para mover {0}",
+  "app.rooms_order_up": "Subir {0}",
+  "app.rooms_order_down": "Bajar {0}",
+  "app.rooms_order_hint": "La limpieza sigue este orden. Arrastra el tirador o usa las flechas para mover las habitaciones.",
+  "app.rooms_order_summary": "Orden: {0}",
+  "app.schedule_rooms_order_config_error": "Revisa el mapa, el orden, las pasadas y la potencia de la programación por habitaciones",
+  "html.floor_switch_enable": "Activar el cambio de planta",
+  "html.floor_switch_enable_hint": "Muestra el cambio de planta en la portada y en Mapas guardados. Desactivado por defecto; al desactivarlo se oculta en ambos sitios."
 }

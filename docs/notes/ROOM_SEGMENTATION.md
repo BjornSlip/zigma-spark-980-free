@@ -5,7 +5,7 @@
 Map toolbar → **Rooms** (shown only when `capabilities.rooms` is true):
 
 - rooms drawn over the map, one color each, labeled `Room N`
-- click rooms (or their chips) to select; selection order is the cleaning order
+- click rooms (or their chips) to select; numbered selected rows show the requested cleaning order and can be moved with drag handles or up/down buttons, retaining passes and power
 - **Clean selected rooms** → `selected_zone` (mtype 1 → hoslam 0x40)
 - **Merge rooms** (exactly 2 selected) → `zone_merge` (mtype 11 → hoslam 0x25)
 - **Split room** (exactly 1 selected) → draw a line wall to wall → `zone_split`
@@ -68,7 +68,7 @@ test-spatial-feedback`, `node installer/tests/test_rooms_web.js`.
   usable room list are missing; see `ROOM_WALL_VARIANT_REVIEW.md`.
 - Room cleaning without "room mode" (hoslam 0x41/0x42) has not been observed.
   If the robot ignores `selected_zone`, room mode may have to be switched on first.
-- `zigmactl cleanroom --fan` now uses `save_zone_info` on the three reviewed Zigma pairs, with full policy readback and native room-mode confirmation. This is not yet a physical validation campaign; other room families keep their existing fan-less cleaning path. Cleaning-order customization (`set_clean_policy`) is not exposed.
+- `zigmactl cleanroom --fan` now uses `save_zone_info` on the three reviewed Zigma pairs, with full policy readback and native room-mode confirmation. This is not yet a physical validation campaign; other room families keep their existing fan-less cleaning path. Persistent native `clean_order` customization (`set_clean_policy`) is not exposed. Manual cleaning follows the requested `rooms` array order; each `clean_rooms` schedule can store its own optional `room_order`, without changing native order.
 
 ## Command-line room cleaning
 

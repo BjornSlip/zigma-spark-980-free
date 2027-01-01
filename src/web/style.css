@@ -174,8 +174,21 @@ p{margin:0}
 .selection-coordinates{display:flex;flex-wrap:wrap;gap:6px}
 .selection-coordinates label{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
 .selection-coordinates input{display:block;width:56px;padding:5px 6px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:12px}
-#zone-restriction-field{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+#zone-restriction-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;font-size:11px;color:var(--muted)}
 #zone-restriction{max-width:100%}
+@media(min-width:1000px){
+ .selection-panel.zone-editor{gap:8px}
+ .zone-editor>div:first-child{flex:1 1 80px;min-width:80px;max-width:120px}
+ .zone-editor .selection-coordinates{flex-wrap:nowrap}
+ .zone-editor .selection-coordinates input{width:50px}
+ .zone-editor #zone-restriction-field{flex:1 1 140px;min-width:140px;max-width:220px}
+ .zone-editor #zone-restriction-field .select-shell,.zone-editor #zone-restriction{width:100%}
+ .zone-editor .selection-actions{flex-wrap:nowrap;white-space:nowrap}
+ .zone-editor .selection-actions button{padding:8px 12px}
+}
+@media(min-width:1000px) and (max-width:1499px){
+ .zone-editor .selection-coordinates label{flex-direction:column;align-items:flex-start;gap:2px}
+}
 /* Theme-consistent custom select controls */
 select{-webkit-appearance:none;-moz-appearance:none;appearance:none;height:40px;min-width:0;padding:0 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px;font-weight:500;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease;background-image:none!important;padding-right:34px!important;cursor:pointer;touch-action:manipulation}
 select::-ms-expand{display:none}
@@ -241,6 +254,23 @@ select:focus,select:focus-visible{outline:none!important;border-color:var(--acce
 .room-chip.selected{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .room-chip i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .room-choice{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+.room-choice.selected{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(140px,180px);gap:10px 12px;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.room-choice.selected .room-chip{justify-self:start;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.room-list.has-selection{max-height:min(38dvh,340px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:4px}
+.room-list.has-selection:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.room-power{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--muted)}
+.room-power .select-shell,.room-power select{width:100%;min-width:0}
+.room-power select{min-height:44px;font-size:12px}
+.room-order-controls{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.room-order-position{min-width:20px;text-align:center;font-size:12px;font-weight:650;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.room-drag-handle{cursor:grab;color:var(--muted);padding:4px 2px;font-size:19px}
+.room-drag-handle:active{cursor:grabbing}
+.room-order-controls button{min-width:32px;min-height:44px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.room-order-controls button:disabled{opacity:.35;cursor:default}
+.room-order-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.room-order-hint{flex-basis:100%;color:var(--muted);font-size:12px;line-height:1.5}
+.room-order-target{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:760px){.room-choice.selected{grid-template-columns:auto minmax(0,1fr)}.room-choice.selected .room-passes,.room-choice.selected .room-power{grid-column:1/-1}.room-list.has-selection{max-height:min(42dvh,340px)}}
 .room-passes{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .room-passes>span{margin-right:3px}
 .room-passes button{min-width:44px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
@@ -632,7 +662,8 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 #schedule-dialog.rooms-schedule{width:min(640px,calc(100% - 24px))}
 #schedule-rooms-list{max-height:min(34dvh,300px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:10px;padding:0 12px}
 #schedule-rooms-list:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.schedule-room-head,.schedule-room-row{display:grid;grid-template-columns:minmax(0,1.25fr) 76px minmax(0,1.25fr);gap:8px 12px;align-items:center;padding:10px 0}
+.schedule-room-head,.schedule-room-row{display:grid;grid-template-columns:auto minmax(0,1fr) 60px minmax(100px,1fr);gap:8px 10px;align-items:center;padding:10px 0}
+.schedule-room-head{grid-template-columns:116px minmax(0,1fr) 60px minmax(100px,1fr)}
 .schedule-room-head{position:sticky;top:0;z-index:1;background:var(--surface);font-size:11px;color:var(--muted);font-weight:550}
 .schedule-room-row{border-top:1px solid var(--line)}
 .schedule-room-row>strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
@@ -646,9 +677,9 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 @media(max-width:540px){
  #schedule-rooms-list{max-height:min(30dvh,240px);padding:0 10px}
  .schedule-room-head{display:none}
- .schedule-room-row{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);padding:10px 0}
+ .schedule-room-row{grid-template-columns:116px minmax(0,1fr);padding:10px 0}
  .schedule-room-row:first-of-type{border-top:0}
- .schedule-room-row>strong{grid-column:1/-1}
+ .schedule-room-row>strong{grid-column:2}
  .schedule-room-row .schedule-room-caption{display:block}
 }
 #schedule-confirm-field span{display:flex;gap:8px;align-items:flex-start;line-height:1.45;font-size:12px;color:var(--ink-2)}
@@ -917,6 +948,7 @@ legend{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:8px;paddi
 @media(min-width:1500px){.map-stage{min-height:440px;height:var(--aligned-map-height,440px)}}
 
 /* Quick floor switching uses the existing map restoration workflow. */
+#floor-switch-home{display:flow-root}
 .floor-switch{margin:0 20px 16px;padding-top:10px;border-top:1px solid var(--line)}
 .floor-switch>summary{display:flex;align-items:center;gap:6px;min-height:28px;list-style:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
 .floor-switch>summary::-webkit-details-marker{display:none}

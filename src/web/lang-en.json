@@ -1114,6 +1114,18 @@
   "app.floor_unconfirmed": "Restore not confirmed. Inspect the robot and refresh maps; do not repeat automatically.",
   "app.floor_confirm": "Restore {0} (map {1}) as the working map. Move the robot to the intended floor first. The protected master stays unchanged; no cleaning starts. Zigma Free’s custom room names will be reset.",
   "app.floor_rejected": "Restore rejected before dispatch. Refresh maps and try again when ready.",
-  "html.show_floor_switch_home": "Show floor switching on the home page",
-  "html.floor_switch_always_in_maps": "Always available in Saved maps."
+  "app.rooms_saved_power_value": "Saved: {0}",
+  "app.rooms_power_for": "{0}: fan power",
+  "app.rooms_power_saved_note": "Selected power levels are saved on the robot.",
+  "app.rooms_power_review": "Power control is unavailable. Choose Saved or clear the selection.",
+  "app.rooms_order": "Order",
+  "app.rooms_order_position": "Position {0} of {1}",
+  "app.rooms_order_drag": "Drag to move {0}",
+  "app.rooms_order_up": "Move {0} up",
+  "app.rooms_order_down": "Move {0} down",
+  "app.rooms_order_hint": "Cleaning follows this order. Drag the handle or use the arrows to move rooms.",
+  "app.rooms_order_summary": "Order: {0}",
+  "app.schedule_rooms_order_config_error": "Check the room schedule map, order, passes and power",
+  "html.floor_switch_enable": "Enable floor switching",
+  "html.floor_switch_enable_hint": "Show floor switching on the home page and in Saved maps. Disabled by default; hidden in both places when off."
 }

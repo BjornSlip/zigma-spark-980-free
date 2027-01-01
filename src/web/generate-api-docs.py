@@ -85,6 +85,20 @@ def action_name(schema):
     return action.get('enum', [schema.get('title', 'Request')])[0]
 
 
+def render_examples(content):
+    blocks = []
+    if 'example' in content:
+        blocks.append('<pre><code>' + esc(json.dumps(content['example'], indent=2, ensure_ascii=False)) + '</code></pre>')
+    for name, example in content.get('examples', {}).items():
+        if 'value' not in example:
+            continue
+        blocks.append('<h5>' + esc(example.get('summary', name)) + '</h5>')
+        if example.get('description'):
+            blocks.append('<p>' + esc(example['description']) + '</p>')
+        blocks.append('<pre><code>' + esc(json.dumps(example['value'], indent=2, ensure_ascii=False)) + '</code></pre>')
+    return blocks
+
+
 def operation_id(method, path):
     return method + '-' + ''.join(c if c.isalnum() else '-' for c in path).strip('-')
 
@@ -128,18 +142,21 @@ def render(spec):
                     blocks.append(field_table(spec, variant))
                     if 'example' in variant:
                         blocks.append('<pre><code>' + esc(json.dumps(variant['example'], indent=2, ensure_ascii=False)) + '</code></pre>')
-                if 'example' in request:
-                    blocks.append('<pre><code>' + esc(json.dumps(request['example'], indent=2, ensure_ascii=False)) + '</code></pre>')
+                blocks.extend(render_examples(request))
             if operation.get('responses'):
                 blocks.append('<h4>Responses</h4><ul>')
                 for status, response in operation['responses'].items():
                     blocks.append(f'<li><code>{esc(status)}</code> {esc(response.get("description", ""))}</li>')
                 blocks.append('</ul>')
                 success = operation['responses'].get('200', {})
-                schema = success.get('content', {}).get('application/json', {}).get('schema')
+                response_json = success.get('content', {}).get('application/json', {})
+                schema = response_json.get('schema')
                 if schema:
                     blocks.append('<h4>200 response fields</h4>')
                     blocks.append(field_table(spec, schema))
+                if 'example' in response_json or response_json.get('examples'):
+                    blocks.append('<h4>200 response examples</h4>')
+                    blocks.extend(render_examples(response_json))
             blocks.append('</section>')
     title = esc(spec['info']['title'])
     intro = esc(spec['info']['description'])
