@@ -28,6 +28,7 @@
 #include "zigma_system_metrics.h"
 #include "zigma_access_key.h"
 #include "zigma_grid_units.h"
+#include "zigma_map_limits.h"
 #include "zigma_spatial_profiles.h"
 #include "zigma_experimental.h"
 #include "zigma_timezone.h"
@@ -3101,7 +3102,7 @@ static bool saved_id(const char *id) {
 static cJSON *saved_maps(const char *id) {
     if (!maps_bin || !maps_dir)
         return NULL;
-    size_t cap = id ? 400000 : 32768;
+    size_t cap = id ? ZIGMA_MAP_PREVIEW_CAP : 32768;
     char *buf = calloc(cap, 1);
     if (!buf)
         return NULL;
@@ -3145,7 +3146,8 @@ static cJSON *map_library(const char *operation, cJSON *input) {
         return NULL;
     char *args[] = {(char *)maps_bin,  "library", (char *)map_library_dir,
                     (char *)operation, json,      NULL};
-    cJSON *out = maps_helper_json(args, !strcmp(operation, "preview") ? 400000 : 32768);
+    cJSON *out =
+        maps_helper_json(args, !strcmp(operation, "preview") ? ZIGMA_MAP_PREVIEW_CAP : 32768);
     free(json);
     return out;
 }

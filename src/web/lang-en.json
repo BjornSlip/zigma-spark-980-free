@@ -1130,5 +1130,6 @@
   "html.floor_switch_enable_hint": "Show floor switching on the home page and in Saved maps. Disabled by default; hidden in both places when off.",
   "html.area_add_short": "+ Add",
   "app.area_clean_short": "Clean",
-  "app.area_clean_count_short": "Clean ({0})"
+  "app.area_clean_count_short": "Clean ({0})",
+  "app.map_scale": "Map scale: {0}"
 }

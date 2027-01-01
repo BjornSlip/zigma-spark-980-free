@@ -1,12 +1,12 @@
 /* Generated from versions.json; do not edit by hand. */
 static const struct {const char *name,*version;} zigma_versions[]={
- {"free-zigma-agent-arm","V1.99"},
+ {"free-zigma-agent-arm","V1.100"},
  {"zigma-core-arm","V1.7"},
  {"zigma-observe-arm","V1.45"},
  {"zigma-network-arm","V1.7"},
  {"zigma-area-arm","V1.5"},
  {"zigma-zones-arm","V1.23"},
- {"zigma-maps-arm","V1.29"},
+ {"zigma-maps-arm","V1.30"},
  {"zigma-options-arm","V1.2"},
  {"zigma-curl-arm","V1.2"},
  {"zigmactl","V1.49"},

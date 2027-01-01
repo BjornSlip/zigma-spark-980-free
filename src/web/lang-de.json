@@ -1130,5 +1130,6 @@
   "html.floor_switch_enable_hint": "Zeigt den Stockwerkwechsel auf der Startseite und unter Gespeicherte Karten. Standardmäßig deaktiviert; bei Deaktivierung an beiden Stellen ausgeblendet.",
   "html.area_add_short": "+ Hinzufügen",
   "app.area_clean_short": "Reinigen",
-  "app.area_clean_count_short": "Reinigen ({0})"
+  "app.area_clean_count_short": "Reinigen ({0})",
+  "app.map_scale": "Kartenmaßstab: {0}"
 }

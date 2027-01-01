@@ -1130,5 +1130,6 @@
   "html.floor_switch_enable_hint": "Pokazuje zmianę piętra na stronie głównej i w Zapisanych mapach. Domyślnie wyłączona; po wyłączeniu ukryta w obu miejscach.",
   "html.area_add_short": "+ Dodaj",
   "app.area_clean_short": "Sprzątaj",
-  "app.area_clean_count_short": "Sprzątaj ({0})"
+  "app.area_clean_count_short": "Sprzątaj ({0})",
+  "app.map_scale": "Skala mapy: {0}"
 }

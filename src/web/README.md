@@ -12,6 +12,26 @@ Area cleaning shares that compact layout with **+ Add** and **Clean** actions;
 the clean button shows the area count for multiple rectangles and retains its
 full accessible label and tooltip.
 
+The map has a distance scale in metres when **Area unit** is m² and in feet
+when it is ft². It follows zoom and the reported raster resolution, including
+the sampling step of detailed previews. A one-unit reference is preferred;
+extreme zoom uses a readable 1/2/5 interval. Legacy native 5-cm map frames use
+their known grid size; unknown units have no scale. Live LIDAR uses its metre
+coordinate frame and shows imperial rings when feet are selected. The generic
+received-map subtitle is hidden; availability, relocation, read-only and demo
+notices remain visible.
+
+**Detailed Map** and saved-map previews retain one pixel per native cell
+(`preview_step: 1`), with no 400-pixel downsampling or averaging. They use the
+normal map's light/dark palette: transparent unobserved cells, free space,
+uncertainty and occupied space, with continuous shades between the categories.
+Switching themes recolours cached pixels locally. Native format/dimension
+validation remains in place; demand-driven preview transfers allow the full
+supported raster rather than truncating it at the previous response limit.
+When native metadata proves alignment, normal and detailed views use the same
+viewport and physical zoom, so larger unobserved saved-grid margins do not
+shrink the home. Standalone saved maps retain their own fitted frame.
+
 ## Local API documentation
 
 The robot serves `api.html` at `/api` and `/api/`, and `openapi.json` at
