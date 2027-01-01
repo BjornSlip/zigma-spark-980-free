@@ -138,6 +138,14 @@ int main(void) {
     free(wallwire);
     cJSON_Delete(empty);
     unsigned char message[4096];
+    cJSON *fractional = cJSON_Parse(
+        "[{\"x\":[253.5,253.02,-253.5,-253.00001525878906],"
+        "\"y\":[0.5,-0.5,2.25,-2.25],\"can_clean\":false,\"can_mop\":false}]");
+    zones_native_message(fractional, message);
+    assert(real(message + 12) == 253.5f && real(message + 16) == -0.5f);
+    assert(real(message + 20) == (float)253.02 && real(message + 24) == 0.5f);
+    assert(real(message + 28) == -253.5f && real(message + 32) == -2.25f);
+    cJSON_Delete(fractional);
     /* Expected bytes follow native type6 receiver: length/count/type/x/-y.
      * Unequal signed coordinates expose axis swaps and incorrect scaling. */
     cJSON *a = cJSON_Parse(

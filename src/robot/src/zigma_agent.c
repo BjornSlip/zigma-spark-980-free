@@ -1135,10 +1135,9 @@ static cJSON *zone_from_rect(cJSON *r, cJSON *flags, cJSON *map) {
     const char *keys[] = {"x", "y", "width", "height"};
     for (int i = 0; i < 4; i++) {
         cJSON *n = get(r, keys[i]);
-        if (!cJSON_IsNumber(n) || !isfinite(n->valuedouble) ||
-            fabs(n->valuedouble - round(n->valuedouble)) > 0.00001)
+        if (!cJSON_IsNumber(n) || !isfinite(n->valuedouble))
             return NULL;
-        v[i] = round(n->valuedouble);
+        v[i] = n->valuedouble;
     }
     if (v[0] < 0 || v[1] < 0 || v[2] < 2 || v[3] < 2 || v[0] + v[2] > num(map, "width", 0) ||
         v[1] + v[3] > num(map, "height", 0) || !cJSON_IsBool(get(flags, "can_clean")) ||
@@ -1166,7 +1165,7 @@ static cJSON *zone_from_line(cJSON *line, cJSON *map) {
             cJSON *v = get(cJSON_GetArrayItem(line, i), j ? "y" : "x");
             double max = num(map, j ? "height" : "width", 0);
             if (!cJSON_IsNumber(v) || !isfinite(v->valuedouble) ||
-                floor(v->valuedouble) != v->valuedouble || v->valuedouble < 0 ||
+                v->valuedouble < 0 ||
                 v->valuedouble >= max)
                 return NULL;
         }
@@ -1267,7 +1266,6 @@ static bool issue_zones(cJSON *body, char *err, size_t cap) {
         snprintf(err, cap, "Select an existing zone");
         goto done;
     }
-    bool floating_grid = !strcmp(str(st, "app_server_profile", ""), "robojet-x-style-issue16");
     bool zigma_pair = zigma_spatial_pair(st);
     bool wall_support = !strcmp(str(st, "app_server_profile", ""), "okami-issue15") ||
                         !strcmp(str(st, "app_server_profile", ""), "robojet-x-style-issue16") ||
@@ -1349,14 +1347,13 @@ static bool issue_zones(cJSON *body, char *err, size_t cap) {
                 goto done;
             double scale = zigma_control_scale(map), a = (x->valuedouble - ox) * scale,
                    b = (y->valuedouble - oy) * scale;
-            if (!isfinite(a) || !isfinite(b) || fabs(a) > 20000 || fabs(b) > 20000 ||
-                (!floating_grid &&
-                 (fabs(a - round(a)) > 0.00001 || fabs(b - round(b)) > 0.00001))) {
+            /* Preserve native fractional coordinates for every zone adapter. */
+            if (!isfinite(a) || !isfinite(b) || fabs(a) > 20000 || fabs(b) > 20000) {
                 snprintf(err, cap, "Coordinates cannot be represented in the native grid");
                 goto done;
             }
-            cJSON_AddItemToArray(xs, cJSON_CreateNumber(floating_grid ? a : round(a)));
-            cJSON_AddItemToArray(ys, cJSON_CreateNumber(floating_grid ? b : round(b)));
+            cJSON_AddItemToArray(xs, cJSON_CreateNumber(a));
+            cJSON_AddItemToArray(ys, cJSON_CreateNumber(b));
         }
         if (!wall) {
             cJSON_AddBoolToObject(w, "can_clean", cJSON_IsTrue(get(z, "can_clean")));
