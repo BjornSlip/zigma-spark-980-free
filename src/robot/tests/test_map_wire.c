@@ -4,6 +4,20 @@
 #include <assert.h>
 
 int main(void) {
+    cJSON *native = cJSON_Parse(
+        "{\"forbidden_zone_info\":[{\"x\":[-253.00001525878906,253.5,253.02,-253.5],"
+        "\"y\":[0,1,2,3],\"can_clean\":false,\"can_mop\":false}]}");
+    cJSON *geometry = cJSON_Parse("{\"map_origin\":[300,10]}");
+    assert(native && geometry);
+    assert(geometry_zones(native, geometry) == geometry);
+    cJSON *points = get(cJSON_GetArrayItem(get(geometry, "zones"), 0), "points");
+    const double expected[] = {46.99998474121094, 553.5, 553.02, 46.5};
+    for (int i = 0; i < 4; i++)
+        assert(fabs(get(cJSON_GetArrayItem(points, i), "x")->valuedouble - expected[i]) < 1e-10);
+    assert(cJSON_GetArrayItem(get(cJSON_GetArrayItem(get(native, "forbidden_zone_info"), 0), "x"),
+                              0)->valuedouble == -253.00001525878906);
+    cJSON_Delete(native);
+    cJSON_Delete(geometry);
     cJSON *encoded = cJSON_CreateString("Gw=="); /* 0,1,2,3 */
     cJSON *cells = raster_cells(encoded, 2, 2);
     assert(cells && cJSON_IsRaw(cells));

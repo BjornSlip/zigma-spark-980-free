@@ -163,14 +163,214 @@
 </section>
 <section class="operation" id="get-api-rooms"><h3><span class="method get">GET</span> <code>/api/rooms</code></h3>
 <p class="summary">Read native rooms</p>
-<p>Only available for reviewed app/navigation pairs with a matching current room snapshot.</p>
+<p>Read room IDs, optional Zigma Free labels, outlines, optional native policies and the last room-edit operation. Only reviewed app/navigation pairs with a matching current snapshot are available. An unavailable snapshot is HTTP 200 with available false and reason. Copy the full map_context exactly into room requests and refresh it after edits. Readback policy objects are optional; room_clean accepts times and fan_power, not entire policy objects.</p>
 <h4>Responses</h4><ul>
 <li><code>200</code> Read native rooms.</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
 <li><code>403</code> Host or Origin not allowed.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Requires idle/docked robot, link and no error.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Why rooms are unavailable.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Room outline.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].label</code></td><td>string</td><td>No</td><td>Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names.</td></tr><tr><td><code>operation</code></td><td>object</td><td>No</td><td>Pending or resolved room edit.</td></tr><tr><td><code>clear_available</code></td><td>boolean</td><td>No</td><td>Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence.</td></tr><tr><td><code>power_available</code></td><td>boolean</td><td>No</td><td>Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Idle/docked, linked robot without an error, additionally false for an unresolved same-map clear. Also inspect operation: waiting room edits impose a separate guard.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Unavailability reason: unsupported, map_unavailable, rooms_unavailable or rooms_malformed. Other fields, including rooms and map_context, may be absent when available is false.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Outline already converted to the current map grid-cell coordinates, with map_origin applied. Use this same frame for split-line endpoints; do not send native room units.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].label</code></td><td>string</td><td>No</td><td>Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names.</td></tr><tr><td><code>rooms[].clean_order</code></td><td>number</td><td>No</td><td>Optional numeric native clean-order readback, forwarded without modification; the API does not expose a setter for this field.</td></tr><tr><td><code>rooms[].clean_policy</code></td><td>RoomCleanPolicy</td><td>No</td><td>Optional native vacuum-policy readback, forwarded unchanged when present. Fields may be absent and firmware may add fields or values. This is not a request object. The reviewed power-setting path accepts times 0–3, noisy Quiet/Normal/Strong and boolean clean_on, preserving all other fields. Use room_clean.rooms[].fan_power to change vacuum power; request times controls this cleaning command independently of the stored policy times.</td></tr><tr><td><code>rooms[].clean_policy.times</code></td><td>integer</td><td>No</td><td>Native saved vacuum pass count; reviewed power setup accepts 0–3. This is separate from the room_clean request count.</td></tr><tr><td><code>rooms[].clean_policy.noisy</code></td><td>string</td><td>No</td><td>Native fan policy. Reviewed values: Quiet = fan_power 1, Normal = 2, Strong = 3. Other readback values are not normalized.</td></tr><tr><td><code>rooms[].clean_policy.clean_on</code></td><td>boolean</td><td>No</td><td>Native vacuum-enable flag. Preserved by explicit per-room fan changes.</td></tr><tr><td><code>rooms[].mop_policy</code></td><td>RoomMopPolicy</td><td>No</td><td>Optional native mopping-policy readback, forwarded unchanged. Fields may be absent or firmware-specific. Per-room fan changes preserve this entire object. These properties are not writable through room_clean.</td></tr><tr><td><code>rooms[].mop_policy.times</code></td><td>integer</td><td>No</td><td>Native saved mopping pass count; reviewed power setup accepts 0–3.</td></tr><tr><td><code>rooms[].mop_policy.water_rate</code></td><td>string</td><td>No</td><td>Native water policy. Reviewed values are Low, Default, High and Max; other readback values are preserved.</td></tr><tr><td><code>rooms[].mop_policy.ymop_mode</code></td><td>boolean</td><td>No</td><td>Native per-room Y-pattern flag; preserved by fan changes.</td></tr><tr><td><code>rooms[].mop_policy.mop_on</code></td><td>boolean</td><td>No</td><td>Native per-room mopping-enable flag; preserved by fan changes.</td></tr><tr><td><code>rooms[].ground_policy</code></td><td>RoomGroundPolicy</td><td>No</td><td>Optional native ground/sensor-policy readback, forwarded unchanged. Fields may be absent or firmware-specific. Fan changes preserve the entire object; these properties are not writable through room_clean.</td></tr><tr><td><code>rooms[].ground_policy.cliff_enable</code></td><td>boolean</td><td>No</td><td>Native cliff-detection enable flag, preserved by per-room fan changes.</td></tr><tr><td><code>operation</code></td><td>RoomOperation</td><td>No</td><td>Last recorded split, merge or experimental clear operation, not a cleaning task. Optional in Rooms and may refer to an older map; compare map_id with the current context. Some fields exist only in particular phases. Poll GET /api/rooms to observe updates. HTTP command success only acknowledges dispatch; an error can still leave an uncertain operation recorded. Do not retry an uncertain operation automatically.</td></tr><tr><td><code>operation.action</code></td><td>room_split / room_merge / room_clear</td><td>No</td><td>The operation that produced this record.</td></tr><tr><td><code>operation.phase</code></td><td>waiting / applied / unchanged / unsaved / unconfirmed / clear_unconfirmed / clear_changed</td><td>No</td><td>waiting: edit/save helper returned successfully; waiting for a changed room snapshot. applied: a later matching-map snapshot received at or after the attempt has a different room signature. unchanged: native helper reported no geometry change; nothing saved. unsaved: rooms changed but saving was not confirmed. unconfirmed: no changed snapshot was observed within the 20-second wait (or the clock moved backwards); this record is not automatically upgraded on later geometry. clear_unconfirmed: clear attempt recorded before dispatch; receipt, result and persistence remain unknown, including after a command error; further edits for the same map are blocked. clear_changed: a later matching-map signature differs after clear; deletion and persistence are still not confirmed.</td></tr><tr><td><code>operation.map_id</code></td><td>string</td><td>No</td><td>Native map ID associated with the attempt, possibly different from the current map.</td></tr><tr><td><code>operation.base_signature</code></td><td>string</td><td>No</td><td>Geometry signature before the attempt; present for waiting and clear records, retained when those phases evolve.</td></tr><tr><td><code>operation.dispatched_at</code></td><td>number</td><td>No</td><td>Unix timestamp recorded for the attempt. For unchanged/unsaved outcomes it is recorded when the helper returns; it is not proof of physical execution.</td></tr><tr><td><code>operation.waiting_since</code></td><td>number</td><td>No</td><td>Unix timestamp when the post-edit wait began. The changed-geometry wait is 20 seconds.</td></tr><tr><td><code>operation.resolved_at</code></td><td>number</td><td>No</td><td>Unix timestamp when split/merge changed to applied/unconfirmed or the helper returned unchanged/unsaved. Clear phase changes do not currently add this field.</td></tr><tr><td><code>clear_available</code></td><td>boolean</td><td>No</td><td>Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence.</td></tr><tr><td><code>power_available</code></td><td>boolean</td><td>No</td><td>Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode.</td></tr><tr><td><code>received_at</code></td><td>number</td><td>No</td><td>Unix timestamp when the source room snapshot was received locally, not a guarantee of the physical measurement time. Absent when rooms are unavailable.</td></tr><tr><td><code>signature</code></td><td>string</td><td>No</td><td>Opaque room-geometry signature, matching map_context.room_signature. Used to detect changed room lists; not a freshness indicator.</td></tr></tbody></table></div>
+<h4>200 response examples</h4>
+<h5>Available room with a custom name and native-policy readback</h5>
+<pre><code>{
+  &quot;available&quot;: true,
+  &quot;editable&quot;: true,
+  &quot;power_available&quot;: true,
+  &quot;clear_available&quot;: false,
+  &quot;map_id&quot;: &quot;16&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;16&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;0123456789abcdef&quot;
+  },
+  &quot;signature&quot;: &quot;0123456789abcdef&quot;,
+  &quot;received_at&quot;: 1710000000,
+  &quot;rooms&quot;: [
+    {
+      &quot;room_id&quot;: 0,
+      &quot;label&quot;: &quot;Kitchen&quot;,
+      &quot;points&quot;: [
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 90
+        },
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 90
+        }
+      ],
+      &quot;clean_order&quot;: 0,
+      &quot;clean_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;noisy&quot;: &quot;Normal&quot;,
+        &quot;clean_on&quot;: true
+      },
+      &quot;mop_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;water_rate&quot;: &quot;Default&quot;,
+        &quot;ymop_mode&quot;: false,
+        &quot;mop_on&quot;: false
+      },
+      &quot;ground_policy&quot;: {
+        &quot;cliff_enable&quot;: true
+      }
+    }
+  ]
+}</code></pre>
+<h5>Unsupported firmware; room context and list are absent</h5>
+<pre><code>{
+  &quot;available&quot;: false,
+  &quot;editable&quot;: false,
+  &quot;power_available&quot;: false,
+  &quot;clear_available&quot;: false,
+  &quot;reason&quot;: &quot;unsupported&quot;
+}</code></pre>
+<h5>Split/merge helper returned; a changed room snapshot is still pending</h5>
+<pre><code>{
+  &quot;available&quot;: true,
+  &quot;editable&quot;: true,
+  &quot;power_available&quot;: true,
+  &quot;clear_available&quot;: false,
+  &quot;map_id&quot;: &quot;16&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;16&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;0123456789abcdef&quot;
+  },
+  &quot;signature&quot;: &quot;0123456789abcdef&quot;,
+  &quot;received_at&quot;: 1710000000,
+  &quot;rooms&quot;: [
+    {
+      &quot;room_id&quot;: 0,
+      &quot;label&quot;: &quot;Kitchen&quot;,
+      &quot;points&quot;: [
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 90
+        },
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 90
+        }
+      ],
+      &quot;clean_order&quot;: 0,
+      &quot;clean_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;noisy&quot;: &quot;Normal&quot;,
+        &quot;clean_on&quot;: true
+      },
+      &quot;mop_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;water_rate&quot;: &quot;Default&quot;,
+        &quot;ymop_mode&quot;: false,
+        &quot;mop_on&quot;: false
+      },
+      &quot;ground_policy&quot;: {
+        &quot;cliff_enable&quot;: true
+      }
+    }
+  ],
+  &quot;operation&quot;: {
+    &quot;action&quot;: &quot;room_split&quot;,
+    &quot;phase&quot;: &quot;waiting&quot;,
+    &quot;map_id&quot;: &quot;16&quot;,
+    &quot;base_signature&quot;: &quot;0123456789abcdef&quot;,
+    &quot;dispatched_at&quot;: 1710000001,
+    &quot;waiting_since&quot;: 1710000002
+  }
+}</code></pre>
+<h5>Clear recorded; old rooms can still be returned and persistence is unknown</h5>
+<pre><code>{
+  &quot;available&quot;: true,
+  &quot;editable&quot;: false,
+  &quot;power_available&quot;: true,
+  &quot;clear_available&quot;: true,
+  &quot;map_id&quot;: &quot;16&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;16&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;0123456789abcdef&quot;
+  },
+  &quot;signature&quot;: &quot;0123456789abcdef&quot;,
+  &quot;received_at&quot;: 1710000000,
+  &quot;rooms&quot;: [
+    {
+      &quot;room_id&quot;: 0,
+      &quot;points&quot;: [
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 90
+        },
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 90
+        }
+      ],
+      &quot;clean_order&quot;: 0,
+      &quot;clean_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;noisy&quot;: &quot;Normal&quot;,
+        &quot;clean_on&quot;: true
+      },
+      &quot;mop_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;water_rate&quot;: &quot;Default&quot;,
+        &quot;ymop_mode&quot;: false,
+        &quot;mop_on&quot;: false
+      },
+      &quot;ground_policy&quot;: {
+        &quot;cliff_enable&quot;: true
+      }
+    }
+  ],
+  &quot;operation&quot;: {
+    &quot;action&quot;: &quot;room_clear&quot;,
+    &quot;phase&quot;: &quot;clear_unconfirmed&quot;,
+    &quot;map_id&quot;: &quot;16&quot;,
+    &quot;base_signature&quot;: &quot;0123456789abcdef&quot;,
+    &quot;dispatched_at&quot;: 1710000001
+  }
+}</code></pre>
 </section>
 <section class="operation" id="get-api-map-library"><h3><span class="method get">GET</span> <code>/api/map-library</code></h3>
 <p class="summary">List master map copies</p>
@@ -419,12 +619,30 @@
 </section>
 <section class="operation" id="put-api-rooms-label"><h3><span class="method put">PUT</span> <code>/api/rooms/label</code></h3>
 <p class="summary">Rename a room in Zigma Free</p>
-<p>Stores a local name on the robot associated only with the room number. Does not modify native firmware room names. Geometry/signature changes do not discard names of numbers still present. Names of removed numbers are deleted; changing/restoring a map resets all names.</p>
+<p>Stores a local name on the robot associated only with the room number. Does not modify native firmware room names. Geometry/signature changes do not discard names of numbers still present. Names of removed numbers are deleted; changing/restoring a map resets all names. Empty label removes the custom alias, so it is absent from subsequent room objects. Renaming requires available rooms and the exact current map_context, but not an idle robot; it sends no native command.</p>
+<h4>Parameters</h4>
+<p><code>X-Zigma-Request</code> (header): Set to 1 for every write request.</p>
 <h4>JSON request</h4>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>label</code></td><td>string</td><td>Yes</td><td>UTF-8 name, at most 256 bytes without controls. Empty restores the default name.</td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr></tbody></table></div>
+<h5>Set a name for room 1</h5>
 <pre><code>{
   &quot;room_id&quot;: 1,
   &quot;label&quot;: &quot;Kitchen&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;current-map-id&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;current-signature&quot;
+  }
+}</code></pre>
+<h5>Remove only the local name; do not delete the room</h5>
+<pre><code>{
+  &quot;room_id&quot;: 1,
+  &quot;label&quot;: &quot;&quot;,
   &quot;map_context&quot;: {
     &quot;map_id&quot;: &quot;current-map-id&quot;,
     &quot;width&quot;: 200,
@@ -443,9 +661,69 @@
 <li><code>500</code> Name could not be saved</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
 <li><code>403</code> Host or Origin not allowed.</li>
+<li><code>415</code> Content-Type must be application/json and X-Zigma-Request must be 1.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Requires idle/docked robot, link and no error.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Why rooms are unavailable.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Room outline.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].label</code></td><td>string</td><td>No</td><td>Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names.</td></tr><tr><td><code>operation</code></td><td>object</td><td>No</td><td>Pending or resolved room edit.</td></tr><tr><td><code>clear_available</code></td><td>boolean</td><td>No</td><td>Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence.</td></tr><tr><td><code>power_available</code></td><td>boolean</td><td>No</td><td>Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>available</code></td><td>boolean</td><td>Yes</td><td>Check before using room commands.</td></tr><tr><td><code>editable</code></td><td>boolean</td><td>Yes</td><td>Idle/docked, linked robot without an error, additionally false for an unresolved same-map clear. Also inspect operation: waiting room edits impose a separate guard.</td></tr><tr><td><code>reason</code></td><td>string</td><td>No</td><td>Unavailability reason: unsupported, map_unavailable, rooms_unavailable or rooms_malformed. Other fields, including rooms and map_context, may be absent when available is false.</td></tr><tr><td><code>map_id</code></td><td>string</td><td>No</td><td></td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>No</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of Room</td><td>No</td><td></td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Native ID for the current layout; not stable after edits.</td></tr><tr><td><code>rooms[].points</code></td><td>array of Point</td><td>Yes</td><td>Outline already converted to the current map grid-cell coordinates, with map_origin applied. Use this same frame for split-line endpoints; do not send native room units.</td></tr><tr><td><code>rooms[].points[].x</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].points[].y</code></td><td>number</td><td>Yes</td><td></td></tr><tr><td><code>rooms[].label</code></td><td>string</td><td>No</td><td>Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names.</td></tr><tr><td><code>rooms[].clean_order</code></td><td>number</td><td>No</td><td>Optional numeric native clean-order readback, forwarded without modification; the API does not expose a setter for this field.</td></tr><tr><td><code>rooms[].clean_policy</code></td><td>RoomCleanPolicy</td><td>No</td><td>Optional native vacuum-policy readback, forwarded unchanged when present. Fields may be absent and firmware may add fields or values. This is not a request object. The reviewed power-setting path accepts times 0–3, noisy Quiet/Normal/Strong and boolean clean_on, preserving all other fields. Use room_clean.rooms[].fan_power to change vacuum power; request times controls this cleaning command independently of the stored policy times.</td></tr><tr><td><code>rooms[].clean_policy.times</code></td><td>integer</td><td>No</td><td>Native saved vacuum pass count; reviewed power setup accepts 0–3. This is separate from the room_clean request count.</td></tr><tr><td><code>rooms[].clean_policy.noisy</code></td><td>string</td><td>No</td><td>Native fan policy. Reviewed values: Quiet = fan_power 1, Normal = 2, Strong = 3. Other readback values are not normalized.</td></tr><tr><td><code>rooms[].clean_policy.clean_on</code></td><td>boolean</td><td>No</td><td>Native vacuum-enable flag. Preserved by explicit per-room fan changes.</td></tr><tr><td><code>rooms[].mop_policy</code></td><td>RoomMopPolicy</td><td>No</td><td>Optional native mopping-policy readback, forwarded unchanged. Fields may be absent or firmware-specific. Per-room fan changes preserve this entire object. These properties are not writable through room_clean.</td></tr><tr><td><code>rooms[].mop_policy.times</code></td><td>integer</td><td>No</td><td>Native saved mopping pass count; reviewed power setup accepts 0–3.</td></tr><tr><td><code>rooms[].mop_policy.water_rate</code></td><td>string</td><td>No</td><td>Native water policy. Reviewed values are Low, Default, High and Max; other readback values are preserved.</td></tr><tr><td><code>rooms[].mop_policy.ymop_mode</code></td><td>boolean</td><td>No</td><td>Native per-room Y-pattern flag; preserved by fan changes.</td></tr><tr><td><code>rooms[].mop_policy.mop_on</code></td><td>boolean</td><td>No</td><td>Native per-room mopping-enable flag; preserved by fan changes.</td></tr><tr><td><code>rooms[].ground_policy</code></td><td>RoomGroundPolicy</td><td>No</td><td>Optional native ground/sensor-policy readback, forwarded unchanged. Fields may be absent or firmware-specific. Fan changes preserve the entire object; these properties are not writable through room_clean.</td></tr><tr><td><code>rooms[].ground_policy.cliff_enable</code></td><td>boolean</td><td>No</td><td>Native cliff-detection enable flag, preserved by per-room fan changes.</td></tr><tr><td><code>operation</code></td><td>RoomOperation</td><td>No</td><td>Last recorded split, merge or experimental clear operation, not a cleaning task. Optional in Rooms and may refer to an older map; compare map_id with the current context. Some fields exist only in particular phases. Poll GET /api/rooms to observe updates. HTTP command success only acknowledges dispatch; an error can still leave an uncertain operation recorded. Do not retry an uncertain operation automatically.</td></tr><tr><td><code>operation.action</code></td><td>room_split / room_merge / room_clear</td><td>No</td><td>The operation that produced this record.</td></tr><tr><td><code>operation.phase</code></td><td>waiting / applied / unchanged / unsaved / unconfirmed / clear_unconfirmed / clear_changed</td><td>No</td><td>waiting: edit/save helper returned successfully; waiting for a changed room snapshot. applied: a later matching-map snapshot received at or after the attempt has a different room signature. unchanged: native helper reported no geometry change; nothing saved. unsaved: rooms changed but saving was not confirmed. unconfirmed: no changed snapshot was observed within the 20-second wait (or the clock moved backwards); this record is not automatically upgraded on later geometry. clear_unconfirmed: clear attempt recorded before dispatch; receipt, result and persistence remain unknown, including after a command error; further edits for the same map are blocked. clear_changed: a later matching-map signature differs after clear; deletion and persistence are still not confirmed.</td></tr><tr><td><code>operation.map_id</code></td><td>string</td><td>No</td><td>Native map ID associated with the attempt, possibly different from the current map.</td></tr><tr><td><code>operation.base_signature</code></td><td>string</td><td>No</td><td>Geometry signature before the attempt; present for waiting and clear records, retained when those phases evolve.</td></tr><tr><td><code>operation.dispatched_at</code></td><td>number</td><td>No</td><td>Unix timestamp recorded for the attempt. For unchanged/unsaved outcomes it is recorded when the helper returns; it is not proof of physical execution.</td></tr><tr><td><code>operation.waiting_since</code></td><td>number</td><td>No</td><td>Unix timestamp when the post-edit wait began. The changed-geometry wait is 20 seconds.</td></tr><tr><td><code>operation.resolved_at</code></td><td>number</td><td>No</td><td>Unix timestamp when split/merge changed to applied/unconfirmed or the helper returned unchanged/unsaved. Clear phase changes do not currently add this field.</td></tr><tr><td><code>clear_available</code></td><td>boolean</td><td>No</td><td>Experimental deletion of all room segmentation is enabled only for the exact Zigma Issue04 pair. A dispatched request is not confirmation of deletion or persistence.</td></tr><tr><td><code>power_available</code></td><td>boolean</td><td>No</td><td>Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode.</td></tr><tr><td><code>received_at</code></td><td>number</td><td>No</td><td>Unix timestamp when the source room snapshot was received locally, not a guarantee of the physical measurement time. Absent when rooms are unavailable.</td></tr><tr><td><code>signature</code></td><td>string</td><td>No</td><td>Opaque room-geometry signature, matching map_context.room_signature. Used to detect changed room lists; not a freshness indicator.</td></tr></tbody></table></div>
+<h4>200 response examples</h4>
+<pre><code>{
+  &quot;available&quot;: true,
+  &quot;editable&quot;: true,
+  &quot;power_available&quot;: true,
+  &quot;clear_available&quot;: false,
+  &quot;map_id&quot;: &quot;16&quot;,
+  &quot;map_context&quot;: {
+    &quot;map_id&quot;: &quot;16&quot;,
+    &quot;width&quot;: 200,
+    &quot;height&quot;: 200,
+    &quot;map_origin&quot;: [
+      0,
+      0
+    ],
+    &quot;room_signature&quot;: &quot;0123456789abcdef&quot;
+  },
+  &quot;signature&quot;: &quot;0123456789abcdef&quot;,
+  &quot;received_at&quot;: 1710000000,
+  &quot;rooms&quot;: [
+    {
+      &quot;room_id&quot;: 1,
+      &quot;label&quot;: &quot;Kitchen&quot;,
+      &quot;points&quot;: [
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 10
+        },
+        {
+          &quot;x&quot;: 90,
+          &quot;y&quot;: 90
+        },
+        {
+          &quot;x&quot;: 10,
+          &quot;y&quot;: 90
+        }
+      ],
+      &quot;clean_order&quot;: 0,
+      &quot;clean_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;noisy&quot;: &quot;Normal&quot;,
+        &quot;clean_on&quot;: true
+      },
+      &quot;mop_policy&quot;: {
+        &quot;times&quot;: 1,
+        &quot;water_rate&quot;: &quot;Default&quot;,
+        &quot;ymop_mode&quot;: false,
+        &quot;mop_on&quot;: false
+      },
+      &quot;ground_policy&quot;: {
+        &quot;cliff_enable&quot;: true
+      }
+    }
+  ]
+}</code></pre>
 </section>
 <h2 id="tag-cleaning-and-navigation">Cleaning and navigation</h2>
 <section class="operation" id="post-api-commands"><h3><span class="method post">POST</span> <code>/api/commands</code></h3>
@@ -569,24 +847,34 @@
   }
 }</code></pre>
 <h5><code>room_clean</code></h5>
-<p>Clean selected native rooms. GET /api/rooms must report available; copy its map_context exactly.</p>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>room_clean</td><td>Yes</td><td>Command selector.</td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of object</td><td>Yes</td><td>Select 1–16 native rooms.</td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Current native room ID.</td></tr><tr><td><code>rooms[].times</code></td><td>integer</td><td>No</td><td>Repeat count, defaults to 1.</td></tr><tr><td><code>rooms[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room fan level. Requires power_available; saves policies preserving other fields, verifies readback and enables room mode before dispatch. Omit to keep the native fan policy.</td></tr></tbody></table></div>
+<p>Clean 1–16 distinct current native rooms in one request, each with its own times and optional fan_power. GET /api/rooms must report available and editable; copy its complete map_context. times is 1–3 (default 1); zero is not accepted here: omit an unselected room instead. Optional fan_power is 1 Quiet, 2 Normal or 3 Strong and requires power_available. Omitted power retains each room&#x27;s saved native policy. Explicit power persists on the robot: policies are preserved, saved and read back, and room mode is enabled before cleaning dispatch. A failure may be uncertain; inspect feedback rather than retrying automatically. Cleaning progress is reported through GET /api/status, not Rooms.operation.</p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>room_clean</td><td>Yes</td><td>Command selector.</td></tr><tr><td><code>map_context</code></td><td>RoomContext</td><td>Yes</td><td>Copy the entire map_context from GET /api/rooms. Room edits change its signature.</td></tr><tr><td><code>map_context.map_id</code></td><td>string</td><td>Yes</td><td></td></tr><tr><td><code>map_context.width</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.height</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>map_context.map_origin</code></td><td>MapOrigin</td><td>Yes</td><td>The current two-coordinate map origin.</td></tr><tr><td><code>map_context.room_signature</code></td><td>string</td><td>Yes</td><td>Current room-layout signature.</td></tr><tr><td><code>rooms</code></td><td>array of object</td><td>Yes</td><td>Select 1–16 native rooms in the requested cleaning order. Array order does not overwrite the robot&#x27;s saved clean_order.</td></tr><tr><td><code>rooms[].room_id</code></td><td>integer</td><td>Yes</td><td>Current native room ID.</td></tr><tr><td><code>rooms[].times</code></td><td>integer</td><td>No</td><td>Repeat count, defaults to 1.</td></tr><tr><td><code>rooms[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room fan level. Requires power_available; saves policies preserving other fields, verifies readback and enables room mode before dispatch. Omit to keep the native fan policy.</td></tr></tbody></table></div>
 <pre><code>{
   &quot;action&quot;: &quot;room_clean&quot;,
   &quot;map_context&quot;: {
-    &quot;map_id&quot;: &quot;current-map-id&quot;,
+    &quot;map_id&quot;: &quot;16&quot;,
     &quot;width&quot;: 200,
     &quot;height&quot;: 200,
     &quot;map_origin&quot;: [
       0,
       0
     ],
-    &quot;room_signature&quot;: &quot;current-signature&quot;
+    &quot;room_signature&quot;: &quot;0123456789abcdef&quot;
   },
   &quot;rooms&quot;: [
     {
-      &quot;room_id&quot;: 1,
-      &quot;times&quot;: 1
+      &quot;room_id&quot;: 0,
+      &quot;times&quot;: 2,
+      &quot;fan_power&quot;: 3
+    },
+    {
+      &quot;room_id&quot;: 2,
+      &quot;times&quot;: 1,
+      &quot;fan_power&quot;: 1
+    },
+    {
+      &quot;room_id&quot;: 7,
+      &quot;times&quot;: 3
     }
   ]
 }</code></pre>
@@ -674,7 +962,7 @@
 <li><code>403</code> Host or Origin not allowed.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / clean_rooms / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>items[].room_map_id</code></td><td>string</td><td>No</td><td>Required for clean_rooms. Map ID only; geometry and room names are resolved at execution.</td></tr><tr><td><code>items[].room_overrides</code></td><td>array of object</td><td>No</td><td>Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.</td></tr><tr><td><code>items[].room_overrides[].room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].room_overrides[].times</code></td><td>integer</td><td>Yes</td><td>Scheduler only: 0 skips this room; 1–3 cleans it that many times. Zero is never forwarded to native room_clean.</td></tr><tr><td><code>items[].room_overrides[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy.</td></tr><tr><td><code>songs</code></td><td>array of string</td><td>No</td><td></td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / clean_rooms / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>items[].room_map_id</code></td><td>string</td><td>No</td><td>Required for clean_rooms. Map ID only; geometry and room names are resolved at execution.</td></tr><tr><td><code>items[].room_overrides</code></td><td>array of object</td><td>No</td><td>Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override or ordered ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.</td></tr><tr><td><code>items[].room_overrides[].room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].room_overrides[].times</code></td><td>integer</td><td>Yes</td><td>Scheduler only: 0 skips this room; 1–3 cleans it that many times. Zero is never forwarded to native room_clean.</td></tr><tr><td><code>items[].room_overrides[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy.</td></tr><tr><td><code>items[].room_order</code></td><td>array of integer</td><td>No</td><td>Optional for clean_rooms: numeric room IDs in the requested cleaning order. Missing or empty retains the order reported by the robot. Unlisted current rooms are appended in reported order, with defaults unless overridden; times:0 still excludes a room. A listed ID that disappears skips the entire run until the schedule is reviewed. This does not change the robot&#x27;s saved clean_order.</td></tr><tr><td><code>songs</code></td><td>array of string</td><td>No</td><td></td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
 </section>
 <section class="operation" id="put-api-schedules"><h3><span class="method put">PUT</span> <code>/api/schedules</code></h3>
 <p class="summary">Replace weekly schedules</p>
@@ -682,7 +970,46 @@
 <h4>Parameters</h4>
 <p><code>X-Zigma-Request</code> (header): Set to 1 for every write request.</p>
 <h4>JSON request</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>Yes</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / clean_rooms / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>items[].room_map_id</code></td><td>string</td><td>No</td><td>Required for clean_rooms. Map ID only; geometry and room names are resolved at execution.</td></tr><tr><td><code>items[].room_overrides</code></td><td>array of object</td><td>No</td><td>Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.</td></tr><tr><td><code>items[].room_overrides[].room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].room_overrides[].times</code></td><td>integer</td><td>Yes</td><td>Scheduler only: 0 skips this room; 1–3 cleans it that many times. Zero is never forwarded to native room_clean.</td></tr><tr><td><code>items[].room_overrides[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>Yes</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / clean_rooms / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>items[].room_map_id</code></td><td>string</td><td>No</td><td>Required for clean_rooms. Map ID only; geometry and room names are resolved at execution.</td></tr><tr><td><code>items[].room_overrides</code></td><td>array of object</td><td>No</td><td>Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override or ordered ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.</td></tr><tr><td><code>items[].room_overrides[].room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].room_overrides[].times</code></td><td>integer</td><td>Yes</td><td>Scheduler only: 0 skips this room; 1–3 cleans it that many times. Zero is never forwarded to native room_clean.</td></tr><tr><td><code>items[].room_overrides[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy.</td></tr><tr><td><code>items[].room_order</code></td><td>array of integer</td><td>No</td><td>Optional for clean_rooms: numeric room IDs in the requested cleaning order. Missing or empty retains the order reported by the robot. Unlisted current rooms are appended in reported order, with defaults unless overridden; times:0 still excludes a room. A listed ID that disappears skips the entire run until the schedule is reviewed. This does not change the robot&#x27;s saved clean_order.</td></tr></tbody></table></div>
+<h5>Daily room plan: repeat room 2 at power 3 and skip room 7</h5>
+<p>This PUT replaces the complete managed schedule list. Include all existing jobs you want to keep. Rooms without an override are cleaned once with their saved power; new rooms use those defaults.</p>
+<pre><code>{
+  &quot;items&quot;: [
+    {
+      &quot;label&quot;: &quot;Daily room plan&quot;,
+      &quot;time&quot;: &quot;09:30&quot;,
+      &quot;days&quot;: [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      &quot;enabled&quot;: true,
+      &quot;action&quot;: &quot;clean_rooms&quot;,
+      &quot;room_map_id&quot;: &quot;16&quot;,
+      &quot;room_overrides&quot;: [
+        {
+          &quot;room_id&quot;: 2,
+          &quot;times&quot;: 2,
+          &quot;fan_power&quot;: 3
+        },
+        {
+          &quot;room_id&quot;: 7,
+          &quot;times&quot;: 0
+        }
+      ],
+      &quot;room_order&quot;: [
+        7,
+        2
+      ]
+    }
+  ]
+}</code></pre>
+<h5>Remove all managed schedules</h5>
+<p>An empty items array replaces the managed schedule list with no jobs.</p>
 <pre><code>{
   &quot;items&quot;: []
 }</code></pre>
@@ -693,7 +1020,7 @@
 <li><code>400</code> Invalid schedule or unsupported action.</li>
 </ul>
 <h4>200 response fields</h4>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / clean_rooms / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>items[].room_map_id</code></td><td>string</td><td>No</td><td>Required for clean_rooms. Map ID only; geometry and room names are resolved at execution.</td></tr><tr><td><code>items[].room_overrides</code></td><td>array of object</td><td>No</td><td>Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.</td></tr><tr><td><code>items[].room_overrides[].room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].room_overrides[].times</code></td><td>integer</td><td>Yes</td><td>Scheduler only: 0 skips this room; 1–3 cleans it that many times. Zero is never forwarded to native room_clean.</td></tr><tr><td><code>items[].room_overrides[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy.</td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>items</code></td><td>array of Schedule</td><td>No</td><td></td></tr><tr><td><code>items[].id</code></td><td>integer</td><td>No</td><td>Existing schedule ID when editing; omit to create.</td></tr><tr><td><code>items[].label</code></td><td>string</td><td>Yes</td><td>Name, 1–72 characters.</td></tr><tr><td><code>items[].time</code></td><td>string</td><td>Yes</td><td>Robot-local HH:MM time.</td></tr><tr><td><code>items[].days</code></td><td>array of integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].enabled</code></td><td>boolean</td><td>Yes</td><td></td></tr><tr><td><code>items[].action</code></td><td>clean / clean_rooms / dock / reboot / restore_master / random_song / play_song / custom_command</td><td>No</td><td>clean, clean_rooms, dock, reboot, restore_master, random_song, play_song or custom_command.</td></tr><tr><td><code>items[].fan_power</code></td><td>integer</td><td>No</td><td>For clean; 1–3.</td></tr><tr><td><code>items[].song</code></td><td>string</td><td>No</td><td>For play_song: MP3/WAV name from songs or absolute robot path.</td></tr><tr><td><code>items[].command</code></td><td>string</td><td>No</td><td>For custom_command: validated single-line command, up to 256 characters.</td></tr><tr><td><code>items[].master_uid</code></td><td>string</td><td>No</td><td>For restore_master.</td></tr><tr><td><code>items[].master_revision</code></td><td>string</td><td>No</td><td>Optional expected master revision.</td></tr><tr><td><code>items[].confirm_action</code></td><td>boolean</td><td>No</td><td>Required true for reboot and restore_master.</td></tr><tr><td><code>items[].last_started_date</code></td><td>string</td><td>No</td><td>Read-only local date of the last agent-executed attempt. Retained when only the label changes; cleared when execution settings change.</td></tr><tr><td><code>items[].last_result</code></td><td>string</td><td>No</td><td>Read-only result of the last agent-executed attempt.</td></tr><tr><td><code>items[].last_rejected_at</code></td><td>integer</td><td>No</td><td>Read-only Unix timestamp of a rejected agent-executed cron callback.</td></tr><tr><td><code>items[].last_rejected_reason</code></td><td>string</td><td>No</td><td>Read-only rejection code shown on the Schedules page.</td></tr><tr><td><code>items[].room_map_id</code></td><td>string</td><td>No</td><td>Required for clean_rooms. Map ID only; geometry and room names are resolved at execution.</td></tr><tr><td><code>items[].room_overrides</code></td><td>array of object</td><td>No</td><td>Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override or ordered ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.</td></tr><tr><td><code>items[].room_overrides[].room_id</code></td><td>integer</td><td>Yes</td><td></td></tr><tr><td><code>items[].room_overrides[].times</code></td><td>integer</td><td>Yes</td><td>Scheduler only: 0 skips this room; 1–3 cleans it that many times. Zero is never forwarded to native room_clean.</td></tr><tr><td><code>items[].room_overrides[].fan_power</code></td><td>integer</td><td>No</td><td>Optional native per-room power: 1 Quiet, 2 Normal, 3 Strong; omitted keeps saved policy.</td></tr><tr><td><code>items[].room_order</code></td><td>array of integer</td><td>No</td><td>Optional for clean_rooms: numeric room IDs in the requested cleaning order. Missing or empty retains the order reported by the robot. Unlisted current rooms are appended in reported order, with defaults unless overridden; times:0 still excludes a room. A listed ID that disappears skips the entire run until the schedule is reviewed. This does not change the robot&#x27;s saved clean_order.</td></tr><tr><td><code>installed</code></td><td>boolean</td><td>No</td><td></td></tr></tbody></table></div>
 </section>
 <section class="operation" id="post-api-schedules--id--run"><h3><span class="method post">POST</span> <code>/api/schedules/{id}/run</code></h3>
 <p class="summary">Run a due schedule from cron</p>
@@ -716,7 +1043,7 @@
 <h2 id="tag-settings-and-access">Settings and access</h2>
 <section class="operation" id="get-api-settings"><h3><span class="method get">GET</span> <code>/api/settings</code></h3>
 <p class="summary">Read robot settings</p>
-<p>Includes local language, timezone, units, options and experimental feature gates. show_floor_switch_home is a persisted boolean, default true, controlling only the home-page shortcut; floor switching remains available in Saved maps.</p>
+<p>Includes local language, timezone, units, options and experimental feature gates. The persisted boolean show_floor_switch_home now enables experimental floor switching on both the home page and Saved maps. Default false; only an explicit saved true enables it. The historical field name is retained for compatibility.</p>
 <h4>Responses</h4><ul>
 <li><code>200</code> Read robot settings.</li>
 <li><code>401</code> Missing or invalid Bearer password.</li>
@@ -837,8 +1164,8 @@
   &quot;value&quot;: &quot;true&quot;
 }</code></pre>
 <h5><code>show_floor_switch_home</code></h5>
-<p>Persist visibility of the home-page floor-switching shortcut without sending a native robot command.</p>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>show_floor_switch_home</td><td>Yes</td><td></td></tr><tr><td><code>value</code></td><td>true / false</td><td>Yes</td><td>Boolean string. Default true; affects only the home page. Saved maps always retains floor switching.</td></tr></tbody></table></div>
+<p>Persist the experimental floor-switching UI opt-in without sending a native robot command. The historical show_floor_switch_home action name now gates both locations. Previously saved boolean true remains enabled; an absent setting defaults to false. This preference does not disable the underlying map-library restoration API.</p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>action</code></td><td>show_floor_switch_home</td><td>Yes</td><td></td></tr><tr><td><code>value</code></td><td>true / false</td><td>Yes</td><td>Boolean string. Default false; enables the experimental floor-switching shortcut on both the home page and Saved maps. Off hides it in both locations.</td></tr></tbody></table></div>
 <pre><code>{
   &quot;action&quot;: &quot;show_floor_switch_home&quot;,
   &quot;value&quot;: &quot;false&quot;
@@ -895,6 +1222,8 @@
 <section class="operation" id="post-api-system-reboot"><h3><span class="method post">POST</span> <code>/api/system/reboot</code></h3>
 <p class="summary">Reboot both robot controllers</p>
 <p>Dispatches zigmactl reboot after a short delay so the HTTP acknowledgement can leave. Interrupts cleaning and disconnects the web; physical intervention may be required if the robot fails to return. Requires explicit confirmation. No automatic retry. Demo mode only simulates the request. Rejected during an installation, NOR read or pending map reset. Duplicate real requests are rejected for at least 60 seconds. Acceptance records dispatch intent, not successful reboot.</p>
+<h4>Parameters</h4>
+<p><code>X-Zigma-Request</code> (header): Set to 1 for every write request.</p>
 <h4>JSON request</h4>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type / values</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>confirm_action</code></td><td>True</td><td>Yes</td><td></td></tr></tbody></table></div>
 <pre><code>{
@@ -907,6 +1236,7 @@
 <li><code>409</code> Another operation or reboot is pending</li>
 <li><code>500</code> Could not save dispatch intent; no command sent</li>
 <li><code>503</code> Control unavailable or dispatch could not be started</li>
+<li><code>415</code> Content-Type must be application/json and X-Zigma-Request must be 1.</li>
 </ul>
 </section>
 <h2 id="tag-firmware-updates">Firmware updates</h2>

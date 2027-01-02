@@ -20,7 +20,7 @@ static void fixture(unsigned char *b, unsigned version) {
     put32(g + 44, 2);
     put32(g + 76, 4);
     put32(g + 80, 9);
-    /* One LZ4 literal block: unknown, free, midpoint, occupied. */
+    /* One LZ4 literal block: unknown, minimum, midpoint and maximum native values. */
     memcpy(g + 120, (unsigned char[]){0x80, 0, 0, 1, 0, 0, 64, 255, 127}, 9);
 }
 
@@ -93,9 +93,59 @@ static size_t fixture2(unsigned char *b, bool unpacked) {
     return p;
 }
 
+static void test_full_resolution_preview(int dir) {
+    const unsigned w = 801, h = 603;
+    const size_t cells = (size_t)w * h, bytes = cells * 2;
+    const size_t packed = 1 + (bytes - 15) / 255 + 1 + bytes, size = 316 + packed;
+    unsigned char base[325];
+    fixture(base, 7);
+    unsigned char *b = calloc(size, 1);
+    assert(b);
+    memcpy(b, base, 316);
+    put32(b + 8, size);
+    unsigned char *g = b + 196;
+    put32(g + 8, GRID_HEADER + packed);
+    put32(g + 40, w);
+    put32(g + 44, h);
+    put32(g + 76, cells);
+    put32(g + 80, packed);
+    unsigned char *out = g + GRID_HEADER;
+    *out++ = 0xf0;
+    size_t remaining = bytes - 15;
+    while (remaining >= 255) {
+        *out++ = 255;
+        remaining -= 255;
+    }
+    *out++ = remaining;
+    const unsigned values[] = {0, 1, 16384, 32767};
+    for (size_t i = 0; i < cells; i++) {
+        unsigned value = values[i % 4];
+        *out++ = value & 255;
+        *out++ = value >> 8;
+    }
+    assert((size_t)(out - b) == size);
+    write_fixture(dir, b, size);
+    free(b);
+    struct map m;
+    assert(read_map(dir, 1, &m));
+    cJSON *p = preview(&m);
+    assert(p && cJSON_GetNumberValue(item(p, "preview_width")) == w &&
+           cJSON_GetNumberValue(item(p, "preview_height")) == h);
+    assert(cJSON_GetNumberValue(item(p, "preview_step")) == 1);
+    const char *pixels = string(p, "pixels");
+    assert(strlen(pixels) == cells * 2);
+    for (size_t i = 0; i < cells; i++)
+        assert(!memcmp(pixels + i * 2, "000180ff" + (i % 4) * 2, 2));
+    cJSON_Delete(p);
+    free(m.data);
+    puts("Full-resolution preview: every native cell retained beyond 400 pixels, no averaging: "
+         "PASS");
+}
+
 static void test_v2(int dir) {
     unsigned char b[325];
     struct map m;
+    test_full_resolution_preview(dir);
     for (unsigned unpacked = 0; unpacked < 2; unpacked++) {
         size_t n = fixture2(b, unpacked);
         write_fixture(dir, b, n);

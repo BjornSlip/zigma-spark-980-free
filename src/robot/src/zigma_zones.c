@@ -117,7 +117,7 @@ static char *zones_robojet_payload(cJSON *zones) {
 }
 
 /* Optional walls are an explicit replacement set. Absence preserves native walls. */
-static bool walls_valid_units(cJSON *walls, bool fractional) {
+static bool walls_valid(cJSON *walls) {
     if (!cJSON_IsArray(walls) || cJSON_GetArraySize(walls) > 12)
         return false;
     cJSON *w;
@@ -131,8 +131,6 @@ static bool walls_valid_units(cJSON *walls, bool fractional) {
             cJSON *a = cJSON_GetArrayItem(x, i), *b = cJSON_GetArrayItem(y, i);
             if (!cJSON_IsNumber(a) || !cJSON_IsNumber(b) || !isfinite(a->valuedouble) ||
                 !isfinite(b->valuedouble) ||
-                (!fractional && (floor(a->valuedouble) != a->valuedouble ||
-                                 floor(b->valuedouble) != b->valuedouble)) ||
                 fabs(a->valuedouble) > 20000 || fabs(b->valuedouble) > 20000)
                 return false;
         }
@@ -141,10 +139,6 @@ static bool walls_valid_units(cJSON *walls, bool fractional) {
             return false;
     }
     return true;
-}
-
-static bool walls_valid(cJSON *walls) {
-    return walls_valid_units(walls, false);
 }
 
 static char *issue15_zone_payload(cJSON *zones, const char *payload) {
@@ -226,7 +220,7 @@ static size_t xstyle_zone_message(cJSON *items, int vertices, unsigned char text
 static int xstyle_zones_send(int q, cJSON *zones, const char *payload) {
     cJSON *request = cJSON_Parse(payload),
           *walls = cJSON_GetObjectItemCaseSensitive(request, "virtual_wall_info"), *z;
-    if (!request || q < 0 || (walls && !walls_valid_units(walls, true))) {
+    if (!request || q < 0 || (walls && !walls_valid(walls))) {
         cJSON_Delete(request);
         return 1;
     }
@@ -558,7 +552,7 @@ int main(int argc, char **argv) {
         }
     }
     cJSON *walls = cJSON_GetObjectItemCaseSensitive(o, "virtual_wall_info");
-    valid = valid && (walls ? cJSON_GetArraySize(o) == 4 && walls_valid_units(walls, true)
+    valid = valid && (walls ? cJSON_GetArraySize(o) == 4 && walls_valid(walls)
                             : cJSON_GetArraySize(o) == 3);
     char *payload = valid ? cJSON_PrintUnformatted(o) : NULL;
     if (!payload || strlen(payload) >= 4096) {
@@ -583,25 +577,6 @@ int main(int argc, char **argv) {
         cJSON_Delete(o);
         free(payload);
         return 1;
-    }
-    if (profile != 5) {
-        bool integral = true;
-        for (int k = 0; k < 2; k++) {
-            cJSON *item;
-            cJSON_ArrayForEach(item, (k ? walls : zones)) for (int axis = 0; axis < 2; axis++) {
-                cJSON *v;
-                cJSON_ArrayForEach(v, cJSON_GetObjectItemCaseSensitive(
-                                          item, axis ? "y" : "x")) if (floor(v->valuedouble) !=
-                                                                       v->valuedouble) integral =
-                    false;
-            }
-        }
-        if (!integral) {
-            fprintf(stderr, "This adapter requires integer grid coordinates\n");
-            cJSON_Delete(o);
-            free(payload);
-            return 2;
-        }
     }
     bool zigma_walls = walls && profile == 1 && zigma_spatial_app_hash(hash);
     if (walls && profile != 4 && profile != 5 && !zigma_walls) {

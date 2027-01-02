@@ -542,7 +542,7 @@
           "Maps and rooms"
         ],
         "summary": "Read native rooms",
-        "description": "Only available for reviewed app/navigation pairs with a matching current room snapshot.",
+        "description": "Read room IDs, optional Zigma Free labels, outlines, optional native policies and the last room-edit operation. Only reviewed app/navigation pairs with a matching current snapshot are available. An unavailable snapshot is HTTP 200 with available false and reason. Copy the full map_context exactly into room requests and refresh it after edits. Readback policy objects are optional; room_clean accepts times and fan_power, not entire policy objects.",
         "responses": {
           "200": {
             "description": "Read native rooms.",
@@ -550,6 +550,215 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Rooms"
+                },
+                "examples": {
+                  "available": {
+                    "summary": "Available room with a custom name and native-policy readback",
+                    "value": {
+                      "available": true,
+                      "editable": true,
+                      "power_available": true,
+                      "clear_available": false,
+                      "map_id": "16",
+                      "map_context": {
+                        "map_id": "16",
+                        "width": 200,
+                        "height": 200,
+                        "map_origin": [
+                          0,
+                          0
+                        ],
+                        "room_signature": "0123456789abcdef"
+                      },
+                      "signature": "0123456789abcdef",
+                      "received_at": 1710000000,
+                      "rooms": [
+                        {
+                          "room_id": 0,
+                          "label": "Kitchen",
+                          "points": [
+                            {
+                              "x": 10,
+                              "y": 10
+                            },
+                            {
+                              "x": 90,
+                              "y": 10
+                            },
+                            {
+                              "x": 90,
+                              "y": 90
+                            },
+                            {
+                              "x": 10,
+                              "y": 90
+                            }
+                          ],
+                          "clean_order": 0,
+                          "clean_policy": {
+                            "times": 1,
+                            "noisy": "Normal",
+                            "clean_on": true
+                          },
+                          "mop_policy": {
+                            "times": 1,
+                            "water_rate": "Default",
+                            "ymop_mode": false,
+                            "mop_on": false
+                          },
+                          "ground_policy": {
+                            "cliff_enable": true
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "unavailable": {
+                    "summary": "Unsupported firmware; room context and list are absent",
+                    "value": {
+                      "available": false,
+                      "editable": false,
+                      "power_available": false,
+                      "clear_available": false,
+                      "reason": "unsupported"
+                    }
+                  },
+                  "waiting": {
+                    "summary": "Split/merge helper returned; a changed room snapshot is still pending",
+                    "value": {
+                      "available": true,
+                      "editable": true,
+                      "power_available": true,
+                      "clear_available": false,
+                      "map_id": "16",
+                      "map_context": {
+                        "map_id": "16",
+                        "width": 200,
+                        "height": 200,
+                        "map_origin": [
+                          0,
+                          0
+                        ],
+                        "room_signature": "0123456789abcdef"
+                      },
+                      "signature": "0123456789abcdef",
+                      "received_at": 1710000000,
+                      "rooms": [
+                        {
+                          "room_id": 0,
+                          "label": "Kitchen",
+                          "points": [
+                            {
+                              "x": 10,
+                              "y": 10
+                            },
+                            {
+                              "x": 90,
+                              "y": 10
+                            },
+                            {
+                              "x": 90,
+                              "y": 90
+                            },
+                            {
+                              "x": 10,
+                              "y": 90
+                            }
+                          ],
+                          "clean_order": 0,
+                          "clean_policy": {
+                            "times": 1,
+                            "noisy": "Normal",
+                            "clean_on": true
+                          },
+                          "mop_policy": {
+                            "times": 1,
+                            "water_rate": "Default",
+                            "ymop_mode": false,
+                            "mop_on": false
+                          },
+                          "ground_policy": {
+                            "cliff_enable": true
+                          }
+                        }
+                      ],
+                      "operation": {
+                        "action": "room_split",
+                        "phase": "waiting",
+                        "map_id": "16",
+                        "base_signature": "0123456789abcdef",
+                        "dispatched_at": 1710000001,
+                        "waiting_since": 1710000002
+                      }
+                    }
+                  },
+                  "clear_uncertain": {
+                    "summary": "Clear recorded; old rooms can still be returned and persistence is unknown",
+                    "value": {
+                      "available": true,
+                      "editable": false,
+                      "power_available": true,
+                      "clear_available": true,
+                      "map_id": "16",
+                      "map_context": {
+                        "map_id": "16",
+                        "width": 200,
+                        "height": 200,
+                        "map_origin": [
+                          0,
+                          0
+                        ],
+                        "room_signature": "0123456789abcdef"
+                      },
+                      "signature": "0123456789abcdef",
+                      "received_at": 1710000000,
+                      "rooms": [
+                        {
+                          "room_id": 0,
+                          "points": [
+                            {
+                              "x": 10,
+                              "y": 10
+                            },
+                            {
+                              "x": 90,
+                              "y": 10
+                            },
+                            {
+                              "x": 90,
+                              "y": 90
+                            },
+                            {
+                              "x": 10,
+                              "y": 90
+                            }
+                          ],
+                          "clean_order": 0,
+                          "clean_policy": {
+                            "times": 1,
+                            "noisy": "Normal",
+                            "clean_on": true
+                          },
+                          "mop_policy": {
+                            "times": 1,
+                            "water_rate": "Default",
+                            "ymop_mode": false,
+                            "mop_on": false
+                          },
+                          "ground_policy": {
+                            "cliff_enable": true
+                          }
+                        }
+                      ],
+                      "operation": {
+                        "action": "room_clear",
+                        "phase": "clear_unconfirmed",
+                        "map_id": "16",
+                        "base_signature": "0123456789abcdef",
+                        "dispatched_at": 1710000001
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1712,8 +1921,53 @@
                   "items"
                 ]
               },
-              "example": {
-                "items": []
+              "examples": {
+                "room_plan": {
+                  "summary": "Daily room plan: repeat room 2 at power 3 and skip room 7",
+                  "description": "This PUT replaces the complete managed schedule list. Include all existing jobs you want to keep. Rooms without an override are cleaned once with their saved power; new rooms use those defaults.",
+                  "value": {
+                    "items": [
+                      {
+                        "label": "Daily room plan",
+                        "time": "09:30",
+                        "days": [
+                          0,
+                          1,
+                          2,
+                          3,
+                          4,
+                          5,
+                          6
+                        ],
+                        "enabled": true,
+                        "action": "clean_rooms",
+                        "room_map_id": "16",
+                        "room_overrides": [
+                          {
+                            "room_id": 2,
+                            "times": 2,
+                            "fan_power": 3
+                          },
+                          {
+                            "room_id": 7,
+                            "times": 0
+                          }
+                        ],
+                        "room_order": [
+                          7,
+                          2
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "empty": {
+                  "summary": "Remove all managed schedules",
+                  "description": "An empty items array replaces the managed schedule list with no jobs.",
+                  "value": {
+                    "items": []
+                  }
+                }
               }
             }
           }
@@ -1841,7 +2095,7 @@
           "Settings and access"
         ],
         "summary": "Read robot settings",
-        "description": "Includes local language, timezone, units, options and experimental feature gates. show_floor_switch_home is a persisted boolean, default true, controlling only the home-page shortcut; floor switching remains available in Saved maps.",
+        "description": "Includes local language, timezone, units, options and experimental feature gates. The persisted boolean show_floor_switch_home now enables experimental floor switching on both the home page and Saved maps. Default false; only an explicit saved true enables it. The historical field name is retained for compatibility.",
         "responses": {
           "200": {
             "description": "Read robot settings.",
@@ -3557,8 +3811,25 @@
           },
           "503": {
             "description": "Control unavailable or dispatch could not be started"
+          },
+          "415": {
+            "description": "Content-Type must be application/json and X-Zigma-Request must be 1."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Zigma-Request",
+            "in": "header",
+            "required": true,
+            "description": "Set to 1 for every write request.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
       }
     },
     "/api/rooms/label": {
@@ -3567,7 +3838,7 @@
           "Maps and rooms"
         ],
         "summary": "Rename a room in Zigma Free",
-        "description": "Stores a local name on the robot associated only with the room number. Does not modify native firmware room names. Geometry/signature changes do not discard names of numbers still present. Names of removed numbers are deleted; changing/restoring a map resets all names.",
+        "description": "Stores a local name on the robot associated only with the room number. Does not modify native firmware room names. Geometry/signature changes do not discard names of numbers still present. Names of removed numbers are deleted; changing/restoring a map resets all names. Empty label removes the custom alias, so it is absent from subsequent room objects. Renaming requires available rooms and the exact current map_context, but not an idle robot; it sends no native command.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3594,18 +3865,40 @@
                   }
                 }
               },
-              "example": {
-                "room_id": 1,
-                "label": "Kitchen",
-                "map_context": {
-                  "map_id": "current-map-id",
-                  "width": 200,
-                  "height": 200,
-                  "map_origin": [
-                    0,
-                    0
-                  ],
-                  "room_signature": "current-signature"
+              "examples": {
+                "rename": {
+                  "summary": "Set a name for room 1",
+                  "value": {
+                    "room_id": 1,
+                    "label": "Kitchen",
+                    "map_context": {
+                      "map_id": "current-map-id",
+                      "width": 200,
+                      "height": 200,
+                      "map_origin": [
+                        0,
+                        0
+                      ],
+                      "room_signature": "current-signature"
+                    }
+                  }
+                },
+                "remove_alias": {
+                  "summary": "Remove only the local name; do not delete the room",
+                  "value": {
+                    "room_id": 1,
+                    "label": "",
+                    "map_context": {
+                      "map_id": "current-map-id",
+                      "width": 200,
+                      "height": 200,
+                      "map_origin": [
+                        0,
+                        0
+                      ],
+                      "room_signature": "current-signature"
+                    }
+                  }
                 }
               }
             }
@@ -3618,6 +3911,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Rooms"
+                },
+                "example": {
+                  "available": true,
+                  "editable": true,
+                  "power_available": true,
+                  "clear_available": false,
+                  "map_id": "16",
+                  "map_context": {
+                    "map_id": "16",
+                    "width": 200,
+                    "height": 200,
+                    "map_origin": [
+                      0,
+                      0
+                    ],
+                    "room_signature": "0123456789abcdef"
+                  },
+                  "signature": "0123456789abcdef",
+                  "received_at": 1710000000,
+                  "rooms": [
+                    {
+                      "room_id": 1,
+                      "label": "Kitchen",
+                      "points": [
+                        {
+                          "x": 10,
+                          "y": 10
+                        },
+                        {
+                          "x": 90,
+                          "y": 10
+                        },
+                        {
+                          "x": 90,
+                          "y": 90
+                        },
+                        {
+                          "x": 10,
+                          "y": 90
+                        }
+                      ],
+                      "clean_order": 0,
+                      "clean_policy": {
+                        "times": 1,
+                        "noisy": "Normal",
+                        "clean_on": true
+                      },
+                      "mop_policy": {
+                        "times": 1,
+                        "water_rate": "Default",
+                        "ymop_mode": false,
+                        "mop_on": false
+                      },
+                      "ground_policy": {
+                        "cliff_enable": true
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -3636,8 +3987,25 @@
           },
           "403": {
             "description": "Host or Origin not allowed."
+          },
+          "415": {
+            "description": "Content-Type must be application/json and X-Zigma-Request must be 1."
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Zigma-Request",
+            "in": "header",
+            "required": true,
+            "description": "Set to 1 for every write request.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
       }
     }
   },
@@ -3863,18 +4231,32 @@
             "items": {
               "$ref": "#/components/schemas/Point"
             },
-            "description": "Room outline."
+            "description": "Outline already converted to the current map grid-cell coordinates, with map_origin applied. Use this same frame for split-line endpoints; do not send native room units."
           },
           "label": {
             "type": "string",
             "description": "Optional persistent Zigma Free name associated only with the room number. Removed when that number disappears. Map changes/restores reset names."
+          },
+          "clean_order": {
+            "type": "number",
+            "description": "Optional numeric native clean-order readback, forwarded without modification; the API does not expose a setter for this field."
+          },
+          "clean_policy": {
+            "$ref": "#/components/schemas/RoomCleanPolicy"
+          },
+          "mop_policy": {
+            "$ref": "#/components/schemas/RoomMopPolicy"
+          },
+          "ground_policy": {
+            "$ref": "#/components/schemas/RoomGroundPolicy"
           }
         },
         "additionalProperties": true,
         "required": [
           "room_id",
           "points"
-        ]
+        ],
+        "description": "Room outline and optional Zigma Free name/native-policy readback. Missing label means no custom name; clients can display their own Room <ID> fallback. Policy objects and clean_order are optional and are not cleaning request parameters."
       },
       "Rooms": {
         "type": "object",
@@ -3885,11 +4267,11 @@
           },
           "editable": {
             "type": "boolean",
-            "description": "Requires idle/docked robot, link and no error."
+            "description": "Idle/docked, linked robot without an error, additionally false for an unresolved same-map clear. Also inspect operation: waiting room edits impose a separate guard."
           },
           "reason": {
             "type": "string",
-            "description": "Why rooms are unavailable."
+            "description": "Unavailability reason: unsupported, map_unavailable, rooms_unavailable or rooms_malformed. Other fields, including rooms and map_context, may be absent when available is false."
           },
           "map_id": {
             "type": "string"
@@ -3904,10 +4286,7 @@
             }
           },
           "operation": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true,
-            "description": "Pending or resolved room edit."
+            "$ref": "#/components/schemas/RoomOperation"
           },
           "clear_available": {
             "type": "boolean",
@@ -3916,13 +4295,22 @@
           "power_available": {
             "type": "boolean",
             "description": "Native per-room fan policy setup is supported on this exact pair. Explicit fan values persist and enable room mode."
+          },
+          "received_at": {
+            "type": "number",
+            "description": "Unix timestamp when the source room snapshot was received locally, not a guarantee of the physical measurement time. Absent when rooms are unavailable."
+          },
+          "signature": {
+            "type": "string",
+            "description": "Opaque room-geometry signature, matching map_context.room_signature. Used to detect changed room lists; not a freshness indicator."
           }
         },
         "additionalProperties": true,
         "required": [
           "available",
           "editable"
-        ]
+        ],
+        "description": "Room snapshot for the current supported map. Read available before using map_context or rooms; available=false is a normal HTTP 200 result. Check editable, operation and per-feature capabilities before commands. The complete response can contain more than 16 rooms; only a cleaning request is limited to 16 selected rooms."
       },
       "Status": {
         "type": "object",
@@ -4138,7 +4526,7 @@
           "room_overrides": {
             "type": "array",
             "maxItems": 16,
-            "description": "Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.",
+            "description": "Required for clean_rooms; empty means all current rooms once with saved native power. Only custom numeric-ID settings are stored. New rooms use defaults. An unavailable map, missing override or ordered ID, more than 16 rooms or unsupported explicit power skips the whole run without retry. Explicit power persists on the robot. Set times to 0 to exclude a room. Excluded rooms do not change power, and an empty resulting selection never dispatches cleaning.",
             "items": {
               "type": "object",
               "required": [
@@ -4165,6 +4553,17 @@
                 }
               }
             }
+          },
+          "room_order": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "description": "Optional for clean_rooms: numeric room IDs in the requested cleaning order. Missing or empty retains the order reported by the robot. Unlisted current rooms are appended in reported order, with defaults unless overridden; times:0 still excludes a room. A listed ID that disappears skips the entire run until the schedule is reviewed. This does not change the robot's saved clean_order."
           }
         },
         "required": [
@@ -4644,7 +5043,7 @@
                 "room_id"
               ]
             },
-            "description": "Select 1–16 native rooms.",
+            "description": "Select 1–16 native rooms in the requested cleaning order. Array order does not overwrite the robot's saved clean_order.",
             "minItems": 1,
             "maxItems": 16
           }
@@ -4654,23 +5053,33 @@
           "map_context",
           "rooms"
         ],
-        "description": "Clean selected native rooms. GET /api/rooms must report available; copy its map_context exactly.",
+        "description": "Clean 1–16 distinct current native rooms in one request, each with its own times and optional fan_power. GET /api/rooms must report available and editable; copy its complete map_context. times is 1–3 (default 1); zero is not accepted here: omit an unselected room instead. Optional fan_power is 1 Quiet, 2 Normal or 3 Strong and requires power_available. Omitted power retains each room's saved native policy. Explicit power persists on the robot: policies are preserved, saved and read back, and room mode is enabled before cleaning dispatch. A failure may be uncertain; inspect feedback rather than retrying automatically. Cleaning progress is reported through GET /api/status, not Rooms.operation.",
         "example": {
           "action": "room_clean",
           "map_context": {
-            "map_id": "current-map-id",
+            "map_id": "16",
             "width": 200,
             "height": 200,
             "map_origin": [
               0,
               0
             ],
-            "room_signature": "current-signature"
+            "room_signature": "0123456789abcdef"
           },
           "rooms": [
             {
-              "room_id": 1,
-              "times": 1
+              "room_id": 0,
+              "times": 2,
+              "fan_power": 3
+            },
+            {
+              "room_id": 2,
+              "times": 1,
+              "fan_power": 1
+            },
+            {
+              "room_id": 7,
+              "times": 3
             }
           ]
         }
@@ -5352,17 +5761,141 @@
               "true",
               "false"
             ],
-            "description": "Boolean string. Default true; affects only the home page. Saved maps always retains floor switching."
+            "description": "Boolean string. Default false; enables the experimental floor-switching shortcut on both the home page and Saved maps. Off hides it in both locations."
           }
         },
         "required": [
           "action",
           "value"
         ],
-        "description": "Persist visibility of the home-page floor-switching shortcut without sending a native robot command.",
+        "description": "Persist the experimental floor-switching UI opt-in without sending a native robot command. The historical show_floor_switch_home action name now gates both locations. Previously saved boolean true remains enabled; an absent setting defaults to false. This preference does not disable the underlying map-library restoration API.",
         "example": {
           "action": "show_floor_switch_home",
           "value": "false"
+        }
+      },
+      "RoomCleanPolicy": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Optional native vacuum-policy readback, forwarded unchanged when present. Fields may be absent and firmware may add fields or values. This is not a request object. The reviewed power-setting path accepts times 0–3, noisy Quiet/Normal/Strong and boolean clean_on, preserving all other fields. Use room_clean.rooms[].fan_power to change vacuum power; request times controls this cleaning command independently of the stored policy times.",
+        "properties": {
+          "times": {
+            "type": "integer",
+            "description": "Native saved vacuum pass count; reviewed power setup accepts 0–3. This is separate from the room_clean request count."
+          },
+          "noisy": {
+            "type": "string",
+            "description": "Native fan policy. Reviewed values: Quiet = fan_power 1, Normal = 2, Strong = 3. Other readback values are not normalized."
+          },
+          "clean_on": {
+            "type": "boolean",
+            "description": "Native vacuum-enable flag. Preserved by explicit per-room fan changes."
+          }
+        },
+        "example": {
+          "times": 1,
+          "noisy": "Normal",
+          "clean_on": true
+        }
+      },
+      "RoomMopPolicy": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Optional native mopping-policy readback, forwarded unchanged. Fields may be absent or firmware-specific. Per-room fan changes preserve this entire object. These properties are not writable through room_clean.",
+        "properties": {
+          "times": {
+            "type": "integer",
+            "description": "Native saved mopping pass count; reviewed power setup accepts 0–3."
+          },
+          "water_rate": {
+            "type": "string",
+            "description": "Native water policy. Reviewed values are Low, Default, High and Max; other readback values are preserved."
+          },
+          "ymop_mode": {
+            "type": "boolean",
+            "description": "Native per-room Y-pattern flag; preserved by fan changes."
+          },
+          "mop_on": {
+            "type": "boolean",
+            "description": "Native per-room mopping-enable flag; preserved by fan changes."
+          }
+        },
+        "example": {
+          "times": 1,
+          "water_rate": "Default",
+          "ymop_mode": false,
+          "mop_on": false
+        }
+      },
+      "RoomGroundPolicy": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Optional native ground/sensor-policy readback, forwarded unchanged. Fields may be absent or firmware-specific. Fan changes preserve the entire object; these properties are not writable through room_clean.",
+        "properties": {
+          "cliff_enable": {
+            "type": "boolean",
+            "description": "Native cliff-detection enable flag, preserved by per-room fan changes."
+          }
+        },
+        "example": {
+          "cliff_enable": true
+        }
+      },
+      "RoomOperation": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Last recorded split, merge or experimental clear operation, not a cleaning task. Optional in Rooms and may refer to an older map; compare map_id with the current context. Some fields exist only in particular phases. Poll GET /api/rooms to observe updates. HTTP command success only acknowledges dispatch; an error can still leave an uncertain operation recorded. Do not retry an uncertain operation automatically.",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "room_split",
+              "room_merge",
+              "room_clear"
+            ],
+            "description": "The operation that produced this record."
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "applied",
+              "unchanged",
+              "unsaved",
+              "unconfirmed",
+              "clear_unconfirmed",
+              "clear_changed"
+            ],
+            "description": "waiting: edit/save helper returned successfully; waiting for a changed room snapshot. applied: a later matching-map snapshot received at or after the attempt has a different room signature. unchanged: native helper reported no geometry change; nothing saved. unsaved: rooms changed but saving was not confirmed. unconfirmed: no changed snapshot was observed within the 20-second wait (or the clock moved backwards); this record is not automatically upgraded on later geometry. clear_unconfirmed: clear attempt recorded before dispatch; receipt, result and persistence remain unknown, including after a command error; further edits for the same map are blocked. clear_changed: a later matching-map signature differs after clear; deletion and persistence are still not confirmed."
+          },
+          "map_id": {
+            "type": "string",
+            "description": "Native map ID associated with the attempt, possibly different from the current map."
+          },
+          "base_signature": {
+            "type": "string",
+            "description": "Geometry signature before the attempt; present for waiting and clear records, retained when those phases evolve."
+          },
+          "dispatched_at": {
+            "type": "number",
+            "description": "Unix timestamp recorded for the attempt. For unchanged/unsaved outcomes it is recorded when the helper returns; it is not proof of physical execution."
+          },
+          "waiting_since": {
+            "type": "number",
+            "description": "Unix timestamp when the post-edit wait began. The changed-geometry wait is 20 seconds."
+          },
+          "resolved_at": {
+            "type": "number",
+            "description": "Unix timestamp when split/merge changed to applied/unconfirmed or the helper returned unchanged/unsaved. Clear phase changes do not currently add this field."
+          }
+        },
+        "example": {
+          "action": "room_split",
+          "phase": "waiting",
+          "map_id": "16",
+          "base_signature": "0123456789abcdef",
+          "dispatched_at": 1710000001,
+          "waiting_since": 1710000002
         }
       }
     }

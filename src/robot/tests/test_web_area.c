@@ -29,6 +29,17 @@ static char *calls(void) {
 }
 
 int main(int argc, char **argv) {
+    cJSON *fractional_rect = cJSON_Parse("{\"x\":1.5,\"y\":2.25,\"width\":3.5,\"height\":4.25}");
+    cJSON *fractional_flags = cJSON_Parse("{\"can_clean\":false,\"can_mop\":false}");
+    cJSON *fractional_map = cJSON_Parse("{\"width\":100,\"height\":100}");
+    cJSON *fractional_zone = zone_from_rect(fractional_rect, fractional_flags, fractional_map);
+    assert(fractional_zone);
+    assert(get(cJSON_GetArrayItem(get(fractional_zone, "points"), 0), "x")->valuedouble == 1.5);
+    assert(get(cJSON_GetArrayItem(get(fractional_zone, "points"), 2), "y")->valuedouble == 6.5);
+    cJSON_Delete(fractional_zone);
+    cJSON_Delete(fractional_map);
+    cJSON_Delete(fractional_flags);
+    cJSON_Delete(fractional_rect);
     if (argc >= 5 && (argc - 1) % 4 == 0) {
         FILE *f = fopen(getenv("AREA_TEST_LOG"), "a");
         assert(f);

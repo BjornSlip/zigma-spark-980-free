@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "cJSON.h"
+#include "zigma_map_limits.h"
 #define MAX_FILE (2u * 1024u * 1024u)
 #define MAX_MAPS 32
 static bool legacy_preview_only = false;
@@ -251,6 +252,9 @@ static bool lz4(const unsigned char *src, size_t len, unsigned char *out, size_t
 
 static cJSON *preview(struct map *m) {
     size_t cells = (size_t)m->w * m->h;
+    if (!m->w || !m->h || m->w > ZIGMA_MAP_MAX_SIDE || m->h > ZIGMA_MAP_MAX_SIDE ||
+        cells > ZIGMA_MAP_MAX_CELLS)
+        return NULL;
     unsigned char *raw = malloc(cells * 2);
     if (!raw)
         return NULL;
@@ -259,51 +263,38 @@ static cJSON *preview(struct map *m) {
         free(raw);
         return NULL;
     }
-    /* Bound response and canvas size. Average known occupancy within each tile. */
-    unsigned step = (m->w > m->h ? m->w : m->h) + 399;
-    step /= 400;
-    unsigned w = (m->w + step - 1) / step, h = (m->h + step - 1) / step;
-    char *hex = malloc((size_t)w * h * 2 + 1);
+    /* Preserve every native cell. Encoding changes only the display intensity,
+     * never the geometry, resolution or occupancy of neighbouring cells. */
+    unsigned w = m->w, h = m->h;
+    char *hex = malloc(cells * 2 + 1);
     if (!hex) {
         free(raw);
         return NULL;
     }
     const char digits[] = "0123456789abcdef";
-    for (unsigned y = 0; y < h; y++)
-        for (unsigned x = 0; x < w; x++) {
-            uint64_t sum = 0;
-            unsigned count = 0;
-            for (unsigned dy = 0; dy < step && y * step + dy < m->h; dy++)
-                for (unsigned dx = 0; dx < step && x * step + dx < m->w; dx++) {
-                    size_t at = ((size_t)(y * step + dy) * m->w + x * step + dx) * 2;
-                    unsigned v = raw[at] | (unsigned)raw[at + 1] << 8;
-                    if (v > 32767) {
-                        free(hex);
-                        free(raw);
-                        return NULL;
-                    }
-                    if (v) {
-                        sum += v;
-                        count++;
-                    }
-                }
-            unsigned shade = count ? 1 + (unsigned)((sum / count - 1) * 254 / 32766) : 0;
-            size_t at = ((size_t)y * w + x) * 2;
-            hex[at] = digits[shade >> 4];
-            hex[at + 1] = digits[shade & 15];
+    for (size_t i = 0; i < cells; i++) {
+        unsigned value = raw[i * 2] | (unsigned)raw[i * 2 + 1] << 8;
+        if (value > 32767) {
+            free(hex);
+            free(raw);
+            return NULL;
         }
+        unsigned shade = value ? 1 + (value - 1) * 254 / 32766 : 0;
+        hex[i * 2] = digits[shade >> 4];
+        hex[i * 2 + 1] = digits[shade & 15];
+    }
     hex[(size_t)w * h * 2] = 0;
     free(raw);
     cJSON *o = metadata(m);
     cJSON_AddNumberToObject(o, "preview_width", w);
     cJSON_AddNumberToObject(o, "preview_height", h);
     /* GRID storage columns follow the native Y limit, rows the X limit.
-       Keep the full-grid origin and integer sampling step: preview dimensions
-       alone cannot recover the cropped control frame or the final partial tile. */
+       Keep the native origin and the explicit one-cell sampling step for
+       alignment with the control frame and older preview clients. */
     double origin[2] = {m->max_y / m->resolution, m->max_x / m->resolution};
     if (isfinite(origin[0]) && isfinite(origin[1]))
         cJSON_AddItemToObject(o, "grid_origin", cJSON_CreateDoubleArray(origin, 2));
-    cJSON_AddNumberToObject(o, "preview_step", step);
+    cJSON_AddNumberToObject(o, "preview_step", 1);
     cJSON_AddStringToObject(o, "encoding", "occupancy-u8-hex");
     cJSON_AddStringToObject(o, "orientation", "row0_top_v2");
     cJSON_AddStringToObject(o, "pixels", hex);

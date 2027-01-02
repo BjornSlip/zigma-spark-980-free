@@ -32,6 +32,55 @@ int main(void) {
     assert(!get(cJSON_GetArrayItem(rows, 0), "fan_power"));
     assert(cJSON_Compare(get(plan, "map_context"), get(d, "map_context"), 1));
     cJSON_Delete(plan);
+    cJSON *ordered = cJSON_Duplicate(j, 1);
+    cJSON_AddItemToObject(ordered, "room_order", strict_json("[2,0]"));
+    plan = schedule_rooms_plan(ordered, d);
+    assert(plan);
+    rows = get(plan, "rooms");
+    assert(num(cJSON_GetArrayItem(rows, 0), "room_id", -1) == 2);
+    assert(num(cJSON_GetArrayItem(rows, 0), "times", 0) == 2);
+    assert(num(cJSON_GetArrayItem(rows, 0), "fan_power", 0) == 3);
+    assert(num(cJSON_GetArrayItem(rows, 1), "room_id", -1) == 0);
+    assert(num(cJSON_GetArrayItem(rows, 2), "room_id", -1) == 9); /* New IDs appended. */
+    cJSON_Delete(plan);
+    setnum(cJSON_GetArrayItem(get(ordered, "room_overrides"), 0), "times", 0);
+    plan = schedule_rooms_plan(ordered, d);
+    assert(plan && cJSON_GetArraySize(get(plan, "rooms")) == 2);
+    assert(num(cJSON_GetArrayItem(get(plan, "rooms"), 0), "room_id", -1) == 0);
+    cJSON_Delete(plan);
+    cJSON_DeleteItemFromObjectCaseSensitive(ordered, "room_order");
+    cJSON_AddItemToObject(ordered, "room_order", strict_json("[9,0]"));
+    cJSON *missing = cJSON_Duplicate(d, 1);
+    cJSON_DeleteItemFromArray(get(missing, "rooms"), 2);
+    assert(!schedule_rooms_plan(ordered, missing)); /* Even a default-policy ordered ID matters. */
+    cJSON_Delete(missing);
+    for (const char **bad =
+             (const char *[]){"[2,2]", "[-1]", "[256]", "[1.5]", "[null]", "[\"2\"]", "{}", "null",
+                              "true", "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]", NULL};
+         *bad; bad++) {
+        cJSON_DeleteItemFromObjectCaseSensitive(ordered, "room_order");
+        cJSON_AddItemToObject(ordered, "room_order", strict_json(*bad));
+        assert(!schedule_rooms_valid(ordered));
+        assert(!schedule_rooms_plan(ordered, d));
+    }
+    cJSON_Delete(ordered);
+    cJSON *boundary_job = job(), *boundary_doc = document();
+    cJSON_DeleteItemFromObjectCaseSensitive(boundary_doc, "rooms");
+    cJSON *boundary_rooms = cJSON_AddArrayToObject(boundary_doc, "rooms");
+    cJSON *boundary_order = cJSON_AddArrayToObject(boundary_job, "room_order");
+    for (int room_id = 0; room_id < 16; room_id++) {
+        cJSON *room = cJSON_CreateObject();
+        setnum(room, "room_id", room_id);
+        cJSON_AddItemToArray(boundary_rooms, room);
+        cJSON_AddItemToArray(boundary_order, cJSON_CreateNumber(15 - room_id));
+    }
+    plan = schedule_rooms_plan(boundary_job, boundary_doc);
+    assert(plan && cJSON_GetArraySize(get(plan, "rooms")) == 16);
+    assert(num(cJSON_GetArrayItem(get(plan, "rooms"), 0), "room_id", -1) == 15);
+    assert(num(cJSON_GetArrayItem(get(plan, "rooms"), 15), "room_id", -1) == 0);
+    cJSON_Delete(plan);
+    cJSON_Delete(boundary_doc);
+    cJSON_Delete(boundary_job);
     cJSON *excluded = cJSON_Duplicate(j, 1), *unsupported = cJSON_Duplicate(d, 1);
     setnum(cJSON_GetArrayItem(get(excluded, "room_overrides"), 0), "times", 0);
     setbool(unsupported, "power_available", false);
@@ -130,6 +179,20 @@ int main(void) {
     carry_schedule_history(again, validated);
     assert(get(cJSON_GetArrayItem(again, 0), "last_started_date"));
     cJSON_Delete(again);
+    cJSON_AddItemToObject(j, "room_order", strict_json("[9,2,0]"));
+    again = validate_jobs(input, error, sizeof error);
+    assert(again);
+    assert(cJSON_Compare(get(cJSON_GetArrayItem(again, 0), "room_order"), get(j, "room_order"), 1));
+    carry_schedule_history(again, validated);
+    assert(!get(cJSON_GetArrayItem(again, 0), "last_started_date"));
+    cJSON *same_order = validate_jobs(input, error, sizeof error);
+    assert(same_order);
+    setstr(cJSON_GetArrayItem(again, 0), "last_started_date", "2026-12-30");
+    carry_schedule_history(same_order, again);
+    assert(get(cJSON_GetArrayItem(same_order, 0), "last_started_date"));
+    cJSON_Delete(same_order);
+    cJSON_Delete(again);
+    cJSON_DeleteItemFromObjectCaseSensitive(j, "room_order");
     setnum(cJSON_GetArrayItem(get(j, "room_overrides"), 0), "times", 3);
     again = validate_jobs(input, error, sizeof error);
     assert(again);
