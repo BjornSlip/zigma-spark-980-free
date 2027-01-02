@@ -13,7 +13,7 @@ const elements=Object.fromEntries(['floor-select','floor-activate','floor-curren
 const id='a'.repeat(32),other='b'.repeat(32),item={uid:id,version:'v1',id:'31',name:'Downstairs',kind:'master',deleted:false,verified:true,created_at:123};
 const upstairs={...item,uid:other,id:'32',name:'Upstairs'};
 const catalog={items:[{id:'31',name:'Downstairs'},{id:'32',name:'Upstairs'}],native_active_id:'32',restore_available:true,reset_pending:false,restore_context:{id:'32',idle:true,log_inode:22,log_offset:42}};
-const status={fresh:true,error:'NoError',working_status:'Standby'};
+const status={fresh:true,error:'NoError',working_status:'Standby',show_floor_switch_home:true};
 const t=key=>english[key]??key,tf=(key,...v)=>t(key).replace(/\{(\d+)\}/g,(_,n)=>v[n]);
 let calls=[],confirmed=true,apiCatalog=catalog,apiLibrary={items:[item]},apiStatus=status,fail=false;
 let nextId=0,confirmationDetail="";
@@ -51,6 +51,7 @@ async function setup(){Object.assign(ctx.app,{page:'control',connected:true,stat
  await setup();apiCatalog={...catalog,restore_context:{...catalog.restore_context,id:'33'}};await ctx.switchFloor();assert.equal(post().length,0);
  await setup();apiLibrary={items:[{...item,version:'v2'}]};await ctx.switchFloor();assert.equal(post().length,0);
  await setup();apiStatus={...status,working_status:'AutoClean'};await ctx.switchFloor();assert.equal(post().length,0);
+ await setup();apiStatus={...status,show_floor_switch_home:false};await ctx.switchFloor();assert.equal(post().length,0,'fresh opt-out after confirmation blocks dispatch');assert.equal(ctx.app.status.show_floor_switch_home,false);
  await setup();await ctx.switchFloor();assert.equal(post().length,1);
  const req=JSON.parse(post()[0].options.body);assert.equal(post()[0].url,'/api/map-library/activate');
  assert.deepEqual(Object.keys(req).sort(),['active_backup_uid','active_id','confirm','confirmation_text','operation_uid','target_backup_uid','uid','version'].sort());
@@ -92,19 +93,25 @@ async function setup(){Object.assign(ctx.app,{page:'control',connected:true,stat
  // One shared control keeps identity and pending state when changing pages.
  await setup();
  const home={append(node){node.parentElement=this;}},maps={append(node){node.parentElement=this;}};
- const widget={parentElement:home,hidden:false};
+ const widget={parentElement:home,hidden:false,open:true};
  Object.assign(elements,{'floor-switch':widget,'floor-switch-home':home,'floor-switch-maps':maps});
  ctx.renderFloorSwitch();assert.equal(widget.parentElement,home);assert.equal(widget.hidden,false);
  ctx.app.status={...status,show_floor_switch_home:false};calls=[];
- ctx.renderFloorSwitch();assert.equal(widget.hidden,true);
+ ctx.renderFloorSwitch();assert.equal(widget.hidden,true);assert.equal(widget.open,false);
+ assert.equal(elements['floor-activate'].disabled,true);assert.equal(elements['floor-refresh'].disabled,true);
  await ctx.loadFloorSwitch();await ctx.switchFloor();assert.equal(calls.length,0);
  ctx.app.page='maps';ctx.renderFloorSwitch();
- assert.equal(widget.parentElement,maps);assert.equal(widget.hidden,false);
+ assert.equal(widget.parentElement,maps);assert.equal(widget.hidden,true);
+ await ctx.loadFloorSwitch();await ctx.switchFloor();assert.equal(calls.length,0,'disabled in Saved maps too');
+ ctx.app.status={...status};delete ctx.app.status.show_floor_switch_home;
+ ctx.renderFloorSwitch();assert.equal(widget.hidden,true);await ctx.loadFloorSwitch();await ctx.switchFloor();assert.equal(calls.length,0,'absent setting defaults off');
+ ctx.app.status={...status,show_floor_switch_home:true};ctx.renderFloorSwitch();assert.equal(widget.hidden,false);
  await ctx.loadFloorSwitch();elements['floor-select'].value=id;
  await ctx.switchFloor();assert.equal(post().length,1);assert.ok(state().pending);
- const pending=state().pending;ctx.app.page='control';ctx.renderFloorSwitch();
+ const pending=state().pending;ctx.app.status={...status,show_floor_switch_home:false};ctx.app.page='control';ctx.renderFloorSwitch();
  assert.equal(widget.parentElement,home);assert.equal(widget.hidden,true);assert.equal(state().pending,pending);
- ctx.app.page='maps';ctx.renderFloorSwitch();assert.equal(widget.hidden,false);
+ ctx.app.page='maps';ctx.renderFloorSwitch();assert.equal(widget.hidden,true);assert.equal(state().pending,pending);
+ ctx.app.status={...status,show_floor_switch_home:true};ctx.renderFloorSwitch();assert.equal(widget.hidden,false);assert.equal(state().pending,pending);
  await ctx.switchFloor();assert.equal(post().length,1);
  for(const lang of ['en','de','es','pl','ru']){const pack=JSON.parse(fs.readFileSync(path.join(web,'lang-'+lang+'.json')));for(const key of Object.keys(english).filter(k=>k.startsWith('app.floor_')||k.startsWith('html.floor_')))assert.ok(pack[key],lang+': '+key);}
  console.log('Quick floor switching: verified masters, identity and version guards, cancellation, single dispatch, matching native confirmation, rejection recovery, warning and uncertain delivery PASS');

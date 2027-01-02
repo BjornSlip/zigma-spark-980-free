@@ -96,6 +96,12 @@ test-map-native:
 	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) tests/test_map_native.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-map-native
 	build/tests/test-map-native
 
+.PHONY: test-map-preview-api
+test-map-preview-api:
+	mkdir -p build/tests
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -DNOR_EMBED tests/test_map_preview_api.c src/zigma_nor_backup.c $(CJSON) $(CRYPTO) -lm -o build/tests/test-map-preview-api
+	build/tests/test-map-preview-api
+
 .PHONY: test-navigation-profiles
 test-navigation-profiles:
 	mkdir -p build/tests

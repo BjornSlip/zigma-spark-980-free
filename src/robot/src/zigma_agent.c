@@ -28,6 +28,7 @@
 #include "zigma_system_metrics.h"
 #include "zigma_access_key.h"
 #include "zigma_grid_units.h"
+#include "zigma_map_limits.h"
 #include "zigma_spatial_profiles.h"
 #include "zigma_experimental.h"
 #include "zigma_timezone.h"
@@ -418,8 +419,7 @@ static bool direct_control(cJSON *job) {
  * new chance at its new due time, including when that time is later today. */
 static bool same_schedule_execution(cJSON *a, cJSON *b) {
     const char *action = str(a, "action", "clean");
-    if (strcmp(str(a, "time", ""), str(b, "time", "")) ||
-        strcmp(action, str(b, "action", "clean")))
+    if (strcmp(str(a, "time", ""), str(b, "time", "")) || strcmp(action, str(b, "action", "clean")))
         return false;
     for (int day = 0; day < 7; day++)
         if (has_day(a, day) != has_day(b, day))
@@ -428,7 +428,10 @@ static bool same_schedule_execution(cJSON *a, cJSON *b) {
         return fan_power(a) == fan_power(b);
     if (!strcmp(action, "clean_rooms"))
         return !strcmp(str(a, "room_map_id", ""), str(b, "room_map_id", "")) &&
-               cJSON_Compare(get(a, "room_overrides"), get(b, "room_overrides"), 1);
+               cJSON_Compare(get(a, "room_overrides"), get(b, "room_overrides"), 1) &&
+               ((!cJSON_GetArraySize(get(a, "room_order")) &&
+                 !cJSON_GetArraySize(get(b, "room_order"))) ||
+                cJSON_Compare(get(a, "room_order"), get(b, "room_order"), 1));
     if (!strcmp(action, "play_song"))
         return !strcmp(str(a, "song", ""), str(b, "song", ""));
     if (!strcmp(action, "custom_command"))
@@ -542,11 +545,13 @@ static cJSON *validate_jobs(cJSON *input, char *error, size_t cap) {
         if (!strcmp(action, "clean_rooms")) {
             if (!schedule_rooms_valid(j)) {
                 cJSON_Delete(o);
-                snprintf(error, cap, "Check the room schedule map, passes and power");
+                snprintf(error, cap, "Check the room schedule map, order, passes and power");
                 goto fail;
             }
             setstr(o, "room_map_id", str(j, "room_map_id", ""));
             cJSON_AddItemToObject(o, "room_overrides", schedule_rooms_overrides(j));
+            if (cJSON_GetArraySize(get(j, "room_order")))
+                cJSON_AddItemToObject(o, "room_order", cJSON_Duplicate(get(j, "room_order"), 1));
         }
         if (!strcmp(action, "clean")) {
             cJSON *power_source = j;
@@ -815,7 +820,7 @@ static cJSON *status_json(void) {
     cJSON_AddNumberToObject(o, "server_time", time(NULL));
     cJSON_AddStringToObject(o, "timezone", current_zone);
     cJSON_AddStringToObject(o, "area_unit", str(state, "area_unit", "m2"));
-    setbool(o, "show_floor_switch_home", !cJSON_IsFalse(get(state, "show_floor_switch_home")));
+    setbool(o, "show_floor_switch_home", cJSON_IsTrue(get(state, "show_floor_switch_home")));
     if (!strcmp(mode, "demo")) {
         setstr(o, "working_status", activity);
         setnum(o, "battery_level", 87);
@@ -2464,7 +2469,7 @@ static cJSON *settings_json(void) {
     setbool(o, "update_check", update_enabled());
     experimental_view(o, true);
     setstr(o, "area_unit", str(state, "area_unit", "m2"));
-    setbool(o, "show_floor_switch_home", !cJSON_IsFalse(get(state, "show_floor_switch_home")));
+    setbool(o, "show_floor_switch_home", cJSON_IsTrue(get(state, "show_floor_switch_home")));
     cJSON_AddItemToObject(o, "timezones", timezone_list());
     setbool(o, "ssh_available", ssh_keys_file != NULL);
     setbool(o, "audio_available", voices_dir != NULL);
@@ -3097,7 +3102,7 @@ static bool saved_id(const char *id) {
 static cJSON *saved_maps(const char *id) {
     if (!maps_bin || !maps_dir)
         return NULL;
-    size_t cap = id ? 400000 : 32768;
+    size_t cap = id ? ZIGMA_MAP_PREVIEW_CAP : 32768;
     char *buf = calloc(cap, 1);
     if (!buf)
         return NULL;
@@ -3141,7 +3146,8 @@ static cJSON *map_library(const char *operation, cJSON *input) {
         return NULL;
     char *args[] = {(char *)maps_bin,  "library", (char *)map_library_dir,
                     (char *)operation, json,      NULL};
-    cJSON *out = maps_helper_json(args, !strcmp(operation, "preview") ? 400000 : 32768);
+    cJSON *out =
+        maps_helper_json(args, !strcmp(operation, "preview") ? ZIGMA_MAP_PREVIEW_CAP : 32768);
     free(json);
     return out;
 }

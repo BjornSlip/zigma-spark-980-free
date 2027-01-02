@@ -4,27 +4,30 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=fs.readFileSync(path.join(__dirname,'../../src/web/app.js'),'utf8');
 const english=JSON.parse(fs.readFileSync(path.join(__dirname,'../../src/web/lang-en.json')));
 class Element {
- constructor(tag='div'){this.tag=tag;this.children=[];this.dataset={};this.style={};this.attrs={};this.classList={toggle(){}};this.listeners={};this.disabled=false;}
+ constructor(tag='div'){this.tag=tag;this.children=[];this.dataset={};this.style={};this.attrs={};this.classList={toggle(){},add(){},remove(){}};this.listeners={};this.disabled=false;}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(){this.children=[];}
+ querySelector(){return null;}
  setAttribute(key,value){this.attrs[key]=value;}
  addEventListener(event,callback){this.listeners[event]=callback;}
+ dispatchEvent(){}
  focus(){document.activeElement=this;}
  click(){if(!this.disabled){this.focus();this.listeners.click?.();}}
 }
 const elements=Object.fromEntries(['rooms-panel','rooms-status','room-clean-summary','room-list','room-clean','room-merge','room-split','room-cancel'].map(id=>[id,new Element()]));
-const document={activeElement:null,querySelector:()=>new Element(),createElement:tag=>new Element(tag)};
+const document={activeElement:null,querySelector:()=>new Element(),querySelectorAll:()=>[],createElement:tag=>new Element(tag)};
 const t=key=>english[key]??key,tf=(key,...values)=>t(key).replace(/\{(\d+)\}/g,(_,n)=>values[n]);
 const sent=[];
-const ctx=vm.createContext({document,$:id=>elements[id],t,tf,drawMap(){},sTime:()=>0,toast(){},mapContext:m=>({map_id:m?.map_id,width:m?.width,height:m?.height,map_origin:m?.map_origin}),displayedMap:()=>({}),sendCommand:async(action,extra)=>{sent.push({action,...extra});return true;}});
+const ctx=vm.createContext({document,Event,$:id=>elements[id],t,tf,drawMap(){},sTime:()=>0,toast(){},mapContext:m=>({map_id:m?.map_id,width:m?.width,height:m?.height,map_origin:m?.map_origin}),displayedMap:()=>({}),sendCommand:async(action,extra)=>{sent.push({action,...extra});return true;}});
 const start=source.indexOf('const roomPalette='),end=source.indexOf('function visibleMapZones(');
 assert(start>=0&&end>start);
+vm.runInContext(source.slice(source.indexOf('function reorderedRoomIds('),source.indexOf('function scheduleOrderedRooms(')),ctx);
 vm.runInContext(source.slice(start,end),ctx);
 const map={map_id:'31',width:232,height:345,map_origin:[53,203],available:true};
 const snapshot=(signature='old',mapId='31',ids=[0,1,7])=>({available:true,editable:true,map_context:{...map,map_id:mapId,room_signature:signature},rooms:ids.map(room_id=>({room_id}))});
 const json=value=>JSON.parse(JSON.stringify(value));
 function setup(){
- ctx.app={tool:'rooms',map:{...map},status:{capabilities:{rooms:true}},connected:true,rooms:snapshot(),roomPick:[],roomPasses:new Map(),roomSelectionContext:null,roomLine:null,roomSplit:false};
+ ctx.app={tool:'rooms',map:{...map},status:{capabilities:{rooms:true}},connected:true,rooms:snapshot(),roomPick:[],roomPasses:new Map(),roomPowers:new Map(),roomSelectionContext:null,roomLine:null,roomSplit:false};
  ctx.renderRooms();
 }
 function element(id){
@@ -93,10 +96,67 @@ function expectPayload(expected){assert.deepEqual(json(ctx.roomCleanPayload()),e
  assert.equal(elements['rooms-status'].textContent,'Select at most 16 rooms to clean.');
  element(16).click();assert.equal(elements['room-clean'].disabled,false);
  assert.equal(ctx.roomCleanPayload().rooms.length,16);
+ // Independent power overrides use the existing room_clean API alongside mixed passes.
+ setup();ctx.app.rooms.power_available=true;
+ ctx.app.rooms.rooms[0].label='Kitchen';ctx.app.rooms.rooms[0].clean_policy={noisy:'Normal'};
+ ctx.renderRooms();element(0).click();element(1).click();element(7).click();
+ ctx.setRoomPasses(0,2);ctx.setRoomPasses(1,3);ctx.setRoomPower(0,3);ctx.setRoomPower(1,1);
+ expectPayload([{room_id:0,times:2,fan_power:3},{room_id:1,times:3,fan_power:1},{room_id:7,times:1}]);
+ assert.match(elements['room-clean-summary'].textContent,/Kitchen: 2 passes/);
+ assert.match(elements['room-clean-summary'].textContent,/saved on the robot/);
+ const power=element('0:power');power.focus();ctx.app.rooms={...ctx.app.rooms};ctx.renderRooms();
+ assert.equal(element('0:power'),power,'polling preserves the power field and its focus');
+ for(const bad of [4,-1,'2',NaN])ctx.setRoomPower(0,bad);
+ assert.equal(ctx.roomFanPower(0),3);
+ ctx.app.busy=true;ctx.setRoomPower(0,2);assert.equal(ctx.roomFanPower(0),3);ctx.app.busy=false;
+ ctx.app.rooms.power_available=false;ctx.renderRooms();expectPayload(null);
+ assert.equal(elements['room-clean'].disabled,true);
+ assert.equal(element('0:power').disabled,false,'a stale explicit power can be reset to Saved');
+ assert.equal(element('0:power').children[1].disabled,true);
+ ctx.setRoomPower(0,0);ctx.setRoomPower(1,0);
+ expectPayload([{room_id:0,times:2},{room_id:1,times:3},{room_id:7,times:1}]);
+ assert.equal(element('0:power').disabled,true);
+ ctx.setRoomPower(0,3);assert.equal(ctx.roomFanPower(0),0,'unsupported power cannot be added');
+ ctx.app.rooms.power_available=true;ctx.setRoomPower(0,2);element(0).click();element(0).click();
+ assert.equal(ctx.roomFanPower(0),0,'reselection resets only this room to Saved');
+ ctx.setRoomPower(0,3);ctx.setRoomPasses(0,2);ctx.setRoomPower(1,1);
+ ctx.sendCommand=async(action,extra)=>{sent.push({action,...extra});return true;};
+ ctx.api=async()=>snapshot();await ctx.cleanSelectedRooms();
+ assert.deepEqual(json(sent[sent.length-1]),{action:'room_clean',rooms:[{room_id:1,times:3,fan_power:1},{room_id:7,times:1},{room_id:0,times:2,fan_power:3}],map_context:snapshot().map_context});
+ assert.equal(ctx.app.roomPowers.size,0,'successful dispatch clears the draft');
+ ctx.app.rooms.power_available=true;element(1).click();ctx.setRoomPower(1,2);
+ ctx.app.rooms=snapshot('another-layout');ctx.renderRooms();assert.equal(ctx.app.roomPowers.size,0);expectPayload(null);
+ // Reordering preserves room identity, passes and power; the emitted request
+ // and visible list have the same order, including after unchanged polling.
+ setup();ctx.app.rooms.power_available=true;
+ for(const id of [0,1,7])element(id).click();
+ ctx.setRoomPasses(1,3);ctx.setRoomPower(1,2);
+ element('rooms:1:up').click();
+ expectPayload([{room_id:1,times:3,fan_power:2},{room_id:0,times:1},{room_id:7,times:1}]);
+ assert.equal(element('rooms:1:up').disabled,true);
+ assert.equal(document.activeElement,element('rooms:1:down'),'focus stays with the moved room at the boundary');
+ assert.equal(element('rooms:7:down').disabled,true);
+ assert.deepEqual(elements['room-list'].children.filter(e=>e.className==='room-choice selected').map(e=>Number(e.children[1].dataset.roomControl)),[1,0,7]);
+ const reorderControl=element('rooms:0:down');reorderControl.focus();ctx.renderRooms();
+ assert.equal(document.activeElement,reorderControl);
+ element('rooms:0:down').click();
+ expectPayload([{room_id:1,times:3,fan_power:2},{room_id:7,times:1},{room_id:0,times:1}]);
+ // The drag handle uses the same production move path as the arrows.
+ const choices=elements['room-list'].children.filter(e=>e.className==='room-choice selected');
+ let dragText='';const transfer={setData:(_,value)=>dragText=value,getData:()=>dragText};
+ choices[0].children[0].children[1].listeners.dragstart({dataTransfer:transfer});
+ choices[2].listeners.drop({dataTransfer:transfer,preventDefault(){}});
+ expectPayload([{room_id:7,times:1},{room_id:0,times:1},{room_id:1,times:3,fan_power:2}]);
+ const ordered=json(ctx.app.roomPick);ctx.app.busy=true;ctx.moveRoom(1,7);assert.deepEqual(json(ctx.app.roomPick),ordered);
+ ctx.app.busy=false;ctx.moveRoom(99,7);assert.deepEqual(json(ctx.app.roomPick),ordered);
+ ctx.app.rooms.operation={phase:'waiting'};ctx.moveRoom(1,7);assert.deepEqual(json(ctx.app.roomPick),ordered);delete ctx.app.rooms.operation;
+ ctx.app.rooms=snapshot('new-layout');ctx.moveRoom(1,7);expectPayload(null);
  // All shipped languages include the new user-visible and accessible labels.
  for(const lang of ['en','de','es','pl','ru']){
   const dict=JSON.parse(fs.readFileSync(path.join(__dirname,'../../src/web','lang-'+lang+'.json')));
   assert.ok(dict['app.rooms_passes']);assert.ok(dict['app.rooms_passes_for'].includes('{0}'));
+  assert.ok(dict['app.rooms_power_for'].includes('{0}'));assert.ok(dict['app.rooms_power_saved_note']);
+  for(const key of ['order','order_hint','order_position','order_drag','order_up','order_down','order_summary'])assert.ok(dict['app.rooms_'+key]);
   if(lang!=='en')assert.notEqual(dict['app.rooms_passes'],english['app.rooms_passes']);
  }
  console.log('Room cleaning passes: mixed counts, reset, polling, gating, dispatch and translations PASS');

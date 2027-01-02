@@ -2,6 +2,7 @@
 
 import json
 import re
+import runpy
 import subprocess
 import sys
 import unittest
@@ -148,13 +149,53 @@ class ApiDocumentation(unittest.TestCase):
                 examples = []
                 if 'oneOf' in schema:
                     examples = [(ref_schema(ref['$ref'])['example'], ref_schema(ref['$ref'])) for ref in schema['oneOf']]
-                else:
+                elif 'example' in request:
                     examples = [(request['example'], schema)]
+                examples.extend((item['value'], schema) for item in request.get('examples', {}).values() if 'value' in item)
+                self.assertTrue(examples, (path, method, 'Missing inline request example'))
                 for example, variant in examples:
                     errors = example_errors(example, variant)
                     self.assertFalse(errors, (path, method, example, errors))
                     checked += 1
         self.assertGreaterEqual(checked, 50)
+
+    def test_write_operations_declare_the_required_request_marker(self):
+        for path, methods in SPEC['paths'].items():
+            for method in ('post', 'put'):
+                if method not in methods:
+                    continue
+                parameters = methods[method].get('parameters', [])
+                marker = next((p for p in parameters if p.get('in') == 'header' and p.get('name') == 'X-Zigma-Request'), None)
+                self.assertIsNotNone(marker, (path, method))
+                self.assertTrue(marker['required'], (path, method))
+                self.assertEqual(marker['schema']['enum'], ['1'], (path, method))
+
+    def test_documented_response_examples_match_schemas(self):
+        checked = 0
+        for path, methods in SPEC['paths'].items():
+            for method, operation in methods.items():
+                for status, response in operation.get('responses', {}).items():
+                    content = response.get('content', {}).get('application/json', {})
+                    if 'schema' not in content:
+                        continue
+                    examples = [(name, item['value']) for name, item in content.get('examples', {}).items() if 'value' in item]
+                    if 'example' in content:
+                        examples.append(('example', content['example']))
+                    for name, value in examples:
+                        self.assertFalse(example_errors(value, content['schema']), (path, method, status, name))
+                        checked += 1
+        self.assertGreaterEqual(checked, 5)
+
+    def test_named_examples_are_rendered_and_escaped(self):
+        render = runpy.run_path(str(WEB / 'generate-api-docs.py'))['render_examples']
+        result = ''.join(render({'examples': {'named': {
+            'summary': '<unsafe title>', 'description': 'A & B',
+            'value': {'label': '<script>alert(1)</script>'},
+        }}}))
+        self.assertIn('&lt;unsafe title&gt;', result)
+        self.assertIn('A &amp; B', result)
+        self.assertIn('&lt;script&gt;', result)
+        self.assertNotIn('<script>', result)
 
 
 if __name__ == '__main__':

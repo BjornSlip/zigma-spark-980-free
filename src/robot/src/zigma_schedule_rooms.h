@@ -18,6 +18,18 @@ static bool schedule_rooms_valid(cJSON *job) {
             return false;
         seen[id->valueint] = true;
     }
+    cJSON *order = get(job, "room_order");
+    if (order) {
+        if (!cJSON_IsArray(order) || cJSON_GetArraySize(order) > 16)
+            return false;
+        memset(seen, 0, sizeof seen);
+        cJSON_ArrayForEach(r, order) {
+            if (!cJSON_IsNumber(r) || r->valuedouble != r->valueint || r->valueint < 0 ||
+                r->valueint > 255 || seen[r->valueint])
+                return false;
+            seen[r->valueint] = true;
+        }
+    }
     return true;
 }
 
@@ -64,13 +76,31 @@ static cJSON *schedule_rooms_plan(cJSON *job, cJSON *doc) {
              !cJSON_IsTrue(get(doc, "power_available"))))
             return NULL;
     }
+    cJSON *order = get(job, "room_order"), *id;
+    cJSON_ArrayForEach(id, order) {
+        if (!present[id->valueint])
+            return NULL;
+    }
+    /* Explicit IDs first; newly discovered rooms retain their reported order
+     * at the end. Older schedules without room_order keep their behavior. */
+    int sequence[16], length = 0;
+    bool ordered[256] = {0};
+    cJSON_ArrayForEach(id, order) {
+        sequence[length++] = id->valueint;
+        ordered[id->valueint] = true;
+    }
+    cJSON_ArrayForEach(r, rooms) {
+        int room_id = (int)num(r, "room_id", -1);
+        if (!ordered[room_id])
+            sequence[length++] = room_id;
+    }
     cJSON *request = cJSON_CreateObject(), *selection = cJSON_AddArrayToObject(request, "rooms");
     cJSON_AddItemToObject(request, "map_context", cJSON_Duplicate(get(doc, "map_context"), 1));
-    cJSON_ArrayForEach(r, rooms) {
+    for (int i = 0; i < length; i++) {
         cJSON *row = cJSON_CreateObject();
-        setnum(row, "room_id", num(r, "room_id", -1));
+        setnum(row, "room_id", sequence[i]);
         setnum(row, "times", 1);
-        cJSON_ArrayForEach(o, overrides) if (num(o, "room_id", -1) == num(r, "room_id", -2)) {
+        cJSON_ArrayForEach(o, overrides) if (num(o, "room_id", -1) == sequence[i]) {
             setnum(row, "times", num(o, "times", 1));
             if (get(o, "fan_power"))
                 setnum(row, "fan_power", num(o, "fan_power", 0));

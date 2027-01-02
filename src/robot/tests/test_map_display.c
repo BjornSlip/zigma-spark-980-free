@@ -19,7 +19,10 @@ int main(void) {
     mode = "commands";
     settings_bin = NULL;
     options_bin = NULL;
-    check_visible(true);
+    check_visible(false);
+    setstr(state, "show_floor_switch_home", "true");
+    check_visible(false); /* Only an explicit boolean opt-in enables the experiment. */
+    cJSON_DeleteItemFromObject(state, "show_floor_switch_home");
     cJSON *input = cJSON_CreateObject();
     setstr(input, "action", "show_floor_switch_home");
     setstr(input, "value", "false");
@@ -48,11 +51,19 @@ int main(void) {
     snprintf(data_dir, sizeof data_dir, "%s", folder);
     assert(settings_apply(input, error, sizeof error));
     check_visible(true);
+    raw = read_file(file, 65536);
+    assert(raw);
+    cJSON_Delete(state);
+    state = strict_json(raw);
+    free(raw);
+    assert(state);
+    check_visible(true); /* A previously saved opt-in survives upgrades/restarts. */
     cJSON_Delete(input);
     cJSON_Delete(state);
     unlink(file);
     assert(!rmdir(folder));
-    puts("Map display preference PASS: default visible, local save without native adapters, "
+    puts("Map switching preference PASS: default disabled, explicit opt-in, local save without "
+         "native adapters, "
          "restart persistence, validation and failed-save rollback");
     return 0;
 }
