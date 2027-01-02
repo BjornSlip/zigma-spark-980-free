@@ -1,0 +1,343 @@
+--- a/installer/robot/src/zigma-mode
++++ b/installer/robot/src/zigma-mode
+@@ -34,8 +34,25 @@
+ [ ! -L "$runtime" ] || exit 1
+ mkdir -p "$runtime";chmod 700 "$runtime"
+ backend=$base/zigma-mode-backend
++# Research preview: ordinary supervisor operations take a shared gate lease.
++# The separate coordinator publishes a persistent pending journal under an
++# exclusive lease. No hardware commands or privileged maintenance entry here.
++map_gate_enter() {
++ map_gate_dir=$base/data/map-switch-gate
++ map_gate_lock=$map_gate_dir/gate.lock
++ map_gate_pending=$map_gate_dir/pending.json
++ [ -d "$map_gate_dir" ] && [ ! -L "$map_gate_dir" ] || return 1
++ [ -f "$map_gate_lock" ] && [ ! -L "$map_gate_lock" ] || return 1
++ exec 4<"$map_gate_lock" || return 1
++ if ! flock -s -n 4;then exec 4<&-;return 1;fi
++ # Any pending marker (including a broken symlink or corrupt file) blocks.
++ if [ -e "$map_gate_pending" ] || [ -L "$map_gate_pending" ];then
++  exec 4<&-;return 1
++ fi
++}
++map_gate_leave() { exec 4<&-; }
+ decision() {
+- "$base/zigma-free-service" log-decision source=supervisor "$@" 6>&- 7>&- 9>&- 2>/dev/null || true
++ "$base/zigma-free-service" log-decision source=supervisor "$@" 6>&- 7>&- 9>&- 4>&- 2>/dev/null || true
+ }
+ . "$base/firmware-profile.sh"
+ selected() { [ -f "$marker" ] && [ ! -L "$marker" ]; }
+@@ -66,14 +83,14 @@
+  set -- --run --marker "$marker" --handshake
+  [ "$map_once" = 0 ] || set -- "$@" --request-map-once
+  [ -z "$core_data_dir" ] || set -- "$@" --data-dir "$core_data_dir"
+- "$base/zigma-core-arm" "$@" >"$runtime/core.log" 2>&1 </dev/null 9>&- &
++ "$base/zigma-core-arm" "$@" >"$runtime/core.log" 2>&1 </dev/null 9>&- 4>&- &
+  core_pid=$!;identity_save "$runtime/core.identity" "$core_pid" || true
+  decision event=process_started target=core pid="$core_pid"
+ }
+ start_network() {
+  LD_LIBRARY_PATH="$firmware_wifi_libs" "$base/zigma-network-arm" --run \
+   --wpa "$firmware_wifi_bin/wpa_supplicant" --wpa-cli "$firmware_wifi_bin/wpa_cli" \
+-  --hostapd "$firmware_wifi_bin/hostapd" >"$runtime/network.log" 2>&1 </dev/null 9>&- &
++  --hostapd "$firmware_wifi_bin/hostapd" >"$runtime/network.log" 2>&1 </dev/null 9>&- 4>&- &
+  network_pid=$!;identity_save "$runtime/network.identity" "$network_pid" || true
+  decision event=process_started target=network pid="$network_pid"
+ }
+@@ -118,6 +135,7 @@
+  ;;
+  watchdog)
+   sleep "$seconds"
++  map_gate_enter || exit 75
+   [ ! -f "$runtime/trial.done" ] || exit 0
+   decision event=trial_watchdog_expired timeout_s="$seconds"
+   if selected && cmp -s "$marker" "$runtime/trial.token";then rm -f "$marker";fi
+@@ -134,31 +152,39 @@
+ exec 9>"$runtime/coordinator.flock"
+ lock_attempt=0
+ while ! flock -n 9;do
+- lock_attempt=$((lock_attempt+1));[ "$lock_attempt" -lt 5 ] || exit 1;sleep 1 9>&-
++ lock_attempt=$((lock_attempt+1));[ "$lock_attempt" -lt 5 ] || exit 1;sleep 1 9>&- 4>&-
+ done
+ identity_save "$runtime/coordinator.identity" "$$"
+ network_pid=;core_pid=;changed=0;finished=0;owns_trial=0
+ cleanup() {
+  trap - EXIT HUP INT TERM
++ map_gate_leave
++ if ! map_gate_enter;then
++  rm -f "$runtime/coordinator.identity"
++  return 0
++ fi
+  if [ "$owns_trial" = 1 ] && [ "$finished" = 0 ];then
+   if selected && cmp -s "$marker" "$runtime/trial.token";then rm -f "$marker";fi
+  fi
+  if absent && [ "$changed" = 1 ];then
+-  if "$backend" recover "$base" "$runtime" "$marker" 9>&-;then
++  if "$backend" recover "$base" "$runtime" "$marker" 9>&- 4>&-;then
+    state vendor;[ "$action" != trial ] || : >"$runtime/trial.done"
+   fi
+  fi
+  rm -f "$runtime/coordinator.identity"
++ map_gate_leave
+ }
+ trap cleanup EXIT;trap 'exit 0' HUP INT TERM
+ if [ "$action" = trial ];then
++ map_gate_enter || exit 75
+  absent || exit 1
+  rm -f "$runtime/trial.done"
+  printf 'trial:%s:%s\n' "$$" "$(date +%s)" >"$runtime/trial.token"
+  (set -C;cat "$runtime/trial.token" >"$marker") || exit 1
+  owns_trial=1
+- nohup "$0" watchdog --base "$base" --runtime "$runtime" --marker "$marker" --seconds "$seconds" >"$runtime/watchdog.log" 2>&1 </dev/null 9>&- &
++ nohup "$0" watchdog --base "$base" --runtime "$runtime" --marker "$marker" --seconds "$seconds" >"$runtime/watchdog.log" 2>&1 </dev/null 9>&- 4>&- &
+ fi
++map_gate_leave
+ local_active=0
+ if [ "$action" = run ] && selected;then
+  if identity_alive "$runtime/network.identity" "$base/zigma-network-arm";then read -r network_pid tick <"$runtime/network.identity";local_active=1;changed=1;fi
+@@ -166,12 +192,13 @@
+ fi
+ retries=0;last_native=0;last_vendor=0;native_ready=1
+ while :;do
++ if ! map_gate_enter;then sleep 1 9>&- 4>&-;continue;fi
+  if selected;then
+   if [ "$local_active" = 0 ];then
+    if [ ! -x "$base/zigma-network-arm" ] || { { [ "$action" != trial ] || [ "$with_core" = 1 ]; } && [ ! -x "$base/zigma-core-arm" ]; };then state local_unavailable
+    else
+     changed=1
+-    if "$backend" prepare-local "$base" "$runtime" "$marker" 9>&-;then
++    if "$backend" prepare-local "$base" "$runtime" "$marker" 9>&- 4>&-;then
+      start_network
+      if [ "$action" != trial ] || [ "$with_core" = 1 ];then start_core;fi
+      local_active=1;state local
+@@ -182,14 +209,14 @@
+     now=$(awk '{printf "%.0f",$1}' /proc/uptime)
+     if [ "$((now-last_native))" -ge 5 ];then
+      last_native=$now;native_ready=1
+-     "$backend" enforce-local "$base" "$runtime" "$marker" 9>&- || native_ready=0
+-     if ! "$backend" native-health "$base" "$runtime" "$marker" 9>&-;then
++     "$backend" enforce-local "$base" "$runtime" "$marker" 9>&- 4>&- || native_ready=0
++     if ! "$backend" native-health "$base" "$runtime" "$marker" 9>&- 4>&-;then
+       decision event=recovery_requested target=native reason=native_health_failed
+       native_ready=0;state native_unavailable
+-      "$backend" stop-core "$base" "$runtime" "$marker" 9>&- || true
+-      "$backend" native-recover "$base" "$runtime" "$marker" 9>&- || true
++      "$backend" stop-core "$base" "$runtime" "$marker" 9>&- 4>&- || true
++      "$backend" native-recover "$base" "$runtime" "$marker" 9>&- 4>&- || true
+      fi
+-     if [ "$native_ready" = 1 ];then "$backend" web-repair "$base" "$runtime" "$marker" 9>&- || state web_unavailable;fi
++     if [ "$native_ready" = 1 ];then "$backend" web-repair "$base" "$runtime" "$marker" 9>&- 4>&- || state web_unavailable;fi
+     fi
+    fi
+    if ! child_ok network || { { [ "$action" = run ] || [ "$with_core" = 1 ]; } && ! child_ok core; };then
+@@ -197,12 +224,12 @@
+     state local_failed
+     if [ "$action" = run ];then
+      retries=$((retries+1));delay=$retries;[ "$delay" -le 30 ] || delay=30
+-     sleep "$delay" 9>&-;selected || continue
++     sleep "$delay" 9>&- 4>&-;selected || { map_gate_leave;continue; }
+      if ! child_ok network;then
+-      if "$backend" stop-network "$base" "$runtime" "$marker" 9>&-;then start_network;fi
++      if "$backend" stop-network "$base" "$runtime" "$marker" 9>&- 4>&-;then start_network;fi
+      fi
+      if [ "$native_ready" = 1 ] && ! child_ok core;then
+-      if "$backend" stop-core "$base" "$runtime" "$marker" 9>&-;then start_core;fi
++      if "$backend" stop-core "$base" "$runtime" "$marker" 9>&- 4>&-;then start_core;fi
+      fi
+      if [ "$native_ready" = 1 ];then state local;else state native_unavailable;fi
+     fi
+@@ -215,16 +242,17 @@
+    now=$(awk '{printf "%.0f",$1}' /proc/uptime)
+    if [ "$((now-last_vendor))" -ge 5 ];then
+     last_vendor=$now
+-    "$backend" vendor-health "$base" "$runtime" "$marker" 9>&- || vendor_failed=1
++    "$backend" vendor-health "$base" "$runtime" "$marker" 9>&- 4>&- || vendor_failed=1
+    fi
+   fi
+   if [ "$vendor_failed" = 1 ] || [ "$local_active" = 1 ] || [ "$(cat "$runtime/state" 2>/dev/null || true)" != vendor ];then
+    decision event=recovery_requested target=vendor reason=vendor_health_or_mode_changed
+-   if "$backend" recover "$base" "$runtime" "$marker" 9>&-;then
++   if "$backend" recover "$base" "$runtime" "$marker" 9>&- 4>&-;then
+     state vendor;changed=0;local_active=0
+     if [ "$action" = trial ];then : >"$runtime/trial.done";finished=1;exit 0;fi
+    else state recovery_failed;fi
+   fi
+  fi
+- sleep 1 9>&-
+-done
++ map_gate_leave
++ sleep 1 9>&- 4>&-
++done
+--- a/installer/robot/src/zigma-mode-backend
++++ b/installer/robot/src/zigma-mode-backend
+@@ -16,15 +16,33 @@
+  case "$path" in *[!a-zA-Z0-9_./-]*) exit 2;; esac
+ done
+ mkdir -p "$runtime"
++# Research preview: ordinary supervisor operations take a shared gate lease.
++# The separate coordinator publishes a persistent pending journal under an
++# exclusive lease. No hardware commands or privileged maintenance entry here.
++map_gate_enter() {
++ map_gate_dir=$base/data/map-switch-gate
++ map_gate_lock=$map_gate_dir/gate.lock
++ map_gate_pending=$map_gate_dir/pending.json
++ [ -d "$map_gate_dir" ] && [ ! -L "$map_gate_dir" ] || return 1
++ [ -f "$map_gate_lock" ] && [ ! -L "$map_gate_lock" ] || return 1
++ exec 4<"$map_gate_lock" || return 1
++ if ! flock -s -n 4;then exec 4<&-;return 1;fi
++ # Any pending marker (including a broken symlink or corrupt file) blocks.
++ if [ -e "$map_gate_pending" ] || [ -L "$map_gate_pending" ];then
++  exec 4<&-;return 1
++ fi
++}
++map_gate_leave() { exec 4<&-; }
++map_gate_enter || exit 75
+ # Kernel mutexes recover after abrupt death; no stale mkdir lock to strand mode.
+ exec 8>"$runtime/transition.flock"
+ attempt=0
+ while ! flock -n 8;do
+  attempt=$((attempt+1));[ "$attempt" -lt 40 ] || exit 1
+- sleep 1 8>&-
++ sleep 1 8>&- 4>&-
+ done
+ decision() {
+- "$base/zigma-free-service" log-decision source=backend "$@" 6>&- 8>&- 9>&- 2>/dev/null || true
++ "$base/zigma-free-service" log-decision source=backend "$@" 6>&- 8>&- 4>&- 9>&- 2>/dev/null || true
+ }
+ monotime() { awk '{printf "%.0f",$1}' /proc/uptime; }
+ repair_service() {
+@@ -34,7 +52,7 @@
+  case "$repair_action" in repair-observer) previous_target=observe;previous_pid=$previous_observe;;*) previous_target=agent;previous_pid=$previous_agent;;esac
+  previous_tick=$(cat "/tmp/zigma-free/$previous_target.birth" 2>/dev/null || echo unknown)
+  decision event=repair_requested target="$repair_action" reason="$repair_reason" pid="$previous_pid" start_ticks="$previous_tick" agent_pid="$previous_agent" observer_pid="$previous_observe"
+- if "$base/zigma-free-service" "$repair_action" >"$runtime/web-repair.log" 2>&1 8>&-;then
++ if "$base/zigma-free-service" "$repair_action" >"$runtime/web-repair.log" 2>&1 8>&- 4>&-;then
+   decision event=repair_result target="$repair_action" reason="$repair_reason" outcome=success
+  else
+   repair_rc=$?
+@@ -70,9 +88,9 @@
+    decision event=stop_escalated target="$expected" pid="$p" start_ticks="$tick" signal=KILL
+    alive "$p" || return 0
+    verify "$p" "$expected" && [ "$(start "$p")" = "$tick" ] || return 0
+-   kill -KILL "$p";sleep 1 8>&-;alive "$p" && return 1;break
+-  fi
+-  sleep 1 8>&-
++   kill -KILL "$p";sleep 1 8>&- 4>&-;alive "$p" && return 1;break
++  fi
++  sleep 1 8>&- 4>&-
+  done
+  decision event=process_stopped target="$expected" pid="$p" start_ticks="$tick"
+ }
+@@ -169,7 +187,7 @@
+  [ -x "$base/zigma-observe-arm" ]
+  stop_identity "$runtime/observer.original.identity" /root/zigma-free/zigma-observe-arm
+  app=$(pidof wifi_app_server_grit);nav=$(pidof demo_rplidar)
+- nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/zigma-observe-arm" /tmp/zigma-free/observation /tmp/app_server.log --app-server-pid "$app" --nav-pid "$nav" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$runtime/observer.log" 2>&1 </dev/null 8>&- &
++ nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/zigma-observe-arm" /tmp/zigma-free/observation /tmp/app_server.log --app-server-pid "$app" --nav-pid "$nav" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$runtime/observer.log" 2>&1 </dev/null 8>&- 4>&- &
+  p=$!
+  printf '%s %s\n' "$p" "$(start "$p")" > "$runtime/observer.identity"
+  printf '%s\n' "$p" > /tmp/zigma-free/observe.pid
+@@ -183,7 +201,7 @@
+  set --
+  while IFS= read -r argument;do set -- "$@" "$argument";done < "$runtime/observer.original.args"
+  [ "${1:-}" = /root/zigma-free/zigma-observe-arm ] || return 1
+- nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$@" >/tmp/zigma-free/observer.log 2>&1 </dev/null 8>&- &
++ nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$@" >/tmp/zigma-free/observer.log 2>&1 </dev/null 8>&- 4>&- &
+  printf '%s\n' "$!" > /tmp/zigma-free/observe.pid
+ }
+ native_health() {
+@@ -217,7 +235,7 @@
+   [ -f "$marker" ] && [ ! -L "$marker" ]
+   if [ -x "$base/zigma-free-service" ];then
+    native_health
+-   if ! "$base/zigma-free-service" status >/dev/null 2>&1 8>&-;then
++   if ! "$base/zigma-free-service" status >/dev/null 2>&1 8>&- 4>&-;then
+     repair_service repair service_unhealthy
+    elif ! "$base/zigma-core-arm" --check-health /tmp/zigma-free/observation/status.json --check-exe "$base/zigma-observe-arm";then
+     repair_service repair-observer observer_health_failed
+@@ -261,10 +279,10 @@
+   single wifi_app_server_grit /root/app_server/wifi_app_server_grit
+   single demo_rplidar /root/hoslam/demo_rplidar
+   if [ -z "$(pidof wifi_app_server_grit || true)" ];then
+-   /root/etc/init.d/S50app start >/dev/null 2>&1 8>&-
++   /root/etc/init.d/S50app start >/dev/null 2>&1 8>&- 4>&-
+   fi
+   if [ -n "$(pidof wifi_app_server_grit || true)" ] && [ -z "$(pidof demo_rplidar || true)" ];then
+-   /root/etc/init.d/S51hoslam start >/dev/null 2>&1 8>&-
++   /root/etc/init.d/S51hoslam start >/dev/null 2>&1 8>&- 4>&-
+   fi
+  ;;
+  prepare-local)
+@@ -299,12 +317,12 @@
+   stop_local_network
+   single ygclient /root/yg/ygclient
+   if [ -z "$(pidof ygclient || true)" ]; then
+-   /root/etc/init.d/S70yg start >/dev/null 2>&1 8>&-
++   /root/etc/init.d/S70yg start >/dev/null 2>&1 8>&- 4>&-
+   fi
+   i=0
+   while [ -z "$(pidof ygclient || true)" ]; do i=$((i+1));[ "$i" -lt 8 ] || exit 1;sleep 1;done
+   single daemon /root/app_server/daemon
+-  if [ -z "$(pidof daemon || true)" ]; then /root/etc/init.d/S99daemon start >/dev/null 2>&1 8>&-;fi
++  if [ -z "$(pidof daemon || true)" ]; then /root/etc/init.d/S99daemon start >/dev/null 2>&1 8>&- 4>&-;fi
+   ;;
+  *) exit 2;;
+ esac
+--- a/installer/robot/src/zigma-free-service
++++ b/installer/robot/src/zigma-free-service
+@@ -164,6 +164,24 @@
+  done
+ )
+ 
++# Research preview: ordinary supervisor operations take a shared gate lease.
++# The separate coordinator publishes a persistent pending journal under an
++# exclusive lease. No hardware commands or privileged maintenance entry here.
++map_gate_enter() {
++ map_gate_dir=$base/data/map-switch-gate
++ map_gate_lock=$map_gate_dir/gate.lock
++ map_gate_pending=$map_gate_dir/pending.json
++ [ -d "$map_gate_dir" ] && [ ! -L "$map_gate_dir" ] || return 1
++ [ -f "$map_gate_lock" ] && [ ! -L "$map_gate_lock" ] || return 1
++ exec 4<"$map_gate_lock" || return 1
++ if ! flock -s -n 4;then exec 4<&-;return 1;fi
++ # Any pending marker (including a broken symlink or corrupt file) blocks.
++ if [ -e "$map_gate_pending" ] || [ -L "$map_gate_pending" ];then
++  exec 4<&-;return 1
++ fi
++}
++map_gate_leave() { exec 4<&-; }
++map_gate_enter || exit 75
+ case "${1:-}" in
+  status)
+   if ! native_ids;then decision event=service_check_failed target=native reason=process_identity_unavailable;exit 1;fi
+@@ -186,7 +204,7 @@
+  boot)
+   # Init must not wait for Wi-Fi, application or navigation startup.
+   mkdir -p "$ram";chmod 700 "$ram"
+-  nohup "$base/zigma-free-service" start >"$ram/start.log" 2>&1 </dev/null 6>&- &
++  nohup "$base/zigma-free-service" start >"$ram/start.log" 2>&1 </dev/null 6>&- 4>&- &
+   ;;
+  start|repair|repair-web|repair-observer)
+   mkdir -p "$ram/observation";chmod 700 "$ram" "$ram/observation"
+@@ -245,18 +263,18 @@
+   printf '%s\n' "$native_key" >"$ram/native.identity"
+   if ! alive observe;then
+   # Set an absolute priority before exec: web updates inherit the old agent's nice.
+-  nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/zigma-observe-arm" "$ram/observation" /tmp/app_server.log --app-server-pid "$app_pid" --nav-pid "$nav_pid" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$ram/observer.log" 2>&1 </dev/null 6>&- &
++  nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/zigma-observe-arm" "$ram/observation" /tmp/app_server.log --app-server-pid "$app_pid" --nav-pid "$nav_pid" --core-dir /tmp/zigma-core --core-exe "$base/zigma-core-arm" >"$ram/observer.log" 2>&1 </dev/null 6>&- 4>&- &
+   identity observe "$!"
+   fi
+   if ! alive agent;then
+-  "$base/zigma-cron" ensure 6>&-
++  "$base/zigma-cron" ensure 6>&- 4>&-
+   # Telegram transport is optional in Full bundles. Supply both paths or neither.
+   set --
+   if test -x "$base/zigma-curl-arm" && test -r "$base/telegram-ca.pem";then
+    set -- --telegram-curl "$base/zigma-curl-arm" --telegram-ca "$base/telegram-ca.pem"
+   fi
+   if test "$legacy_spatial" = true;then set -- "$@" --legacy-spatial true;fi
+-  nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/free-zigma-agent-arm" --listen 0.0.0.0 --name "$robot_name" --mode commands "$@" --control-bin /root/bin/zigmactl --zones-bin "$base/zigma-zones-arm" --area-bin "$base/zigma-area-arm" --settings-bin "$base/zigma-settings" --options-bin "$base/zigma-options-arm" --voices-dir /root/voice --ssh-keys-file /root/.ssh/authorized_keys --maps-bin "$base/zigma-maps-arm" --maps-dir /root/hoslam --map-library-dir /root/zigma-free-master-maps --maps-app-pid "$app_pid" --status-file "$ram/observation/status.json" --map-file "$ram/observation/map.json" --data-dir "$base/data" --core-records-dir "$base/data/core-records" --web-dir "$base/src" --port 8765 --cron-dir /root/etc/crontabs --crontab-bin /usr/bin/crontab --cron-helper "$base/zigma-cron" >"$ram/agent.log" 2>&1 </dev/null 6>&- &
++  nohup sh -c 'renice -n 10 -p "$$" >/dev/null || exit 1; exec "$@"' zigma-priority "$base/free-zigma-agent-arm" --listen 0.0.0.0 --name "$robot_name" --mode commands "$@" --control-bin /root/bin/zigmactl --zones-bin "$base/zigma-zones-arm" --area-bin "$base/zigma-area-arm" --settings-bin "$base/zigma-settings" --options-bin "$base/zigma-options-arm" --voices-dir /root/voice --ssh-keys-file /root/.ssh/authorized_keys --maps-bin "$base/zigma-maps-arm" --maps-dir /root/hoslam --map-library-dir /root/zigma-free-master-maps --maps-app-pid "$app_pid" --status-file "$ram/observation/status.json" --map-file "$ram/observation/map.json" --data-dir "$base/data" --core-records-dir "$base/data/core-records" --web-dir "$base/src" --port 8765 --cron-dir /root/etc/crontabs --crontab-bin /usr/bin/crontab --cron-helper "$base/zigma-cron" >"$ram/agent.log" 2>&1 </dev/null 6>&- 4>&- &
+   identity agent "$!"
+   fi
+   # One configuration read per native process identity, never periodic polling.
